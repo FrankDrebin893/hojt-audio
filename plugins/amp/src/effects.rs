@@ -24,7 +24,7 @@
 use crate::chain::{AmpSettings, Dials};
 use crate::comp::{Comp, CompSettings};
 use crate::delay::{DelayEffect, DelaySettings};
-use crate::drive::{DriveEffect, DriveSettings};
+use crate::drive::{DriveEffect, DriveSettings, DriveVoicing};
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::eq::{Eq, EqSettings};
 use crate::fuzz::{Fuzz, FuzzSettings};
@@ -360,6 +360,9 @@ effects! {
             drive: p.drive_gain.preview_plain(k1),
             tone: p.drive_tone.preview_plain(k2),
             level: p.drive_level.preview_plain(k3),
+            // The voicing is the first thing on the Drive's More side (#481, the wiring waits
+            // for #480): a drive on a slot plays Soft until then
+            voicing: DriveVoicing::Soft,
         },
         pedal: Some(Pedal::Drive), effect: DriveEffect, settings: DriveSettings,
         home: |s, d| DriveSettings {
@@ -367,6 +370,7 @@ effects! {
             drive: d.drive_gain,
             tone: d.drive_tone,
             level: d.drive_level,
+            voicing: s.drive_voicing,
         }
     },
     Eq {

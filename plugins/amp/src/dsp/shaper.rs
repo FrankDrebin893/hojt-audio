@@ -453,6 +453,146 @@ impl FineClipper {
     }
 }
 
+/// The curve of the drive pedal's Hard voicing (#481): odd, straight through zero with unit
+/// slope up to `knee`, then a smooth bend (the first derivative is continuous at the knee)
+/// to a firm `ceiling` it never reaches: `knee + width * u / sqrt(1 + u * u)` with `u` the
+/// distance past the knee in widths, `width = ceiling - knee`. A sharper knee and a firmer
+/// ceiling than `asym_curve`, which bends from the first sample
+#[cfg(test)]
+pub fn hard_clip(x: f32, knee: f32, ceiling: f32) -> f32 {
+    HardLimits::new(knee as f64, ceiling as f64).curve(x as f64) as f32
+}
+
+/// The knee and the width of `hard_clip`, with its integrals in closed form
+#[derive(Clone, Copy)]
+struct HardLimits {
+    knee: f64,
+    width: f64,
+}
+
+impl HardLimits {
+    fn new(knee: f64, ceiling: f64) -> Self {
+        Self { knee, width: ceiling - knee }
+    }
+
+    // The part of the magnitude `a` that is below the knee, the distance past it, that
+    // distance in widths and the root of one plus its square
+    #[inline(always)]
+    fn parts(&self, a: f64) -> (f64, f64, f64, f64) {
+        let below = a.min(self.knee);
+        let past = (a - self.knee).max(0.0);
+        let u = past / self.width;
+        (below, past, u, (1.0 + u * u).sqrt())
+    }
+
+    fn curve(&self, x: f64) -> f64 {
+        let (below, _, u, root) = self.parts(x.abs());
+        (below + if u > 0.0 { self.width * u / root } else { 0.0 }).copysign(x)
+    }
+
+    /// Integral of `curve` from zero: even
+    fn integral(&self, x: f64) -> f64 {
+        let (below, past, _, root) = self.parts(x.abs());
+        0.5 * below * below + self.knee * past + self.width * self.width * (root - 1.0)
+    }
+
+    /// Integral of `integral` from zero: odd
+    fn second_integral(&self, x: f64) -> f64 {
+        let (below, past, u, root) = self.parts(x.abs());
+        let (knee, width) = (self.knee, self.width);
+        let value = below * below * below / 6.0
+            + 0.5 * knee * knee * past
+            + 0.5 * knee * past * past
+            + 0.5 * width * width * width * (u * root + (u + root).ln())
+            - width * width * past;
+        value.copysign(x)
+    }
+}
+
+/// `hard_clip`, antialiased to the second order as `AsymClipper` is (the same weighting of
+/// the second integral's difference quotients, the same fall back where the input hardly
+/// moves). `process_pair` is the two samples one after the other, so it is the same to the
+/// bit as `process` twice
+#[derive(Clone, Copy)]
+pub struct HardClipper {
+    limits: HardLimits,
+    // The input one and two samples ago
+    last_input: f64,
+    earlier_input: f64,
+    // The second integral at the last input, and the last difference quotient of it
+    last_integral: f64,
+    last_quotient: f64,
+}
+
+impl HardClipper {
+    pub fn new() -> Self {
+        let mut clipper = Self {
+            limits: HardLimits::new(0.34, 0.46),
+            last_input: 0.0,
+            earlier_input: 0.0,
+            last_integral: 0.0,
+            last_quotient: 0.0,
+        };
+        clipper.reset(0.0);
+        clipper
+    }
+
+    /// Call `reset` after this
+    pub fn set_shape(&mut self, knee: f32, ceiling: f32) {
+        self.limits = HardLimits::new(knee as f64, ceiling as f64);
+    }
+
+    /// `rest` is the input the clipper sits at in silence
+    pub fn reset(&mut self, rest: f32) {
+        let rest = rest as f64;
+        self.last_input = rest;
+        self.earlier_input = rest;
+        self.last_integral = self.limits.second_integral(rest);
+        self.last_quotient = self.limits.integral(rest);
+    }
+
+    pub fn process(&mut self, input: f32) -> f32 {
+        let input = input as f64;
+        let limits = &self.limits;
+        let second = limits.second_integral(input);
+
+        let step = input - self.last_input;
+        let quotient = if step.abs() > MIN_STEP_2 {
+            (second - self.last_integral) / step
+        } else {
+            limits.integral(0.5 * (input + self.last_input))
+        };
+
+        let span = input - self.earlier_input;
+        let output = if span.abs() > MIN_STEP_2 {
+            2.0 * (quotient - self.last_quotient) / span
+        } else {
+            // The input turned around, or stands still: the same weighting, written for
+            // the point halfway between this input and the one before last
+            let middle = 0.5 * (input + self.earlier_input);
+            let offset = middle - self.last_input;
+            if offset.abs() > MIN_STEP_2 {
+                2.0 / offset
+                    * (limits.integral(middle)
+                        + (self.last_integral - limits.second_integral(middle)) / offset)
+            } else {
+                limits.curve(0.5 * (middle + self.last_input))
+            }
+        };
+
+        self.earlier_input = self.last_input;
+        self.last_input = input;
+        self.last_integral = second;
+        self.last_quotient = quotient;
+        output as f32
+    }
+
+    /// Two samples: what two calls of `process` give, to the bit
+    pub fn process_pair(&mut self, inputs: [f32; 2]) -> [f32; 2] {
+        [self.process(inputs[0]), self.process(inputs[1])]
+    }
+}
+
 /// `power_clip`, antialiased. With a knee it is `kneed_curve` instead
 #[derive(Clone, Copy)]
 pub struct PowerClipper {
@@ -804,6 +944,151 @@ mod tests {
         ]);
         signal.extend(sine(82.0, 8.0, 176_400.0, 601));
         signal.iter().map(|sample| sample + 0.1).collect()
+    }
+
+    /// The hard curve (#481): odd, unit slope through zero, straight up to the knee, smooth
+    /// there, and under its ceiling for any input
+    #[test]
+    fn test_hard_clip_is_odd_straight_to_the_knee_smooth_and_under_its_ceiling() {
+        let (knee, ceiling) = (0.3f32, 0.5f32);
+        for i in -2000..=2000 {
+            let x = i as f32 * 0.005;
+            let y = hard_clip(x, knee, ceiling);
+            assert_eq!(hard_clip(-x, knee, ceiling), -y, "odd at {x}");
+            assert!(y.abs() < ceiling || x.abs() > 100.0, "{x} gives {y}");
+            if x.abs() <= knee {
+                assert_eq!(y, x, "straight at {x}");
+            }
+        }
+        assert!(
+            hard_clip(1000.0, knee, ceiling) > 0.499 && hard_clip(1000.0, knee, ceiling) <= ceiling
+        );
+        assert!((hard_clip(1e-4, knee, ceiling) / 1e-4 - 1.0).abs() < 1e-6);
+        // Monotonic, and the slope does not jump anywhere, the knee included
+        let limits = HardLimits::new(knee as f64, ceiling as f64);
+        let step = 1e-3;
+        let (mut previous, mut worst_jump) = (-10.0, 0.0f64);
+        for i in -4000..4000 {
+            let x = i as f64 * step;
+            assert!(limits.curve(x) > previous - 1e-12, "monotonic at {x}");
+            previous = limits.curve(x);
+            let jump = ((limits.curve(x + step) - limits.curve(x))
+                - (limits.curve(x) - limits.curve(x - step)))
+            .abs()
+                / step;
+            worst_jump = worst_jump.max(jump);
+        }
+        assert!(worst_jump < 1e-2, "the slope jumps by {worst_jump}");
+        // At the knee itself the slope is the same from both sides
+        let slope = |from: f64, to: f64| (limits.curve(to) - limits.curve(from)) / (to - from);
+        let (left, right) =
+            (slope(knee as f64 - 1e-6, knee as f64), slope(knee as f64, knee as f64 + 1e-6));
+        assert!((left - right).abs() < 1e-4, "slope {left} against {right} at the knee");
+    }
+
+    /// The integrals are the curve's, in closed form: their slopes are the curve and the
+    /// first integral, and they agree with a numeric integration
+    #[test]
+    fn test_hard_integrals_match_the_curve() {
+        let limits = HardLimits::new(0.3, 0.5);
+        let step = 1e-5;
+        for i in -40..=40 {
+            let x = i as f64 * 0.05 + 0.013;
+            let first = (limits.integral(x + step) - limits.integral(x - step)) / (2.0 * step);
+            assert!((first - limits.curve(x)).abs() < 1e-6, "first at {x}");
+            let second = (limits.second_integral(x + step) - limits.second_integral(x - step))
+                / (2.0 * step);
+            assert!((second - limits.integral(x)).abs() < 1e-6, "second at {x}");
+        }
+        assert_eq!(limits.integral(0.0), 0.0);
+        assert_eq!(limits.second_integral(0.0), 0.0);
+        // Simpson's rule over the curve from zero to 2.5, and over the first integral
+        let simpson = |function: &dyn Fn(f64) -> f64, to: f64| {
+            let n = 20_000;
+            let h = to / n as f64;
+            let sum: f64 = (0..=n)
+                .map(|k| {
+                    let weight = if k == 0 || k == n {
+                        1.0
+                    } else if k % 2 == 1 {
+                        4.0
+                    } else {
+                        2.0
+                    };
+                    weight * function(k as f64 * h)
+                })
+                .sum();
+            sum * h / 3.0
+        };
+        assert!((simpson(&|x| limits.curve(x), 2.5) - limits.integral(2.5)).abs() < 1e-8);
+        assert!((simpson(&|x| limits.integral(x), 2.5) - limits.second_integral(2.5)).abs() < 1e-8);
+        // The first integral is even and the second odd
+        assert_eq!(limits.integral(-1.7), limits.integral(1.7));
+        assert_eq!(limits.second_integral(-1.7), -limits.second_integral(1.7));
+    }
+
+    fn hard_clipper(knee: f32, ceiling: f32) -> HardClipper {
+        let mut clipper = HardClipper::new();
+        clipper.set_shape(knee, ceiling);
+        clipper.reset(0.0);
+        clipper
+    }
+
+    #[test]
+    fn test_hard_clipper_follows_its_curve_on_slow_signals_and_is_exact_when_still() {
+        let mut clipper = hard_clipper(0.3, 0.5);
+        let input = sine(100.0, 2.0, 192_000.0, 4800);
+        let output: Vec<f32> = input.iter().map(|&s| clipper.process(s)).collect();
+        // The second order is a sample late at most, and the curve barely moves in one
+        for i in 2..input.len() {
+            let late = hard_clip(input[i - 1], 0.3, 0.5);
+            assert!((output[i] - late).abs() < 2e-3, "sample {i}");
+        }
+        let mut still = hard_clipper(0.3, 0.5);
+        still.reset(0.7);
+        for _ in 0..100 {
+            assert!((still.process(0.7) - hard_clip(0.7, 0.3, 0.5)).abs() < 1e-6);
+        }
+        let mut silent = HardClipper::new();
+        assert!((0..100).all(|_| silent.process(0.0) == 0.0));
+    }
+
+    #[test]
+    fn test_hard_clipper_aliases_less_than_the_plain_curve() {
+        let sample_rate = 192_000.0;
+        let input = sine(4186.0, 30.0, sample_rate, 38_400);
+        let harmonics = harmonics_of(4186.0, sample_rate);
+        let folded: Vec<f64> =
+            (42..=47).map(|n| (n as f64 * 4186.0 - sample_rate as f64).abs()).collect();
+        let partials = [harmonics.clone(), folded].concat();
+        let plain: Vec<f32> = input.iter().map(|&s| hard_clip(s, 0.3, 0.5)).collect();
+        let mut clipper = hard_clipper(0.3, 0.5);
+        let antialiased: Vec<f32> = input.iter().map(|&s| clipper.process(s)).collect();
+        let folded_db = |output: &[f32]| {
+            let (levels, _) = fit_partials(&output[4800..], sample_rate, &partials);
+            let energy: f64 = levels[harmonics.len()..].iter().map(|level| level * level).sum();
+            10.0 * (energy / (levels[0] * levels[0])).log10()
+        };
+        let (plain_db, antialiased_db) = (folded_db(&plain), folded_db(&antialiased));
+        assert!(
+            antialiased_db < plain_db - 20.0,
+            "Plain {plain_db:.1} dB, antialiased {antialiased_db:.1} dB"
+        );
+    }
+
+    #[test]
+    fn test_hard_clipper_gives_two_samples_at_once_what_it_gives_one_by_one() {
+        let signal = signal_with_stillness();
+        let mut single = hard_clipper(0.3, 0.5);
+        single.reset(0.1);
+        let mut paired = single;
+        let expected: Vec<f32> = signal.iter().map(|&sample| single.process(sample)).collect();
+        let mut output = Vec::new();
+        for pair in signal.as_chunks::<2>().0 {
+            output.extend(paired.process_pair([pair[0], pair[1]]));
+        }
+        assert!(output.iter().all(|sample| sample.is_finite()));
+        assert_eq!(output[..], expected[..output.len()]);
     }
 
     #[test]

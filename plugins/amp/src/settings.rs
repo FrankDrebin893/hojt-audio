@@ -5,6 +5,7 @@ use crate::amp::model::Amp;
 use crate::cab::MicType;
 use crate::comp::CompSettings;
 use crate::delay::DelaySettings;
+use crate::drive::DriveVoicing;
 use crate::effects::BlockSettings;
 use crate::eq::EqSettings;
 use crate::fuzz::FuzzSettings;
@@ -47,6 +48,8 @@ pub struct AmpSettings {
     pub drive_gain: f32,
     pub drive_tone: f32,
     pub drive_level: f32,
+    /// How the drive pedal clips
+    pub drive_voicing: DriveVoicing,
 
     pub amp: Amp,
     /// The amp dials, 0.0 to 1.0
@@ -114,6 +117,7 @@ impl Default for AmpSettings {
             drive_gain: 0.3,
             drive_tone: 0.5,
             drive_level: 0.5,
+            drive_voicing: DriveVoicing::Soft,
             amp: Amp::Roar,
             gain: 0.5,
             bass: 0.5,

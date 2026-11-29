@@ -1,10 +1,11 @@
 use crate::dsp::filters::{OnePoleHp, ANTI_DENORMAL};
 use crate::dsp::oversample::{factor_for, Oversampler, MAX_FACTOR};
 use crate::dsp::pair::Pair;
-use crate::dsp::shaper::AsymClipper;
+use crate::dsp::shaper::{AsymClipper, HardClipper};
 use crate::dsp::{curve, db_to_gain, lerp, Ramp};
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::order::Zone;
+use nih_plug::prelude::Enum;
 
 // Only what is above this corner is amplified and clipped: the low end stays out of the
 // clipping and passes underneath it, clean
@@ -13,9 +14,73 @@ const BODY_HZ: f32 = 720.0;
 // Gain of the clipped path in dB with Drive at 0 and at 10
 const DRIVE_DB: [f32; 2] = [12.0, 42.0];
 
-// Where the clipped path tops out, upwards and downwards, against a full-scale input.
-// The small difference adds a little second harmonic
-const CLIP_LEVEL: [f32; 2] = [0.5, 0.56];
+/// How the pedal clips (#481)
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DriveVoicing {
+    /// The pedal as it always was: a smooth bend, the two halves a little apart
+    #[default]
+    #[id = "soft"]
+    #[name = "Soft"]
+    Soft,
+    /// A sharper knee and a firmer ceiling: tighter, more of a distortion pedal
+    #[id = "hard"]
+    #[name = "Hard"]
+    Hard,
+    /// The two halves of the wave clip at clearly different levels: even harmonics, a
+    /// looser, more amp-like bite
+    #[id = "asymmetric"]
+    #[name = "Asymmetric"]
+    Asymmetric,
+}
+
+/// The shape of a voicing's clipping, against a full-scale input
+#[derive(Clone, Copy, Debug)]
+pub enum Shape {
+    /// Where the clipped path tops out upwards and downwards (`AsymClipper`)
+    Bend { up: f32, down: f32 },
+    /// Straight to `knee`, then a smooth bend to `ceiling` (`HardClipper`)
+    Knee { knee: f32, ceiling: f32 },
+}
+
+/// What sets a voicing apart: its clipping, and what is taken off the output in dB across
+/// Drive (0, 5, 10) so that Level at 5 is about as loud as the pedal switched off
+#[derive(Clone, Copy, Debug)]
+pub struct VoicingTuning {
+    pub shape: Shape,
+    pub trim_db: &'static [f32],
+}
+
+impl VoicingTuning {
+    /// The highest the clipped path goes
+    #[cfg(test)]
+    pub fn ceiling(&self) -> f32 {
+        match self.shape {
+            Shape::Bend { up, down } => up.max(down),
+            Shape::Knee { ceiling, .. } => ceiling,
+        }
+    }
+}
+
+/// The voicings, in the order of `DriveVoicing`. Soft is what the pedal always had, the
+/// small difference between its two limits adding a little second harmonic: do not touch it
+/// (`test_soft_is_the_pedal_that_was`). The others are tuned by `drive_report`
+pub const DRIVE_VOICINGS: [VoicingTuning; 3] = [
+    VoicingTuning { shape: Shape::Bend { up: 0.5, down: 0.56 }, trim_db: &[-7.0, -11.5, -12.5] },
+    VoicingTuning {
+        shape: Shape::Knee { knee: 0.34, ceiling: 0.46 },
+        trim_db: &[-7.75, -10.17, -11.81, -11.59, -11.66],
+    },
+    VoicingTuning {
+        shape: Shape::Bend { up: 0.35, down: 0.7 },
+        trim_db: &[-6.86, -9.03, -11.3, -11.85, -12.39],
+    },
+];
+
+impl DriveVoicing {
+    fn tuning(self) -> &'static VoicingTuning {
+        &DRIVE_VOICINGS[self as usize]
+    }
+}
 
 // Corner (-3 dB) of the low-pass after the clipping with Tone at 0 and at 10
 const TONE_HZ: [f32; 2] = [1500.0, 7000.0];
@@ -27,10 +92,6 @@ const TONE_SECTION_RATIO: f32 = 1.554;
 // Output gain in dB with Level at 0 and at 10
 const LEVEL_DB: [f32; 2] = [-20.0, 20.0];
 
-// Taken off the output in dB across Drive (0, 5, 10), so that Level at 5 is about as loud
-// as the pedal switched off
-const TRIM_DB: [f32; 3] = [-7.0, -11.5, -12.5];
-
 // Crossfade to and from the untouched signal when the pedal is switched
 const FADE_MS: f32 = 10.0;
 
@@ -41,7 +102,22 @@ pub struct Drive {
     sample_rate: f32,
     body: OnePoleHp,
     gain: Ramp,
-    clipper: AsymClipper,
+    // Soft and Asymmetric, each with its limits for good (a voicing is a clipper chosen, never
+    // one whose limits move: what it remembers of the input would then be from another curve)
+    bends: [AsymClipper; 2],
+    hard: HardClipper,
+    // The voicing asked for, the one clipping now (or fading in) and the one fading out
+    wanted: DriveVoicing,
+    to: DriveVoicing,
+    from: DriveVoicing,
+    // 0.0 to 1.0 across a change of voicing, which `fading` says is under way
+    crossfade: Ramp,
+    fading: bool,
+    // What the voicing `to` is trimmed by against Soft: 1.0 for Soft itself, to the bit
+    voicing_gain: Ramp,
+    drive_position: f32,
+    // The last input of the clippers, for a clipper that takes over
+    last_driven: f32,
     // Low-pass of two one-pole sections, written out so its coefficient can glide
     tone_coeff: Ramp,
     tone_state: [f32; 2],
@@ -51,19 +127,43 @@ pub struct Drive {
     fade_steps: u32,
 }
 
+/// Where in `DRIVE_VOICINGS` the clipper of a voicing that bends stands in `Drive::bends`
+fn bend_index(voicing: DriveVoicing) -> usize {
+    usize::from(voicing == DriveVoicing::Asymmetric)
+}
+
 impl Drive {
     pub fn new() -> Self {
         // Antialiased to the second order: with Drive up, the pedal clips harder than any
         // one stage of an amp, and it only costs anything while it is switched on
-        let mut clipper = AsymClipper::new();
-        clipper.set_limits(CLIP_LEVEL[0], CLIP_LEVEL[1]);
-        clipper.set_second_order(true);
-        clipper.reset(0.0);
+        let bend = |voicing: DriveVoicing| {
+            let mut clipper = AsymClipper::new();
+            if let Shape::Bend { up, down } = voicing.tuning().shape {
+                clipper.set_limits(up, down);
+            }
+            clipper.set_second_order(true);
+            clipper.reset(0.0);
+            clipper
+        };
+        let mut hard = HardClipper::new();
+        if let Shape::Knee { knee, ceiling } = DriveVoicing::Hard.tuning().shape {
+            hard.set_shape(knee, ceiling);
+        }
+        hard.reset(0.0);
         Self {
             sample_rate: 176_400.0,
             body: OnePoleHp::new(),
             gain: Ramp::new(1.0),
-            clipper,
+            bends: [bend(DriveVoicing::Soft), bend(DriveVoicing::Asymmetric)],
+            hard,
+            wanted: DriveVoicing::Soft,
+            to: DriveVoicing::Soft,
+            from: DriveVoicing::Soft,
+            crossfade: Ramp::new(1.0),
+            fading: false,
+            voicing_gain: Ramp::new(1.0),
+            drive_position: 0.0,
+            last_driven: 0.0,
             tone_coeff: Ramp::new(1.0),
             tone_state: [0.0; 2],
             level: Ramp::new(1.0),
@@ -81,8 +181,78 @@ impl Drive {
 
     pub fn reset(&mut self) {
         self.body.reset();
-        self.clipper.reset(0.0);
+        self.bends[0].reset(0.0);
+        self.bends[1].reset(0.0);
+        self.hard.reset(0.0);
+        self.last_driven = 0.0;
+        self.settle_voicing();
         self.tone_state = [0.0; 2];
+    }
+
+    /// The voicing asked for is the one that clips, with nothing fading
+    fn settle_voicing(&mut self) {
+        self.to = self.wanted;
+        self.from = self.wanted;
+        self.fading = false;
+        self.crossfade.snap();
+        self.retarget_voicing_gain(0);
+        self.voicing_gain.snap();
+    }
+
+    /// What the voicing `to` is trimmed by against Soft at this Drive: the same curve across
+    /// Drive as the trim, as a difference (0 dB, so exactly 1.0, for Soft itself)
+    fn retarget_voicing_gain(&mut self, steps: u32) {
+        let soft = curve(DriveVoicing::Soft.tuning().trim_db, self.drive_position);
+        let own = curve(self.to.tuning().trim_db, self.drive_position);
+        let gain = db_to_gain(own - soft);
+        self.voicing_gain.set_target(gain, steps);
+    }
+
+    /// The clipper of `voicing` starts from where the input stands
+    fn start_clipper(&mut self, voicing: DriveVoicing, rest: f32) {
+        match voicing.tuning().shape {
+            Shape::Bend { .. } => self.bends[bend_index(voicing)].reset(rest),
+            Shape::Knee { .. } => self.hard.reset(rest),
+        }
+    }
+
+    /// Begins the change to the voicing asked for: it fades in over the switch time as the
+    /// one before fades out, and the trim glides with it
+    fn begin_change(&mut self) {
+        self.from = self.to;
+        self.to = self.wanted;
+        self.fading = true;
+        self.start_clipper(self.to, self.last_driven);
+        self.crossfade = Ramp::new(0.0);
+        self.crossfade.set_target(1.0, self.fade_steps);
+        self.retarget_voicing_gain(self.fade_steps);
+    }
+
+    fn clip_one(&mut self, voicing: DriveVoicing, driven: f32) -> f32 {
+        match voicing.tuning().shape {
+            Shape::Bend { .. } => self.bends[bend_index(voicing)].process(driven),
+            Shape::Knee { .. } => self.hard.process(driven),
+        }
+    }
+
+    /// One sample through the clipper of the voicing `to`, or through both while the voicing
+    /// changes
+    fn clip_voiced(&mut self, driven: f32) -> f32 {
+        if !self.fading {
+            return self.clip_one(self.to, driven);
+        }
+        let share = self.crossfade.next();
+        let before = self.clip_one(self.from, driven);
+        let after = self.clip_one(self.to, driven);
+        if share >= 1.0 {
+            self.fading = false;
+            self.from = self.to;
+            if self.wanted != self.to {
+                self.begin_change();
+            }
+            return after;
+        }
+        before + share * (after - before)
     }
 
     /// Crossfades to the pedal or to the untouched signal. Nothing is reset: what the
@@ -100,16 +270,28 @@ impl Drive {
     }
 
     /// Moves to the dial positions (0.0 to 1.0) over the next `steps` samples
-    pub fn set(&mut self, drive: f32, tone: f32, level: f32, steps: u32) {
+    pub fn set(&mut self, drive: f32, tone: f32, level: f32, voicing: DriveVoicing, steps: u32) {
         let tone_hz = TONE_SECTION_RATIO * TONE_HZ[0] * (TONE_HZ[1] / TONE_HZ[0]).powf(tone);
-        let level_db = lerp(LEVEL_DB[0], LEVEL_DB[1], level) + curve(&TRIM_DB, drive);
+        // Soft's trim is in the Level; the other voicings differ from it by `voicing_gain`
+        let level_db =
+            lerp(LEVEL_DB[0], LEVEL_DB[1], level) + curve(DRIVE_VOICINGS[0].trim_db, drive);
         self.gain.set_target(db_to_gain(lerp(DRIVE_DB[0], DRIVE_DB[1], drive)), steps);
         self.tone_coeff
             .set_target(1.0 - (-std::f32::consts::TAU * tone_hz / self.sample_rate).exp(), steps);
         self.level.set_target(db_to_gain(level_db), steps);
+        self.drive_position = drive;
+        self.wanted = voicing;
+        // A change of voicing moves the trim over its own fade
+        if !self.fading {
+            self.retarget_voicing_gain(steps);
+        }
         // Not heard, so there is nothing to glide from
         if self.is_idle() {
             self.snap_dials();
+            if self.to != self.wanted {
+                self.start_clipper(self.wanted, 0.0);
+            }
+            self.settle_voicing();
         }
     }
 
@@ -123,6 +305,10 @@ impl Drive {
         self.gain.snap();
         self.tone_coeff.snap();
         self.level.snap();
+        // A voicing that is fading stays at it: it is a switch, with a fade of its own
+        if !self.fading {
+            self.voicing_gain.snap();
+        }
     }
 
     /// True while the pedal is off and has faded out: `process` then leaves the signal alone
@@ -134,19 +320,65 @@ impl Drive {
         if self.is_idle() {
             return;
         }
-        // Two samples at a time, for the clipper: see `AsymClipper::process_pair`
+        if !self.fading && self.wanted != self.to {
+            self.begin_change();
+        }
+        if !self.fading && self.to == DriveVoicing::Hard {
+            self.process_hard(block);
+            return;
+        }
+        if self.fading {
+            // A change of voicing under way: both clippers, one sample at a time
+            for sample in block {
+                let dry = *sample;
+                let driven = self.body.process(dry) * self.gain.next();
+                self.last_driven = driven;
+                let clipped = self.clip_voiced(driven) * self.voicing_gain.next();
+                *sample = self.finish(dry, clipped);
+            }
+            return;
+        }
+        // Two samples at a time, for the clipper: see `AsymClipper::process_pair`. The trim
+        // against Soft is exactly 1.0 for Soft, so Soft leaves the signal as it was
+        let index = bend_index(self.to);
         let (pairs, rest) = block.as_chunks_mut::<2>();
         for pair in pairs {
             let (first_dry, second_dry) = (pair[0], pair[1]);
-            let first = (self.body.process(first_dry) * self.gain.next()) as f64;
-            let second = (self.body.process(second_dry) * self.gain.next()) as f64;
-            let clipped = self.clip_pair(Pair::new(first, second));
-            pair[0] = self.finish(first_dry, clipped.first() as f32);
-            pair[1] = self.finish(second_dry, clipped.second() as f32);
+            let first = self.body.process(first_dry) * self.gain.next();
+            let second = self.body.process(second_dry) * self.gain.next();
+            self.last_driven = second;
+            let clipped = self.clip_pair(index, Pair::new(first as f64, second as f64));
+            let (trim_first, trim_second) = (self.voicing_gain.next(), self.voicing_gain.next());
+            pair[0] = self.finish(first_dry, clipped.first() as f32 * trim_first);
+            pair[1] = self.finish(second_dry, clipped.second() as f32 * trim_second);
         }
         for sample in rest {
             let dry = *sample;
-            let clipped = self.clipper.process(self.body.process(dry) * self.gain.next());
+            let driven = self.body.process(dry) * self.gain.next();
+            self.last_driven = driven;
+            let clipped = self.bends[index].process(driven) * self.voicing_gain.next();
+            *sample = self.finish(dry, clipped);
+        }
+    }
+
+    /// The Hard voicing, two samples at a time (`HardClipper::process_pair`)
+    fn process_hard(&mut self, block: &mut [f32]) {
+        let (pairs, rest) = block.as_chunks_mut::<2>();
+        for pair in pairs {
+            let (first_dry, second_dry) = (pair[0], pair[1]);
+            let first = self.body.process(first_dry) * self.gain.next();
+            let second = self.body.process(second_dry) * self.gain.next();
+            self.last_driven = second;
+            let clipped = self.hard.process_pair([first, second]);
+            let (trim_first, trim_second) = (self.voicing_gain.next(), self.voicing_gain.next());
+            pair[0] = self.finish(first_dry, clipped[0] * trim_first);
+            pair[1] = self.finish(second_dry, clipped[1] * trim_second);
+        }
+        for sample in rest {
+            let dry = *sample;
+            let driven = self.body.process(dry) * self.gain.next();
+            self.last_driven = driven;
+            let clipped = self.hard.process(driven) * self.voicing_gain.next();
             *sample = self.finish(dry, clipped);
         }
     }
@@ -154,8 +386,8 @@ impl Drive {
     /// Kept out of the loop in `process`: compiled into it, the same work takes half as
     /// long again (`stage_report`: 72 against 48 ns per sample at 48 kHz)
     #[inline(never)]
-    fn clip_pair(&mut self, driven: Pair) -> Pair {
-        self.clipper.process_pair(driven)
+    fn clip_pair(&mut self, index: usize, driven: Pair) -> Pair {
+        self.bends[index].process_pair(driven)
     }
 
     /// Everything behind the clipping, for one sample
@@ -227,9 +459,9 @@ impl BackDrive {
     }
 
     /// Moves to the dial positions (0.0 to 1.0) over the next `steps` samples of the raised rate
-    pub fn set(&mut self, drive: f32, tone: f32, level: f32, steps: u32) {
+    pub fn set(&mut self, drive: f32, tone: f32, level: f32, voicing: DriveVoicing, steps: u32) {
         for side in &mut self.sides {
-            side.set(drive, tone, level, steps);
+            side.set(drive, tone, level, voicing, steps);
         }
     }
 
@@ -308,13 +540,14 @@ impl BackDrive {
     }
 }
 
-/// What a drive on a slot is told: the switch and the three dials, 0.0 to 1.0
+/// What a drive on a slot is told: the switch, the three dials, 0.0 to 1.0, and the voicing
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct DriveSettings {
     pub on: bool,
     pub drive: f32,
     pub tone: f32,
     pub level: f32,
+    pub voicing: DriveVoicing,
 }
 
 impl EffectSettings for DriveSettings {
@@ -388,11 +621,11 @@ impl Effect for DriveEffect {
 
     /// The switch follows the side the pedal is on; the dials are told wherever it stands
     fn tell_home(&mut self, settings: &DriveSettings, zone: Option<Zone>, steps: u32, snap: bool) {
-        let DriveSettings { on, drive, tone, level } = *settings;
+        let DriveSettings { on, drive, tone, level, voicing } = *settings;
         self.front.set_on(on && zone == Some(Zone::Front));
         self.back.set_on(on && zone == Some(Zone::Back));
-        self.front.set(drive, tone, level, steps);
-        self.back.set(drive, tone, level, steps);
+        self.front.set(drive, tone, level, voicing, steps);
+        self.back.set(drive, tone, level, voicing, steps);
         if snap {
             self.front.snap();
             self.back.snap();
@@ -406,11 +639,11 @@ impl Effect for DriveEffect {
 
     fn tell(&mut self, settings: Option<&DriveSettings>, zone: Zone, steps: u32, snap: bool) {
         match settings {
-            Some(&DriveSettings { on, drive, tone, level }) => {
+            Some(&DriveSettings { on, drive, tone, level, voicing }) => {
                 self.front.set_on(on && zone == Zone::Front);
                 self.back.set_on(on && zone == Zone::Back);
-                self.front.set(drive, tone, level, steps);
-                self.back.set(drive, tone, level, steps);
+                self.front.set(drive, tone, level, voicing, steps);
+                self.back.set(drive, tone, level, voicing, steps);
                 if snap {
                     self.front.snap();
                     self.back.snap();
@@ -443,10 +676,20 @@ pub mod tests {
     const LEN: usize = 96_000;
 
     pub fn new_drive(sample_rate: f32, drive: f32, tone: f32, level: f32) -> Drive {
+        new_voiced_drive(sample_rate, drive, tone, level, DriveVoicing::Soft)
+    }
+
+    pub fn new_voiced_drive(
+        sample_rate: f32,
+        drive: f32,
+        tone: f32,
+        level: f32,
+        voicing: DriveVoicing,
+    ) -> Drive {
         let mut pedal = Drive::new();
         pedal.configure(sample_rate);
         pedal.set_on(true);
-        pedal.set(drive, tone, level, 0);
+        pedal.set(drive, tone, level, voicing, 0);
         pedal.snap();
         pedal
     }
@@ -466,7 +709,7 @@ pub mod tests {
         let input = sine(220.0, 0.3, SAMPLE_RATE, 4800);
         let mut pedal = Drive::new();
         pedal.configure(SAMPLE_RATE);
-        pedal.set(1.0, 1.0, 1.0, 128);
+        pedal.set(1.0, 1.0, 1.0, DriveVoicing::Soft, 128);
         let mut output = input.clone();
         pedal.process(&mut output);
         assert!(pedal.is_idle());
@@ -583,8 +826,242 @@ pub mod tests {
                 new_drive(sample_rate, drive, tone, level).process(&mut output);
                 assert!(output.iter().all(|s| s.is_finite()));
                 // The clean path is not limited: at most the input and the clipped path, times Level
-                let limit = (4.0 + CLIP_LEVEL[1]) * db_to_gain(LEVEL_DB[1]);
+                let ceiling = DRIVE_VOICINGS.iter().map(VoicingTuning::ceiling).fold(0.0, f32::max);
+                let limit = (4.0 + ceiling) * db_to_gain(LEVEL_DB[1]);
                 assert!(peak(&output) <= limit, "Peak {} at {} Hz", peak(&output), sample_rate);
+            }
+        }
+    }
+
+    const VOICINGS: [DriveVoicing; 3] =
+        [DriveVoicing::Soft, DriveVoicing::Hard, DriveVoicing::Asymmetric];
+
+    fn run_voiced(voicing: DriveVoicing, drive: f32, level: f32, input: &[f32]) -> Vec<f32> {
+        let mut output = input.to_vec();
+        new_voiced_drive(SAMPLE_RATE, drive, 0.5, level, voicing).process(&mut output);
+        output
+    }
+
+    /// What a project and a preset store of the voicing: ids and order are frozen, a new voicing
+    /// goes at the end
+    #[test]
+    fn test_the_voicing_ids_are_frozen() {
+        let ids: Vec<&str> = (0..DriveVoicing::variants().len())
+            .map(|index| DriveVoicing::ids().unwrap()[index])
+            .collect();
+        assert_eq!(ids, ["soft", "hard", "asymmetric"]);
+        assert_eq!(DriveVoicing::variants(), ["Soft", "Hard", "Asymmetric"]);
+        assert_eq!(DRIVE_VOICINGS.len(), ids.len());
+        assert_eq!(DriveVoicing::from_index(0), DriveVoicing::Soft);
+    }
+
+    /// Soft is the pedal as it was: its clipper's limits, its trim and the trim against itself
+    /// (exactly 1.0, so nothing is multiplied into the signal that was not before)
+    #[test]
+    fn test_soft_is_the_pedal_that_was() {
+        let soft = DriveVoicing::Soft.tuning();
+        assert!(matches!(soft.shape, Shape::Bend { up, down } if up == 0.5 && down == 0.56));
+        assert_eq!(soft.trim_db, [-7.0, -11.5, -12.5]);
+        for step in 0..=10 {
+            let mut pedal = new_drive(SAMPLE_RATE, step as f32 / 10.0, 0.5, 0.5);
+            assert_eq!(pedal.voicing_gain.value(), 1.0);
+            assert_eq!(pedal.voicing_gain.target(), 1.0);
+            assert_eq!(pedal.voicing_gain.next(), 1.0);
+        }
+        assert_eq!(DriveVoicing::default(), DriveVoicing::Soft);
+    }
+
+    /// Asymmetric makes the second harmonic that Soft's small difference only hints at, and
+    /// Hard's third and fifth are stronger than Soft's at Drive 5
+    #[test]
+    fn test_the_voicings_have_characters_of_their_own() {
+        let input = sine(440.0, 0.178, SAMPLE_RATE, LEN);
+        let harmonics = |voicing: DriveVoicing, drive: f32| {
+            let output = run_voiced(voicing, drive, 0.5, &input);
+            let (levels, _) = crate::test_util::fit_partials(
+                &output[LEN / 2..],
+                SAMPLE_RATE,
+                &[440.0, 880.0, 1320.0, 2200.0],
+            );
+            levels.iter().map(|level| level / levels[0]).collect::<Vec<f64>>()
+        };
+        for drive in [0.3, 0.5, 1.0] {
+            let (soft, asym) =
+                (harmonics(DriveVoicing::Soft, drive), harmonics(DriveVoicing::Asymmetric, drive));
+            assert!(
+                asym[1] > 3.0 * soft[1],
+                "Drive {}: second harmonic {:.4} against Soft's {:.4}",
+                drive * 10.0,
+                asym[1],
+                soft[1]
+            );
+        }
+        let (soft, hard) = (harmonics(DriveVoicing::Soft, 0.5), harmonics(DriveVoicing::Hard, 0.5));
+        assert!(hard[2] > soft[2] && hard[3] > soft[3], "Hard {hard:?} against Soft {soft:?}");
+    }
+
+    /// A voicing is as loud as Soft at Level 5 for a guitar at `PEDAL_DI_DB`: within 0.3 LU (`drive_report` prints them)
+    #[test]
+    fn test_every_voicing_is_as_loud_as_soft() {
+        use crate::test_util::loudness_lufs;
+        let input = at_rms_db(&power_chords(SAMPLE_RATE, 3.0), PEDAL_DI_DB);
+        let lufs = |output: &[f32]| loudness_lufs(&[output], SAMPLE_RATE);
+        for drive in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let soft = lufs(&run_voiced(DriveVoicing::Soft, drive, 0.5, &input));
+            for voicing in [DriveVoicing::Hard, DriveVoicing::Asymmetric] {
+                let heard = lufs(&run_voiced(voicing, drive, 0.5, &input));
+                assert!(
+                    (heard - soft).abs() < 0.3,
+                    "{voicing:?} at Drive {}: {heard:.2} LUFS against Soft's {soft:.2}",
+                    drive * 10.0
+                );
+            }
+        }
+    }
+
+    /// Nothing that is not a harmonic of the note is less than 72 dB under it (the pedal's own
+    /// limit, Soft flat out at 4 kHz is at 74) in any voicing
+    #[test]
+    fn test_no_voicing_aliases() {
+        for sample_rate in [176_400.0, 192_000.0] {
+            for voicing in VOICINGS {
+                for drive in [0.5, 1.0] {
+                    for freq_hz in [1245.0, 4186.0] {
+                        let len = (0.5 * sample_rate) as usize;
+                        let aliasing_of = |voicing: DriveVoicing| {
+                            let mut output = sine(freq_hz, 0.178, sample_rate, len);
+                            new_voiced_drive(sample_rate, drive, 0.5, 0.5, voicing)
+                                .process(&mut output);
+                            crate::test_util::fit_partials(
+                                &output[len / 3..],
+                                sample_rate,
+                                &crate::test_util::harmonics_of(freq_hz, sample_rate),
+                            )
+                            .1
+                        };
+                        let aliasing = aliasing_of(voicing);
+                        assert!(
+                            aliasing < -72.0,
+                            "{voicing:?} Drive {} at {sample_rate} Hz, {freq_hz} Hz: {aliasing:.1} dB",
+                            drive * 10.0
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_every_voicing_is_bounded_and_finite() {
+        for voicing in VOICINGS {
+            let input = sine(300.0, 4.0, SAMPLE_RATE, 19_200);
+            for (drive, level) in [(0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)] {
+                let output = run_voiced(voicing, drive, level, &input);
+                assert!(output.iter().all(|s| s.is_finite()), "{voicing:?}");
+                assert!(peak(&output) < 4.0 * db_to_gain(LEVEL_DB[1]) + 1.0, "{voicing:?}");
+            }
+        }
+    }
+
+    /// Switching voicing while playing makes no click: the largest step between two samples
+    /// across the change is not more than the signal's own, and the sound is the new
+    /// voicing's once it has faded
+    #[test]
+    fn test_switching_voicing_while_playing_does_not_click() {
+        let input = sine(220.0, 0.3, SAMPLE_RATE, LEN);
+        for from in VOICINGS {
+            for to in VOICINGS.into_iter().filter(|&to| to != from) {
+                let mut pedal = new_voiced_drive(SAMPLE_RATE, 0.7, 0.5, 0.5, from);
+                let mut output = input.clone();
+                let switch = LEN / 2;
+                for (index, block) in output.chunks_mut(128).enumerate() {
+                    if index * 128 >= switch {
+                        pedal.set(0.7, 0.5, 0.5, to, 64);
+                    }
+                    pedal.process(block);
+                }
+                let steady =
+                    |voicing| largest_step(&run_voiced(voicing, 0.7, 0.5, &input)[LEN / 4..]);
+                let own = steady(from).max(steady(to));
+                let across = largest_step(&output[switch - 1..switch + 4 * 1920]);
+                assert!(across < own * 1.2, "{from:?} to {to:?}: step {across} against {own}");
+                // Settled: the same as the new voicing played from the start, once the
+                // filters of both have forgotten what came before
+                let fade = (FADE_MS * 0.001 * SAMPLE_RATE) as usize + 1;
+                let settled = run_voiced(to, 0.7, 0.5, &input);
+                let from_at = switch + 4 * fade;
+                let error = output[from_at..]
+                    .iter()
+                    .zip(&settled[from_at..])
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f32::max);
+                assert!(error < 1e-3, "{from:?} to {to:?}: settled {error} away");
+            }
+        }
+    }
+
+    #[test]
+    fn test_a_block_is_what_its_samples_give_one_by_one_in_every_voicing_and_across_a_change() {
+        let mut input = power_chords(SAMPLE_RATE, 0.25);
+        input.extend([0.0; 4801]);
+        for from in VOICINGS {
+            for to in VOICINGS {
+                let run_in = |piece: usize| {
+                    let mut pedal = new_voiced_drive(SAMPLE_RATE, 0.8, 0.6, 0.7, from);
+                    let mut output = input.clone();
+                    let mut played = 0;
+                    for block in output.chunks_mut(piece) {
+                        if played >= 12_000 {
+                            pedal.set(0.8, 0.6, 0.7, to, 0);
+                        }
+                        played += block.len();
+                        pedal.process(block);
+                    }
+                    output
+                };
+                let one_by_one = run_in(1);
+                assert!(one_by_one.iter().all(|sample| sample.is_finite()));
+                // The change begins at the first block that starts past 12000 samples: the
+                // pieces end on it only where they divide it
+                assert!(run_in(128) == one_by_one || 12_000 % 128 != 0, "{from:?} {to:?}");
+                assert!(run_in(100) == one_by_one, "{from:?} {to:?}");
+            }
+        }
+    }
+
+    /// The tuning by ear and by number: loudness against Soft and against the pedal off,
+    /// the harmonics, and the aliasing floor of each voicing, at Drive 0, 5 and 10 and Level 5
+    #[test]
+    #[ignore = "a report: cargo test -p amp --release drive_report -- --ignored --nocapture"]
+    fn drive_report() {
+        use crate::test_util::{fit_partials, harmonics_of, loudness_lufs};
+        let input = at_rms_db(&power_chords(SAMPLE_RATE, 6.0), PEDAL_DI_DB);
+        let lufs = |output: &[f32]| loudness_lufs(&[output], SAMPLE_RATE);
+        println!("pedal off {:.2} LUFS", lufs(&input));
+        println!("voicing      drive  LUFS   vs Soft  2nd dB  3rd dB  5th dB  alias dB");
+        let note = sine(440.0, 0.178, SAMPLE_RATE, LEN);
+        for drive in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let soft = lufs(&run_voiced(DriveVoicing::Soft, drive, 0.5, &input));
+            for voicing in VOICINGS {
+                let heard = lufs(&run_voiced(voicing, drive, 0.5, &input));
+                let output = run_voiced(voicing, drive, 0.5, &note);
+                let (levels, aliasing) = fit_partials(
+                    &output[LEN / 2..],
+                    SAMPLE_RATE,
+                    &harmonics_of(440.0, SAMPLE_RATE),
+                );
+                let db = |index: usize| 20.0 * (levels[index] / levels[0]).log10();
+                println!(
+                    "{:<12} {:>5.1} {:>6.2} {:>+8.2} {:>7.1} {:>7.1} {:>7.1} {:>9.1}",
+                    format!("{voicing:?}"),
+                    drive * 10.0,
+                    heard,
+                    heard - soft,
+                    db(1),
+                    db(2),
+                    db(4),
+                    aliasing
+                );
             }
         }
     }

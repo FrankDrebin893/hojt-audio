@@ -535,9 +535,13 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             threshold_db: -80.0 + 60.0 * dial,
             release_ms: 20.0 + 480.0 * dial,
         }),
-        EffectKind::Drive => {
-            BlockSettings::Drive(DriveSettings { on, drive: dial, tone: 1.0 - dial, level: dial })
-        }
+        EffectKind::Drive => BlockSettings::Drive(DriveSettings {
+            on,
+            drive: dial,
+            tone: 1.0 - dial,
+            level: dial,
+            ..Default::default()
+        }),
         EffectKind::Comp => {
             BlockSettings::Comp(CompSettings { on, sustain: dial, level: 1.0 - dial })
         }

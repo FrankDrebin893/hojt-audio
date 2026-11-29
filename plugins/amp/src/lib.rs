@@ -52,6 +52,7 @@ use chain::{AmpChain, AmpSettings, IN_GAIN_DB};
 use comp::CompSettings;
 use delay::{DelaySettings, FEEDBACK_MAX, TIME_MAX_MS, TIME_MIN_MS};
 use dial_memory::DialMemory;
+use drive::DriveVoicing;
 use eq::EqSettings;
 use fuzz::FuzzSettings;
 use gate::{GATE_RELEASE_MS, GATE_THRESHOLD_DB};
@@ -503,6 +504,11 @@ pub struct GuitarAmpParams {
     pub looper_level_2: FloatParam,
     #[id = "looper_level_3"]
     pub looper_level_3: FloatParam,
+
+    // How the drive pedal clips (#481). After every other parameter, so none moves. Part of a
+    // sound: presets hold it. It has no control on the pedal's face
+    #[id = "drive_voicing"]
+    pub drive_voicing: EnumParam<DriveVoicing>,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -784,6 +790,7 @@ impl Default for GuitarAmpParams {
             looper_count_in: EnumParam::new("Looper Count-in", looper::CountIn::Off),
             looper_level_2: looper_level_param("Looper Level 2"),
             looper_level_3: looper_level_param("Looper Level 3"),
+            drive_voicing: EnumParam::new("Drive Voicing", defaults.drive_voicing),
         }
     }
 }
@@ -875,6 +882,7 @@ impl GuitarAmpParams {
             drive_gain: self.drive_gain.value(),
             drive_tone: self.drive_tone.value(),
             drive_level: self.drive_level.value(),
+            drive_voicing: self.drive_voicing.value(),
             amp: self.amp.value(),
             gain: self.gain.value(),
             bass: self.bass.value(),
@@ -2273,7 +2281,10 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The looper's bars and click (#450) are the very last, after the slots
+        // The drive's voicing (#481) is the very last
+        assert_eq!(ids[ids.len() - 1], "drive_voicing");
+        ids.truncate(ids.len() - 1);
+        // The looper's bars and click (#450) come after the slots
         assert_eq!(
             ids[ids.len() - 5..],
             ["looper_bars", "looper_click", "looper_count_in", "looper_level_2", "looper_level_3"]

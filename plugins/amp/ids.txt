@@ -34,6 +34,7 @@ param drive_gain
 param drive_level
 param drive_on
 param drive_tone
+param drive_voicing
 param eq_freq
 param eq_high
 param eq_low
