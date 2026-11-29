@@ -146,6 +146,11 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-check-quiet.sh
 
+      # `scripts/check.sh fmt` formats a misformatted file, in a temporary workspace
+      - name: Test the fmt mode
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-check-fmt.sh
+
       # The wait for a gate (scripts/wait-check.sh): exit 0, 1, 2 and 3, with stub logs
       - name: Test the gate wait
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'

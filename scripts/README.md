@@ -129,6 +129,8 @@ for the line, prints the last 12 lines and exits 0 on `rc=0`, 1 on any other rc,
 (default 540 s, under the Bash tool's 10 minutes; it prints `STILL RUNNING: <step>` and is called again), 3 when the file
 does not exist (`scripts/test-wait-check.sh` tests it, a step of `check.sh` and CI). `hook`,
 `scope` and the one-line modes do not print it (`scripts/test-check-quiet.sh` holds this).
+`check.sh fmt` formats the workspace (`cargo fmt --all`) with the toolchain `ci.yml` pins; unlike `quick`, which only checks,
+it rewrites files, and `quick`'s failure hint points to it. `scripts/test-check-fmt.sh` tests it and is a step of `check.sh` and CI.
 `check.sh edit-hook` is the second PreToolUse hook (`.claude/settings.json`): it refuses a python, `cat >` or `tee` heredoc
 that rewrites a tracked file (exit 2, "use Edit or Write") and lets everything else, and its own errors, through;
 `scripts/test-edit-hook.sh` tests it and is a step of `check.sh` and CI.

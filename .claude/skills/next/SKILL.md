@@ -222,7 +222,10 @@ What every sub-session is asked to do, for issue `<n>`:
   found after a 300 s test run costs the run
 - A change that alters text or shapes an editor draws (a name, a label, a plate) fails that editor's snapshot tests in
   the full gate. After `check.sh quick` passes, run `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib` once, look at the
-  changed images that show the new text, and only then start the full gate, so the gate runs once
+  changed images that show the new text, and only then start the full gate, so the gate runs once. A change to a shared
+  editor piece (`suite_common::ui`): first render one plugin's editor alone (`cargo test -p <plugin> --lib editor` with
+  `UPDATE_SNAPSHOTS=1`, and look at the image) and fix what is off; only when that one is right regenerate the other
+  packages' snapshots, once, at the end
 - Edit with `Edit` and a string match, never `sed -i` on line numbers (a later edit shifts the lines) and never a
   python heredoc. A chain such as `cargo test ...; UPDATE_IDS=1 cargo test ...; git diff` is one command per Bash call
 - An editor change: view every new or changed snapshot render before the commit (list them with
@@ -261,8 +264,9 @@ What every sub-session is asked to do, for issue `<n>`:
   pinned version (the hook does nothing without that variable)
 - Dependencies and toolchain: after adding or changing a dependency in any `Cargo.toml`, run `cargo update -p <package>
   --offline` before the first gate, or `--locked` fails on `Cargo.lock` (`scripts/check.sh` prints a hint when it does).
-  A direct `cargo clippy`, `cargo fmt` or `cargo build` runs as `cargo +<version> ...`, `<version>` being the pin of
-  `ci.yml`, read with `grep -o 'rust-toolchain@[0-9.]*' .github/workflows/ci.yml`; never write the number into a skill
+  Format with `scripts/check.sh fmt`; any other direct `cargo clippy` or `cargo build` runs as `cargo +<version> ...`, `<version>`
+  being the pin of `ci.yml`, read with `grep -o 'rust-toolchain@[0-9][0-9.]*' .github/workflows/ci.yml | head -1 | cut -d@ -f2`;
+  never write the number into a skill
 - `cargo test` takes one filter before `--`; several go after it (`cargo test -p amp --lib -- a b c`)
 - A part of the change left for a later pull request is pushed as a branch (or a draft pull request) and named
   in the Progress comment, never parked as a patch file outside the repository: a session that ends takes
