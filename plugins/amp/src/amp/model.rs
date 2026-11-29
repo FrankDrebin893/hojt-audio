@@ -498,8 +498,8 @@ const CLEAR_AMP_CAB: CabModel = CabModel {
     body: [176.0, 0.96, 8.0],
     dip: [633.0, 0.62, -8.0],
     bite: [4954.0, 0.88, 5.02],
-    rolloff_hz: 13257.0,
-    air_ratio: 2.0,
+    rolloff_hz: 9000.0,
+    air_ratio: 1.3,
     breakup_hz: [1200.0, 7000.0],
     breakup_count: 24,
     breakup_db: 0.08,
@@ -526,7 +526,7 @@ const GLOW_CAB: CabModel = CabModel {
 /// Roar's own: four 12" speakers in a closed box. Mids forward, a strong bite
 const ROAR_CAB: CabModel = CabModel {
     resonance_hz: 115.4,
-    resonance_q: 1.89,
+    resonance_q: 1.50,
     body: [195.0, 0.50, 1.78],
     dip: [935.0, 1.12, 0.07],
     bite: [4056.0, 0.90, 0.85],
@@ -802,7 +802,7 @@ static CLEAR: AmpModel = AmpModel {
     lowcut_hz: None,
     mud_cut: [180.0, 2.14, -9.34],
     air_shelf: [4116.0, 9.46],
-    level_db: [32.5, 25.5, 16.5, 8.5, 0.0],
+    level_db: [39.5, 32.5, 23.5, 15.5, 7.0],
     // The power stage holds the peaks, so nothing is made up or taken back behind it
     makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
     tone: ToneModel {
@@ -868,7 +868,7 @@ static ROAR: AmpModel = AmpModel {
             bias: 0.1,
             bias_shift: 0.20,
             lowpass_hz: 7241.0,
-            second_order: false,
+            second_order: true,
             finer_when_driven: true,
         },
         StageModel {
@@ -878,7 +878,7 @@ static ROAR: AmpModel = AmpModel {
             bias: -0.1,
             bias_shift: 0.31,
             lowpass_hz: 11862.0,
-            second_order: false,
+            second_order: true,
             finer_when_driven: false,
         },
         UNUSED_STAGE,
@@ -887,10 +887,10 @@ static ROAR: AmpModel = AmpModel {
     lowcut_hz: None,
     mud_cut: [450.3, 1.40, -1.37],
     air_shelf: [4319.0, 6.16],
-    level_db: [34.0, 18.7, 7.0, 3.0, 0.0],
+    level_db: [45.5, 14.5, 7.0, 4.0, 2.0],
     makeup_db: [1.5, 1.0, 0.0, 0.0, 0.0],
     tone: ToneModel {
-        bass_hz: 60.0,
+        bass_hz: 95.0,
         bass_db: 10.0,
         mid_hz: 656.6,
         mid_q: 0.7,
@@ -1046,7 +1046,7 @@ static THUNDER: AmpModel = AmpModel {
             bias: 0.05,
             bias_shift: 0.1,
             lowpass_hz: 10387.0,
-            second_order: false,
+            second_order: true,
             finer_when_driven: false,
         },
     ],
@@ -1054,7 +1054,7 @@ static THUNDER: AmpModel = AmpModel {
     lowcut_hz: Some(70.0),
     mud_cut: [306.0, 0.5, -0.09],
     air_shelf: [4173.0, 3.24],
-    level_db: [5.0, 3.2, 2.3, 1.0, 0.5],
+    level_db: [9.0, 7.2, 6.3, 5.0, 4.5],
     makeup_db: [0.0; 5],
     tone: ToneModel {
         bass_hz: 117.0,

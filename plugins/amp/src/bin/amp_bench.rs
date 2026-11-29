@@ -67,8 +67,7 @@ fn run() -> Result<(), String> {
     }
 
     let amp_name = amp_name.ok_or_else(|| "missing --amp <name>".to_owned())?;
-    let amp = parse_amp_name(&amp_name)
-        .ok_or_else(|| format!("unknown amp '{amp_name}'"))?;
+    let amp = parse_amp_name(&amp_name).ok_or_else(|| format!("unknown amp '{amp_name}'"))?;
     let mut model = *amp.model();
 
     if let Some(path) = &overrides_path {

@@ -124,10 +124,9 @@ pub fn dump_model(model: &AmpModel) -> String {
 }
 
 fn parse_f32(raw: &str, key: &str) -> Result<f32, String> {
-    raw.trim()
-        .parse::<f32>()
-        .map_err(|_| format!("invalid float for {key}: '{raw}'"))
-        .and_then(|v| if v.is_finite() { Ok(v) } else { Err(format!("non-finite float for {key}")) })
+    raw.trim().parse::<f32>().map_err(|_| format!("invalid float for {key}: '{raw}'")).and_then(
+        |v| if v.is_finite() { Ok(v) } else { Err(format!("non-finite float for {key}")) },
+    )
 }
 
 fn parse_opt_f32(raw: &str, key: &str) -> Result<Option<f32>, String> {
