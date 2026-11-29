@@ -24,6 +24,8 @@
 #   scripts/check.sh hook       the Claude Code PreToolUse hook (.claude/settings.json): the quick
 #                               part before a `git commit`, blocking the commit when it fails
 #                               in the tree the commit is made in (a worktree's own, not this checkout's)
+#   scripts/check.sh edit-hook  the second PreToolUse hook: refuses a heredoc rewrite (python, cat >, tee) of a tracked
+#                               file with exit 2, "use Edit or Write"; anything else, and any error of its own, exits 0
 #
 # On Linux it first says which of the packages CI installs are missing. Format and clippy run on
 # the Rust that ci.yml pins when rustup has it, as CI does; otherwise it says so and uses the default.
@@ -391,6 +393,7 @@ full() {
     step bash scripts/test-check-notes.sh
     step bash scripts/test-check-quiet.sh
     step bash scripts/test-wait-check.sh
+    step bash scripts/test-edit-hook.sh
     echo "== All of CI's steps pass"
 }
 
@@ -428,6 +431,44 @@ if [[ "${1:-}" == --verbose ]]; then
     shift
 fi
 
+# The second PreToolUse hook (.claude/settings.json, issue 512): refuses a heredoc rewrite of a tracked file, a python
+# heredoc whose body writes a file, or `cat >`/`tee` with a heredoc, aimed at a path `git ls-files` lists in the tool's
+# working directory. Exit 2 hands "use Edit or Write" back; everything else exits 0, and so does an error of its
+# own (no jq, no git, no input): it never blocks anything it cannot read. scripts/test-edit-hook.sh tests it.
+edit_hook() {
+    local input cmd dir list p esc
+    command -v jq > /dev/null 2>&1 || exit 0
+    input="$(cat)" || exit 0
+    cmd="$(jq -r '.tool_input.command // empty' <<< "$input" 2> /dev/null)" || exit 0
+    [[ "$cmd" == *"<<"* ]] || exit 0
+    dir="$(jq -r '.cwd // empty' <<< "$input" 2> /dev/null)" || exit 0
+    [[ -n "$dir" ]] || dir="$PWD"
+    list="$(git -C "$dir" ls-files 2> /dev/null)" || exit 0
+    [[ -n "$list" ]] || exit 0
+    local python_write=0 cat_write=0
+    if grep -Eq 'python3?([ ]+-[A-Za-z]+)*[ ]+(-[ ]+)?<<' <<< "$cmd" &&
+        grep -Eq 'write_text\(|\.write\(|open\([^)]*[,][ ]*[^)]*["'"'"'][wax][bt+]*["'"'"']' <<< "$cmd"; then
+        python_write=1
+    fi
+    while IFS= read -r p; do
+        [[ -n "$p" && "$cmd" == *"$p"* ]] || continue
+        if ((python_write)); then
+            cat_write=1
+        else
+            esc="$(sed -e 's/[][\.*^$+?(){}|/]/\\&/g' <<< "$p")"
+            if grep -Eq "(cat[ ]+>>?|tee([ ]+-a)?)[ ]+[\"']?(\./)?$esc([\"' ;|&]|\$)" <<< "$cmd"; then
+                cat_write=1
+            fi
+        fi
+        ((cat_write)) && break
+    done <<< "$list"
+    if ((cat_write)); then
+        echo "use Edit or Write; a heredoc rewrite of a tracked file is refused ($p)" >&2
+        exit 2
+    fi
+    exit 0
+}
+
 # Runs a gate ($@) and ends with one line on stdout whatever happens, a pass, a failed step or a stop at the disk or
 # target check: `CHECK DONE rc=<exit code>`. A run started in the background and redirected to a file is waited on
 # with `scripts/wait-check.sh <file>` (.claude/skills/next/SKILL.md, "The builder", "Commands in the worktree"). The exit
@@ -450,6 +491,7 @@ space) check_disk_space list ;;
 target) check_target_dir ;;
 deps) deps ;;
 hook) hook ;;
+edit-hook) edit_hook ;;
 step) # one step on its own, what scripts/test-check-quiet.sh runs
     shift
     step "$@"
@@ -459,7 +501,7 @@ gate-step) # one step on its own inside `gate`, what scripts/test-check-quiet.sh
     gate step "$@"
     ;;
 *)
-    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|space|deps|hook]" >&2
+    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|space|deps|hook|edit-hook]" >&2
     exit 64
     ;;
 esac
