@@ -9,119 +9,110 @@
    with the piano viz below */
 .hero .wrap {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: last baseline;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px 28px;
 }
 .hero h1 {
   margin: 0;
   font-family: var(--display);
   font-weight: 400;
-  font-size: clamp(46px, 6.6vw, 84px);
-  line-height: 0.95;
+  font-size: clamp(50px, 9vw, 128px);
+  line-height: 0.9;
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 .hero p {
   max-width: 34em;
   margin: 0;
-  font-size: 19px;
+  font-size: var(--step-2);
   text-wrap: pretty;
 }
 
-/* The two enclosures */
+/* The two products: a pale panel with the render on it, the plugin list and the words beside it,
+   the second one mirrored. Direction E, picked 2026-11-29. */
 
 .units .wrap {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3xl);
 }
 .unit {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-l);
-  overflow: hidden;
-  background: var(--panel);
-  box-shadow: var(--shadow-lift);
-}
-.unit.dsp {
-  --paint: var(--brand-orange);
-  --face: #262220;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  column-gap: var(--space-xl);
+  align-items: center;
+  --paint: var(--paint-teal);
 }
 .unit.piano {
-  --paint: var(--paint-scarlet);
-  --face: var(--paint-scarlet);
+  direction: rtl;
 }
-
+.unit.piano > * {
+  direction: ltr;
+}
 .face {
   display: block;
-  padding: 26px 26px 0;
-  background: var(--face);
+  grid-column: 1;
+  grid-row: 1 / 3;
+  padding: var(--space-l);
+  background: var(--panel);
+  border-radius: var(--radius-l);
   text-decoration: none;
+  color: var(--silk);
 }
 .face .band {
-  font-size: clamp(32px, 4.4vw, 50px);
-  transition: transform 0.4s var(--ease-out);
+  font-size: var(--step-4);
+  padding: 6px 20px 2px;
 }
 .face img {
   width: 100%;
-  aspect-ratio: 2 / 1;
-  margin-top: 24px;
+  aspect-ratio: 16 / 9;
+  margin-top: var(--space-m);
   object-fit: cover;
-  border-radius: 8px 8px 0 0;
-  box-shadow: 0 -8px 24px -10px rgba(0, 0, 0, 0.7);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lift);
   transition: transform 0.4s var(--ease-out);
 }
 .piano .face img {
   object-position: center 40%;
 }
-.face:hover .band {
-  transform: rotate(-3deg) translateY(-2px);
-}
 .face:hover img {
-  transform: translateY(-6px);
+  transform: translateY(-4px);
 }
 .face:focus-visible {
   outline-offset: -4px;
 }
 
-/* A row of what is in each: the plugins in their own paint, the piano viz's readouts on its
-   scarlet. Two rows of three, like a board */
+/* What is in each: a name with a rule of its paint at its left */
 
 .board {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
-  background: var(--bench);
-  border-block: 2px solid var(--bench);
 }
 .board li {
-  --on-paint: var(--silk);
-  background: var(--paint);
-  color: var(--on-paint);
+  border-left: 6px solid var(--paint);
   font-family: var(--display);
   font-size: var(--step-2);
   line-height: 1;
   letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 .board a,
 .board span {
   display: block;
   height: 100%;
-  padding: 12px 14px 9px;
+  padding: 8px 10px 5px;
   color: inherit;
   text-decoration: none;
 }
 .board a:hover {
-  box-shadow: inset 0 0 0 2px currentColor;
-}
-.board a:focus-visible {
-  outline-offset: -4px;
-  outline-color: currentColor;
+  text-decoration: underline;
 }
 .board small {
   display: block;
@@ -129,17 +120,16 @@
   font-family: var(--mono);
   font-size: var(--step--3);
   letter-spacing: 0.02em;
+  color: var(--silk-dim);
 }
 .piano .board li {
-  --paint: #780d13;
+  --paint: var(--paint-scarlet);
 }
 .board .orange {
   --paint: var(--paint-orange);
-  --on-paint: #000;
 }
 .board .teal {
   --paint: var(--paint-teal);
-  --on-paint: #000;
 }
 .board .oxblood {
   --paint: var(--paint-oxblood);
@@ -155,7 +145,10 @@
 }
 
 .unit .body {
-  padding: 4px 26px 30px;
+  grid-column: 2;
+  grid-row: 2;
+  padding: var(--space-m) 0 0;
+  align-self: start;
 }
 .unit .body p:not(.caption) {
   margin: 12px 0 0;
@@ -165,9 +158,6 @@
   flex-wrap: wrap;
   gap: 14px 12px;
   margin-top: 24px;
-}
-.unit.dsp .button {
-  --paint: var(--brand-orange);
 }
 
 /* Resources, and Open */
@@ -203,23 +193,30 @@
 }
 
 @media (max-width: 900px) {
-  .hero .wrap,
-  .units .wrap {
+  .unit {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .unit.piano {
+    direction: ltr;
+  }
+  .face,
+  .board,
+  .unit .body {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .board {
+    margin-top: var(--space-s);
   }
   .hero {
     padding-block: 40px 24px;
   }
+  .hero h1 {
+    font-size: clamp(46px, 13vw, 80px);
+  }
 }
 @media (max-width: 420px) {
   .face {
-    padding: 20px 16px 0;
-  }
-  .unit .body {
-    padding: 4px 16px 26px;
-  }
-  .board a,
-  .board span {
-    padding: 10px 10px 8px;
+    padding: var(--space-s);
   }
 }
