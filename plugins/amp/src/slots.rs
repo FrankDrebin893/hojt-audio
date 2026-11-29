@@ -7,7 +7,7 @@
 //! middle; the first amp lane is always there.
 //!
 //! **Slots.** A block stands on a slot, 1 to 16, and a slot holds one effect kind with its
-//! switch and up to `KNOBS` knobs: the parameters `slot<n>_on` and `slot<n>_k<m>` (`SlotParams`;
+//! switch and up to `KNOBS` knobs: the parameters `slot<n>_on` and `slot<n>_k<m>` (`SlotParams`, and `slot<n>_m<j>` for the More side, `SlotMoreParams`;
 //! host names "Slot 3 Knob 2"). The kind of each slot and the order of the blocks are not
 //! parameters: they are the `chain` the project saves (`StoredChain`).
 //!
@@ -46,6 +46,12 @@ pub const MAX_SLOTS: usize = 16;
 /// Knobs of a slot (`K`): those of the widest pedal, the delay (Time, Feedback, Mix, Sync, Note).
 /// Frozen with the ids `slot<n>_k1` to `slot<n>_k5`
 pub const KNOBS: usize = 5;
+
+/// The "More" knobs of a slot (#480): a second, separate set after the `KNOBS`, for the
+/// controls a pedal keeps on its More side. The ids `slot<n>_m1` to `slot<n>_m3` are appended
+/// after every other parameter and frozen. Each kind says how many it uses (`more:` in the
+/// table of `effects.rs`); every kind uses none yet, and 0.0 is the position that plays as before
+pub const MORE_KNOBS: usize = 3;
 
 /// Blocks of one kind in a chain (#268): the pedal's own on its slot and one more, or two on
 /// other slots. The audio makes the instances of the effects that are not a pedal's own with
@@ -108,6 +114,11 @@ impl EffectKind {
     /// and the wah's mode, count as knobs)
     pub fn knob_count(self) -> usize {
         effects::knobs_of(self)
+    }
+
+    /// How many of a slot's `MORE_KNOBS` the kind uses: the controls of its More side
+    pub fn more_count(self) -> usize {
+        effects::more_of(self)
     }
 
     /// The pedal the amp had before it had a chain. `None` for the gate, which stood in front
@@ -435,15 +446,23 @@ impl Chain {
 pub struct SlotValues {
     pub on: bool,
     pub knobs: [f32; KNOBS],
+    /// The More side's values (`MORE_KNOBS`): 0.0 is what every kind maps to its sound from before
+    pub more: [f32; MORE_KNOBS],
 }
 
 impl SlotValues {
-    /// What a slot holds before anything sets it: off, every knob at the middle
-    pub const DEFAULT: SlotValues = SlotValues { on: false, knobs: [0.5; KNOBS] };
+    /// What a slot holds before anything sets it: off, every knob at the middle, every More
+    /// value at 0.0
+    pub const DEFAULT: SlotValues =
+        SlotValues { on: false, knobs: [0.5; KNOBS], more: [0.0; MORE_KNOBS] };
 
-    /// As a preset file writes it: `<0 or 1>:<knob>,<knob>,...`
+    /// As a preset file writes it: `<0 or 1>:<knob>,<knob>,...`, and the More values after the
+    /// knobs only when one is not 0.0, so a line without any is the line of before
     pub(crate) fn to_text(self) -> String {
-        let knobs: Vec<String> = self.knobs.iter().map(|knob| knob.to_string()).collect();
+        let more_kept = self.more.iter().any(|&value| value != 0.0);
+        let shown = if more_kept { KNOBS + MORE_KNOBS } else { KNOBS };
+        let all = self.knobs.iter().chain(&self.more).take(shown);
+        let knobs: Vec<String> = all.map(|knob| knob.to_string()).collect();
         format!("{}:{}", u8::from(self.on), knobs.join(","))
     }
 
@@ -455,10 +474,19 @@ impl SlotValues {
             "1" => true,
             _ => return None,
         };
-        let mut values = SlotValues { on, knobs: [0.0; KNOBS] };
+        let mut values = SlotValues { on, knobs: [0.0; KNOBS], more: [0.0; MORE_KNOBS] };
         let mut parts = knobs.split(',');
+        let read = |part: &str| part.parse::<f32>().ok().filter(|v| (0.0..=1.0).contains(v));
         for knob in values.knobs.iter_mut() {
-            *knob = parts.next()?.parse::<f32>().ok().filter(|v| (0.0..=1.0).contains(v))?;
+            *knob = read(parts.next()?)?;
+        }
+        // A line from before has no More values: they read 0.0
+        match parts.next() {
+            None => return Some(values),
+            Some(first) => values.more[0] = read(first)?,
+        }
+        for value in values.more.iter_mut().skip(1) {
+            *value = read(parts.next()?)?;
         }
         parts.next().is_none().then_some(values)
     }
@@ -501,12 +529,38 @@ impl SlotParams {
     }
 }
 
+/// A slot's More values (#480): `slot<n>_m1` to `slot<n>_m3`, in a struct of their own placed
+/// after every other parameter, so no id moves. 0.0 to 1.0, 0.0 by default: the position every
+/// kind maps to the sound it had before it had a More side
+#[derive(Params)]
+pub struct SlotMoreParams {
+    #[id = "m1"]
+    pub m1: FloatParam,
+    #[id = "m2"]
+    pub m2: FloatParam,
+    #[id = "m3"]
+    pub m3: FloatParam,
+}
+
+impl SlotMoreParams {
+    /// The More parameters of slot `number`, counted from 1
+    pub fn new(number: usize) -> Self {
+        let more = |index: usize| crate::dial_param(&format!("Slot {number} More {index}"), 0.0);
+        Self { m1: more(1), m2: more(2), m3: more(3) }
+    }
+
+    pub fn knobs(&self) -> [&FloatParam; MORE_KNOBS] {
+        [&self.m1, &self.m2, &self.m3]
+    }
+}
+
 // The values `Memory` keeps for a kind: the switch and the knobs as bits, and whether it
 // holds any. Atomics, since a host may restore a saved state from the audio thread
 struct Saved {
     filled: AtomicBool,
     on: AtomicBool,
     knobs: [AtomicU32; KNOBS],
+    more: [AtomicU32; MORE_KNOBS],
 }
 
 /// The values of the effects that were taken out, by kind: putting one of that kind in again
@@ -522,6 +576,7 @@ impl Memory {
                 filled: AtomicBool::new(false),
                 on: AtomicBool::new(false),
                 knobs: std::array::from_fn(|_| AtomicU32::new(0)),
+                more: std::array::from_fn(|_| AtomicU32::new(0)),
             }),
         }
     }
@@ -532,6 +587,9 @@ impl Memory {
         for (stored, knob) in saved.knobs.iter().zip(values.knobs) {
             stored.store(knob.to_bits(), Ordering::Relaxed);
         }
+        for (stored, value) in saved.more.iter().zip(values.more) {
+            stored.store(value.to_bits(), Ordering::Relaxed);
+        }
         saved.filled.store(true, Ordering::Relaxed);
     }
 
@@ -541,6 +599,9 @@ impl Memory {
             on: saved.on.load(Ordering::Relaxed),
             knobs: std::array::from_fn(|index| {
                 f32::from_bits(saved.knobs[index].load(Ordering::Relaxed))
+            }),
+            more: std::array::from_fn(|index| {
+                f32::from_bits(saved.more[index].load(Ordering::Relaxed))
             }),
         })
     }
@@ -781,6 +842,33 @@ impl GuitarAmpParams {
         self.slots()[index]
     }
 
+    /// The More parameters of slot `index`, counted from 0
+    pub fn more_of_slot(&self, index: usize) -> &SlotMoreParams {
+        self.more_slots()[index]
+    }
+
+    /// The More parameters of every slot, in order
+    pub fn more_slots(&self) -> [&SlotMoreParams; MAX_SLOTS] {
+        [
+            &self.more1,
+            &self.more2,
+            &self.more3,
+            &self.more4,
+            &self.more5,
+            &self.more6,
+            &self.more7,
+            &self.more8,
+            &self.more9,
+            &self.more10,
+            &self.more11,
+            &self.more12,
+            &self.more13,
+            &self.more14,
+            &self.more15,
+            &self.more16,
+        ]
+    }
+
     /// The parameters of every slot, in order
     pub fn slots(&self) -> [&SlotParams; MAX_SLOTS] {
         [
@@ -803,17 +891,26 @@ impl GuitarAmpParams {
         ]
     }
 
-    // The switch and the knobs a block's values are in: its pedal's own parameters when it
-    // stands on their slot (`Chain::is_home`), else its slot's. Only as many knobs as its kind uses
-    fn params_of(&self, block: Block) -> (ParamPtr, Vec<ParamPtr>) {
-        let (on, mut knobs) = if Chain::is_home(block) {
-            pedal_params(self, block.kind)
+    // The switch, the knobs and the More values a block's values are in: its pedal's own
+    // parameters when it stands on their slot (`Chain::is_home`), else its slot's. Only as many
+    // knobs and More values as its kind uses (a pedal's own More parameters are named by the
+    // issue of each pedal that has a More list, none yet)
+    fn params_of(&self, block: Block) -> (ParamPtr, Vec<ParamPtr>, Vec<ParamPtr>) {
+        let (on, mut knobs, mut more) = if Chain::is_home(block) {
+            let (on, knobs) = pedal_params(self, block.kind);
+            (on, knobs, Vec::new())
         } else {
             let slot = self.slot(block.slot as usize);
-            (slot.on.as_ptr(), slot.knobs().iter().map(|knob| knob.as_ptr()).collect())
+            let more = self.more_of_slot(block.slot as usize);
+            (
+                slot.on.as_ptr(),
+                slot.knobs().iter().map(|knob| knob.as_ptr()).collect(),
+                more.knobs().iter().map(|knob| knob.as_ptr()).collect(),
+            )
         };
         knobs.truncate(block.kind.knob_count());
-        (on, knobs)
+        more.truncate(block.kind.more_count());
+        (on, knobs, more)
     }
 }
 
@@ -846,7 +943,8 @@ impl GuitarAmpParams {
     ) -> BlockSettings {
         let params = self.slot(slot);
         let knobs = params.knobs().map(|knob| knob.value());
-        self.block_settings_from(kind, params.on.value(), knobs, tempo_bpm)
+        let more = self.more_of_slot(slot).knobs().map(|knob| knob.value());
+        self.block_settings_from(kind, params.on.value(), knobs, more, tempo_bpm)
     }
 
     /// What a block of `kind` is told from a switch and knobs at these positions (0.0 to 1.0)
@@ -855,9 +953,10 @@ impl GuitarAmpParams {
         kind: EffectKind,
         on: bool,
         knobs: [f32; KNOBS],
+        more: [f32; MORE_KNOBS],
         tempo_bpm: Option<f64>,
     ) -> BlockSettings {
-        effects::slot_settings(kind, self, on, knobs, tempo_bpm)
+        effects::slot_settings(kind, self, on, knobs, more, tempo_bpm)
     }
 }
 
@@ -878,12 +977,15 @@ pub struct Live<'a> {
 impl GuitarAmpParams {
     /// What the block holds now, as the parameters store it. A kind's unused knobs read 0
     pub(crate) fn values_of(&self, block: Block) -> SlotValues {
-        let (on, knobs) = self.params_of(block);
-        let mut values = SlotValues { on: false, knobs: [0.0; KNOBS] };
+        let (on, knobs, more) = self.params_of(block);
+        let mut values = SlotValues { on: false, knobs: [0.0; KNOBS], more: [0.0; MORE_KNOBS] };
         // SAFETY: the pointers are of parameters of `self`
         unsafe {
             values.on = on.unmodulated_normalized_value() > 0.5;
             for (value, knob) in values.knobs.iter_mut().zip(knobs) {
+                *value = knob.unmodulated_normalized_value();
+            }
+            for (value, knob) in values.more.iter_mut().zip(more) {
                 *value = knob.unmodulated_normalized_value();
             }
         }
@@ -892,10 +994,11 @@ impl GuitarAmpParams {
 
     /// The edits that give the block `values`: its switch and the knobs its kind uses
     pub(crate) fn edits_of(&self, block: Block, values: SlotValues) -> Vec<Edit> {
-        let (on, knobs) = self.params_of(block);
+        let (on, knobs, more) = self.params_of(block);
         let on_value = if values.on { 1.0 } else { 0.0 };
         std::iter::once(Edit::raw(on, on_value))
             .chain(knobs.into_iter().zip(values.knobs).map(|(knob, value)| Edit::raw(knob, value)))
+            .chain(more.into_iter().zip(values.more).map(|(knob, value)| Edit::raw(knob, value)))
             .collect()
     }
 }
@@ -1142,7 +1245,11 @@ mod tests {
         chain.add(EffectKind::Delay, Zone::Back, 0).unwrap();
         assert_eq!(chain.add(EffectKind::Gate, Zone::Back, 2), Err(AddError::WrongZone));
         stored.put(chain);
-        let values = SlotValues { on: true, knobs: [0.1, 0.25, 0.5, 0.75, 1.0 / 3.0] };
+        let values = SlotValues {
+            on: true,
+            knobs: [0.1, 0.25, 0.5, 0.75, 1.0 / 3.0],
+            ..SlotValues::DEFAULT
+        };
         stored.memory().remember(EffectKind::Wah, values);
         let saved = stored.map(|ids| ids.clone());
 
@@ -1228,11 +1335,11 @@ mod tests {
     impl Values for Store {
         fn read(&self, block: Block) -> SlotValues {
             let key = (Chain::is_home(block), block.slot);
-            self.0
-                .borrow()
-                .get(&key)
-                .copied()
-                .unwrap_or(SlotValues { on: false, knobs: [0.5; KNOBS] })
+            self.0.borrow().get(&key).copied().unwrap_or(SlotValues {
+                on: false,
+                knobs: [0.5; KNOBS],
+                ..SlotValues::DEFAULT
+            })
         }
         fn write(&self, block: Block, values: SlotValues) {
             self.0.borrow_mut().insert((Chain::is_home(block), block.slot), values);
@@ -1253,8 +1360,8 @@ mod tests {
         assert_eq!(second.slot as usize, Pedal::ALL.len());
         assert_eq!(chain.get().blocks().len(), Pedal::ALL.len() + 1);
         let (a, b) = (
-            SlotValues { on: true, knobs: [0.2, 0.9, 0.0, 0.0, 0.0] },
-            SlotValues { on: false, knobs: [0.7, 0.1, 0.0, 0.0, 0.0] },
+            SlotValues { on: true, knobs: [0.2, 0.9, 0.0, 0.0, 0.0], ..SlotValues::DEFAULT },
+            SlotValues { on: false, knobs: [0.7, 0.1, 0.0, 0.0, 0.0], ..SlotValues::DEFAULT },
         );
         store.write(home, a);
         store.write(second, b);
@@ -1270,13 +1377,14 @@ mod tests {
     fn test_taking_a_block_out_and_putting_it_in_again_brings_its_settings_back() {
         let (chain, store) = (StoredChain::new(), Store::default());
         let delay = block(EffectKind::Delay, Pedal::Delay.index() as u8);
-        let values = SlotValues { on: true, knobs: [0.3, 0.6, 0.4, 1.0, 0.75] };
+        let values =
+            SlotValues { on: true, knobs: [0.3, 0.6, 0.4, 1.0, 0.75], ..SlotValues::DEFAULT };
         store.write(delay, values);
         assert_eq!(chain.take_out(&store, delay.slot), Some(delay));
         assert_eq!(chain.take_out(&store, delay.slot), None);
         assert!(!chain.get().blocks().contains(&delay));
         // The slot is turned while the pedal is out
-        store.write(delay, SlotValues { on: false, knobs: [0.0; KNOBS] });
+        store.write(delay, SlotValues { on: false, knobs: [0.0; KNOBS], ..SlotValues::DEFAULT });
         let again = chain.put_in(&store, EffectKind::Delay, Zone::Back, 0).unwrap();
         assert_eq!(again, delay);
         assert_eq!(store.read(again), values);
@@ -1284,10 +1392,11 @@ mod tests {
         // A duplicate on a slot of its own comes back with its values on whichever slot it lands
         let extra = chain.put_in(&store, EffectKind::Delay, Zone::Back, 0).unwrap();
         assert_eq!(extra.slot as usize, Pedal::ALL.len());
-        let other = SlotValues { on: true, knobs: [0.9, 0.8, 0.7, 0.0, 0.5] };
+        let other =
+            SlotValues { on: true, knobs: [0.9, 0.8, 0.7, 0.0, 0.5], ..SlotValues::DEFAULT };
         store.write(extra, other);
         assert_eq!(chain.take_out(&store, extra.slot), Some(extra));
-        store.write(extra, SlotValues { on: false, knobs: [0.0; KNOBS] });
+        store.write(extra, SlotValues { on: false, knobs: [0.0; KNOBS], ..SlotValues::DEFAULT });
         let back = chain.put_in(&store, EffectKind::Delay, Zone::Back, 3).unwrap();
         assert_eq!(back, extra);
         assert_eq!(store.read(back), other);
@@ -1308,7 +1417,11 @@ mod tests {
         chain.put(mine);
         let gate = block(EffectKind::Gate, 12);
         let second = block(EffectKind::Delay, 13);
-        let values = |at: f32| SlotValues { on: at > 0.5, knobs: [at, at / 2.0, 0.1, 0.2, 0.3] };
+        let values = |at: f32| SlotValues {
+            on: at > 0.5,
+            knobs: [at, at / 2.0, 0.1, 0.2, 0.3],
+            ..SlotValues::DEFAULT
+        };
         for (block, at) in [(gate, 0.9), (comp, 0.3), (delay, 0.6), (second, 0.8)] {
             store.write(block, values(at));
         }
@@ -1342,7 +1455,8 @@ mod tests {
         // chain lacks back in its place), so a pedal taken out must be off to be silent
         let (chain, store) = (StoredChain::new(), Store::default());
         let comp = block(EffectKind::Comp, Pedal::Comp.index() as u8);
-        let values = SlotValues { on: true, knobs: [0.3, 0.6, 0.0, 0.0, 0.0] };
+        let values =
+            SlotValues { on: true, knobs: [0.3, 0.6, 0.0, 0.0, 0.0], ..SlotValues::DEFAULT };
         store.write(comp, values);
         chain.take_out(&store, comp.slot).unwrap();
         assert!(!store.read(comp).on);
@@ -1369,17 +1483,20 @@ mod tests {
         let ptrs = |block| params.params_of(block);
 
         let delay = block(EffectKind::Delay, Pedal::Delay.index() as u8);
-        let (on, knobs) = ptrs(delay);
+        let (on, knobs, _) = ptrs(delay);
         assert!(on == params.delay_on.as_ptr() && knobs[0] == params.delay_time.as_ptr());
         assert_eq!(knobs.len(), 5);
         let duplicate = block(EffectKind::Delay, 12);
-        let (on, knobs) = ptrs(duplicate);
+        let (on, knobs, _) = ptrs(duplicate);
         assert!(on == params.slot13.on.as_ptr() && knobs[4] == params.slot13.k5.as_ptr());
         assert_eq!(ptrs(block(EffectKind::Reverb, 11)).1.len(), 2);
 
         let chain = StoredChain::new();
         chain.take_out(&live, delay.slot);
-        chain.memory().remember(EffectKind::Delay, SlotValues { on: true, knobs: [0.5; KNOBS] });
+        chain.memory().remember(
+            EffectKind::Delay,
+            SlotValues { on: true, knobs: [0.5; KNOBS], ..SlotValues::DEFAULT },
+        );
         host.told.lock().unwrap().clear();
         chain.put_in(&live, EffectKind::Delay, Zone::Back, 0).unwrap();
         let told = host.told.lock().unwrap();
@@ -1423,7 +1540,7 @@ mod tests {
                 for (index, knob) in knobs.iter_mut().enumerate() {
                     *knob = ((step + 3 * index) % 9) as f32 / 8.0;
                 }
-                let told = params.block_settings_from(kind, true, knobs, None);
+                let told = params.block_settings_from(kind, true, knobs, [0.0; MORE_KNOBS], None);
                 assert!(told.is_on());
                 let heard = numbers(told);
                 let mut expected: Vec<f32> = own
@@ -1436,8 +1553,96 @@ mod tests {
                 expected.truncate(heard.len());
                 assert_eq!(heard, expected, "{kind:?} step {step}");
             }
-            assert!(!params.block_settings_from(kind, false, [0.5; KNOBS], None).is_on());
+            assert!(!params
+                .block_settings_from(kind, false, [0.5; KNOBS], [0.0; MORE_KNOBS], None)
+                .is_on());
         }
+    }
+
+    /// No kind has a More list yet (#480, milestone 1): a block plays the same whatever its More
+    /// values are, so a duplicate with More values set plays as the pedal's own, to the bit, and a
+    /// chain with every More value at its default is the chain from before. The first kind that
+    /// reads a More value changes `more:` in the table and this test with it
+    #[test]
+    fn test_more_values_play_as_the_default_for_every_kind_that_has_no_more_list() {
+        let params = GuitarAmpParams::default();
+        for kind in EffectKind::ALL {
+            assert_eq!(kind.more_count(), 0, "{kind:?}");
+            assert!(kind.more_count() <= MORE_KNOBS);
+            for step in 0..=8usize {
+                let mut knobs = [0.0; KNOBS];
+                for (index, knob) in knobs.iter_mut().enumerate() {
+                    *knob = ((step + 3 * index) % 9) as f32 / 8.0;
+                }
+                for on in [false, true] {
+                    let base = params.block_settings_from(kind, on, knobs, [0.0; MORE_KNOBS], None);
+                    for more in [[1.0; MORE_KNOBS], [0.25, 0.5, 0.75], [0.0, 1.0, 0.0]] {
+                        let told = params.block_settings_from(kind, on, knobs, more, None);
+                        assert_eq!(told, base, "{kind:?} step {step} more {more:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The More parameters are `slot<n>_m1` to `slot<n>_m3`, every slot, 0.0 to 1.0 and 0.0 by
+    /// default; a block that uses none of them reads and writes none
+    #[test]
+    fn test_every_slot_has_its_more_parameters_at_zero_and_a_block_reads_none_of_them() {
+        let params = GuitarAmpParams::default();
+        let map = params.param_map();
+        for (index, more) in params.more_slots().into_iter().enumerate() {
+            for (j, knob) in more.knobs().into_iter().enumerate() {
+                assert_eq!(knob.default_plain_value(), 0.0);
+                assert_eq!(knob.name(), format!("Slot {} More {}", index + 1, j + 1));
+                let id = format!("slot{}_m{}", index + 1, j + 1);
+                assert!(
+                    map.iter().any(|(each, ptr, _)| *each == id && *ptr == knob.as_ptr()),
+                    "{id}"
+                );
+            }
+        }
+        for kind in EffectKind::ALL {
+            for slot in [SPARE as u8, 15] {
+                let (_, _, more) = params.params_of(block(kind, slot));
+                assert_eq!(more.len(), kind.more_count());
+                assert_eq!(params.values_of(block(kind, slot)).more, [0.0; MORE_KNOBS]);
+            }
+            let (_, _, own) = params.params_of(block(kind, kind.home().unwrap_or(0) as u8));
+            assert!(kind.home().is_none() || own.is_empty());
+        }
+    }
+
+    /// The More values travel with the block as the knobs do: in a preset's line (a line from
+    /// before reads them as 0.0 and a line with none is the line of before), in the memory of the
+    /// kinds taken out, and in what the project saves (`StoredChain`)
+    #[test]
+    fn test_the_more_values_survive_a_line_the_memory_and_a_saved_project() {
+        let values =
+            SlotValues { on: true, knobs: [0.2, 0.9, 0.0, 0.5, 0.25], more: [0.25, 0.5, 1.0] };
+        assert_eq!(SlotValues::from_text(&values.to_text()), Some(values));
+        assert_eq!(values.to_text().split(',').count(), KNOBS + MORE_KNOBS);
+        // The line of before: five knobs, and the More values are 0.0
+        let before = SlotValues { more: [0.0; MORE_KNOBS], ..values };
+        assert_eq!(before.to_text(), "1:0.2,0.9,0,0.5,0.25");
+        assert_eq!(SlotValues::from_text("1:0.2,0.9,0,0.5,0.25"), Some(before));
+        // One or two More values, or four, are no line
+        assert_eq!(SlotValues::from_text("1:0.2,0.9,0,0.5,0.25,0.5"), None);
+        assert_eq!(SlotValues::from_text("1:0.2,0.9,0,0.5,0.25,0.5,0.5"), None);
+        assert_eq!(SlotValues::from_text("1:0.2,0.9,0,0.5,0.25,0.5,0.5,0.5,0.5"), None);
+        assert_eq!(SlotValues::from_text("1:0.2,0.9,0,0.5,0.25,0.5,0.5,1.5"), None);
+
+        let chain = StoredChain::new();
+        chain.memory().remember(EffectKind::Delay, values);
+        assert_eq!(chain.memory().recall(EffectKind::Delay), Some(values));
+        let saved = PersistentField::map(&chain, |saved: &Vec<String>| saved.clone());
+        let opened = StoredChain::new();
+        PersistentField::set(&opened, saved);
+        assert_eq!(opened.memory().recall(EffectKind::Delay), Some(values));
+        // A project from before has no More values in its memory lines: they read 0.0
+        let old = StoredChain::new();
+        PersistentField::set(&old, vec!["mem:delay:1:0.2,0.9,0,0.5,0.25".to_string()]);
+        assert_eq!(old.memory().recall(EffectKind::Delay), Some(before));
     }
 
     /// With Sync on the time is the note's at the song's tempo, as for the pedal
@@ -1445,7 +1650,13 @@ mod tests {
     fn test_a_slot_delay_follows_the_tempo_with_sync_on() {
         let params = GuitarAmpParams::default();
         let knobs = [0.5, 0.4, 0.3, 1.0, 0.0];
-        let told = |tempo| match params.block_settings_from(EffectKind::Delay, true, knobs, tempo) {
+        let told = |tempo| match params.block_settings_from(
+            EffectKind::Delay,
+            true,
+            knobs,
+            [0.0; MORE_KNOBS],
+            tempo,
+        ) {
             BlockSettings::Delay(delay) => delay.time_ms,
             other => panic!("{other:?}"),
         };
@@ -1456,6 +1667,7 @@ mod tests {
             EffectKind::Delay,
             true,
             [0.5, 0.4, 0.3, 0.0, 0.0],
+            [0.0; MORE_KNOBS],
             tempo,
         ) {
             BlockSettings::Delay(delay) => delay.time_ms,
