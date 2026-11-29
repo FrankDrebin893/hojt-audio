@@ -241,6 +241,8 @@ pub enum KnobCap {
     GoldTop,
     /// A black domed cap in a flared skirt of turned chrome
     ChromeSkirt,
+    /// Heavy black-anodized knurled skirt with a chamfered dark-gunmetal top dish
+    MachinedDark,
 }
 
 /// A knob with the cap `cap`, and its shadow. The pointer is not in it: the caller draws that,
@@ -252,6 +254,7 @@ pub fn knob_image(radius: f32, cap: KnobCap, ppp: f32) -> ColorImage {
         KnobCap::CreamChickenHead => round_knob(radius, ppp, |at| chicken_head(at, CREAM_BAKELITE)),
         KnobCap::GoldTop => round_knob(radius, ppp, gold_top),
         KnobCap::ChromeSkirt => round_knob(radius, ppp, chrome_skirt),
+        KnobCap::MachinedDark => round_knob(radius, ppp, machined_dark),
     }
 }
 
@@ -362,34 +365,34 @@ const CREAM_BAKELITE: Rgb = [
 pub(super) const CREAM_BAKELITE_COLOR: Color32 = Color32::from_rgb(216, 204, 178);
 
 fn chicken_head(KnobPoint { t, ux, uy, .. }: KnobPoint, bakelite: Rgb) -> Rgb {
-    let slope = if t > 0.78 { ((t - 0.78) / 0.22).powi(2) * 1.4 } else { t * 0.22 };
+    let slope = if t > 0.78 { ((t - 0.78) / 0.22).powi(2) * 1.55 } else { t * 0.26 };
     let normal = tilted(ux * slope, uy * slope);
-    let color = shaded(bakelite, diffuse(normal), specular(normal, 44.0) * 0.55);
-    groove(color, t, 0.78, 0.03, 0.45)
+    let color = shaded(bakelite, diffuse(normal), specular(normal, 48.0) * 0.68);
+    groove(color, t, 0.78, 0.032, 0.52)
 }
 
 /// A domed cap of brushed gold in a black skirt with a fine knurl
 fn gold_top(KnobPoint { t, ux, uy, phi, dist, ppp }: KnobPoint) -> Rgb {
     if t > 0.72 {
         let out = (t - 0.72) / 0.28;
-        let round = out.powi(2) * 1.2;
-        let knurl = (64.0 * phi).sin() * 0.25;
+        let round = out.powi(2) * 1.25;
+        let knurl = (64.0 * phi).sin() * 0.30;
         let normal = tilted(ux * round - uy * knurl, uy * round + ux * knurl);
         let skirt = rgb(KNOB_SKIRT);
         let base = [skirt[0] * 1.6, skirt[1] * 1.6, skirt[2] * 1.6];
-        shaded(base, diffuse(normal), specular(normal, 26.0) * 0.45)
+        shaded(base, diffuse(normal), specular(normal, 28.0) * 0.52)
     } else {
-        let gold = [196.0, 156.0, 72.0];
+        let gold = [202.0, 160.0, 74.0];
         let edge = smoothstep(0.62, 0.72, t);
-        let slope = t / 0.72 * 0.35 + edge;
+        let slope = t / 0.72 * 0.38 + edge;
         let normal = tilted(ux * slope, uy * slope);
         // Turned rings, and the light caught across them
         let rings = value_noise(dist * 2.2 / ppp.max(1.0), 0.5, 17) - 0.5;
         let band = (0.5 + 0.5 * (2.0 * (phi - 2.2)).cos()).powi(4);
-        let mut color = shaded(gold, diffuse(normal) + rings * 0.25, specular(normal, 22.0) * 0.5);
-        let shine = band * 0.22 * 255.0 * (1.0 - t);
+        let mut color = shaded(gold, diffuse(normal) + rings * 0.28, specular(normal, 24.0) * 0.58);
+        let shine = band * 0.26 * 255.0 * (1.0 - t);
         color = [color[0] + shine, color[1] + shine * 0.9, color[2] + shine * 0.6];
-        groove(color, t, 0.72, 0.025, 0.6)
+        groove(color, t, 0.72, 0.025, 0.65)
     }
 }
 
@@ -398,20 +401,55 @@ fn chrome_skirt(KnobPoint { t, ux, uy, phi, dist, ppp }: KnobPoint) -> Rgb {
     if t > 0.6 {
         // The skirt falls away outwards and rounds off at its rim
         let out = (t - 0.6) / 0.4;
-        let slope = 0.55 + out.powi(4) * 1.2;
+        let slope = 0.55 + out.powi(4) * 1.25;
         let normal = tilted(ux * slope, uy * slope);
         let rings = value_noise(dist * 2.5 / ppp.max(1.0), 0.5, 19) - 0.5;
         let band = (0.5 + 0.5 * (2.0 * (phi - 2.2)).cos()).powi(5);
-        let glint = specular(normal, 18.0) * 0.6 + band * 0.25;
-        let color = shaded(rgb(CHROME), diffuse(normal) + rings * 0.2, glint);
+        let glint = specular(normal, 20.0) * 0.68 + band * 0.28;
+        let color = shaded(rgb(CHROME), diffuse(normal) + rings * 0.22, glint);
         // A reflected horizon: the top of the skirt is lighter than its bottom
-        let sky = 1.0 - 0.12 * uy;
-        groove([color[0] * sky, color[1] * sky, color[2] * sky], t, 0.6, 0.03, 0.6)
+        let sky = 1.0 - 0.14 * uy;
+        groove([color[0] * sky, color[1] * sky, color[2] * sky], t, 0.6, 0.03, 0.65)
     } else {
-        let black = [34.0, 31.0, 28.0];
-        let slope = (t / 0.6).powi(2) * 0.8;
+        let black = [32.0, 29.0, 27.0];
+        let slope = (t / 0.6).powi(2) * 0.85;
         let normal = tilted(ux * slope, uy * slope);
-        shaded(black, diffuse(normal), specular(normal, 40.0) * 0.55)
+        shaded(black, diffuse(normal), specular(normal, 42.0) * 0.62)
+    }
+}
+
+/// Heavy dark-chrome / black-anodized knurled skirt with a chamfered dark-gunmetal top dish
+fn machined_dark(KnobPoint { t, ux, uy, phi, dist, ppp }: KnobPoint) -> Rgb {
+    if t > 0.72 {
+        let knurl = (64.0 * phi).cos() * 0.18;
+        let out = (t - 0.72) / 0.28;
+        let slope = 0.68 + out.powi(2) * 0.52;
+        let normal = tilted(ux * slope + (-uy) * knurl * 0.6, uy * slope + ux * knurl * 0.6);
+        let dark_anodised = [22.0, 23.0, 25.0];
+        let color = shaded(
+            dark_anodised,
+            diffuse(normal) + knurl * 0.16,
+            specular(normal, 30.0) * 0.45,
+        );
+        // Subtle chamfered outer rim catch-light
+        let rim = smoothstep(0.92, 0.99, t) * 18.0;
+        [color[0] + rim, color[1] + rim, color[2] + rim * 1.05]
+    } else {
+        // Sleek chamfered dark-gunmetal top dish with subtle turned rings
+        let chamfer = smoothstep(0.60, 0.72, t);
+        let slope = t / 0.72 * 0.12 + chamfer * 0.55;
+        let normal = tilted(ux * slope, uy * slope);
+        let rings = value_noise(dist * 2.4 / ppp.max(1.0), 0.5, 23) - 0.5;
+        let band = (0.5 + 0.5 * (2.0 * (phi - 2.2)).cos()).powi(5);
+        let gunmetal = [44.0, 46.0, 50.0];
+        let mut color = shaded(
+            gunmetal,
+            diffuse(normal) + rings * 0.14,
+            specular(normal, 36.0) * 0.52,
+        );
+        let shine = band * 0.16 * 255.0 * (1.0 - t * 0.6);
+        color = [color[0] + shine, color[1] + shine, color[2] + shine * 1.05];
+        groove(color, t, 0.72, 0.024, 0.70)
     }
 }
 
@@ -676,12 +714,12 @@ fn pebbles(base: Rgb, q: [f32; 2], size: f32, height: f32, crevice: f32, seed: u
     let (offset, nearest, second) = cells(q[0] / size, q[1] / size, seed);
     let deep = 1.0 - smoothstep(0.0, crevice, second - nearest);
     // A slow mottle, as no roll of vinyl is even
-    let mottle = (value_noise(q[0] / 9.0, q[1] / 9.0, seed + 2) - 0.5) * 0.08;
+    let mottle = (value_noise(q[0] / 9.0, q[1] / 9.0, seed + 2) - 0.5) * 0.09;
     Surface {
-        color: scaled(base, 1.0 - 0.32 * deep + mottle),
+        color: scaled(base, 1.0 - 0.38 * deep + mottle),
         slope: [offset[0] * height * (1.0 - deep), offset[1] * height * (1.0 - deep)],
-        shine: 0.35,
-        sharpness: 16.0,
+        shine: 0.42,
+        sharpness: 18.0,
     }
 }
 
@@ -708,23 +746,23 @@ fn plain_weave(q: [f32; 2], pitch: f32) -> (bool, i32, f32) {
 
 fn tolex_at(tolex: Tolex, base: Rgb, q: [f32; 2], px: [i32; 2]) -> Surface {
     match tolex {
-        Tolex::Levant => pebbles(base, q, 1.0, 0.9, 0.2, 61),
+        Tolex::Levant => pebbles(base, q, 1.0, 1.0, 0.22, 61),
         Tolex::Bronco => {
-            let mut surface = pebbles(base, q, 2.2, 0.8, 0.25, 67);
+            let mut surface = pebbles(base, q, 2.2, 0.9, 0.27, 67);
             let fine = value_noise(q[0] * 1.5, q[1] * 1.5, 71) - 0.5;
-            surface.slope[0] += fine * 0.3;
-            surface.slope[1] += (value_noise(q[0] * 1.5, q[1] * 1.5, 73) - 0.5) * 0.3;
-            surface.shine = 0.28;
+            surface.slope[0] += fine * 0.35;
+            surface.slope[1] += (value_noise(q[0] * 1.5, q[1] * 1.5, 73) - 0.5) * 0.35;
+            surface.shine = 0.34;
             surface
         }
         Tolex::Smooth => {
-            let peel = |seed| (value_noise(q[0] / 4.0, q[1] / 4.0, seed) - 0.5) * 0.06;
-            let speck = (hash(px[0], px[1], 79) - 0.5) * 0.02;
+            let peel = |seed| (value_noise(q[0] / 4.0, q[1] / 4.0, seed) - 0.5) * 0.075;
+            let speck = (hash(px[0], px[1], 79) - 0.5) * 0.025;
             Surface {
                 color: scaled(base, 1.0 + speck),
                 slope: [peel(75), peel(77)],
-                shine: 0.6,
-                sharpness: 40.0,
+                shine: 0.65,
+                sharpness: 42.0,
             }
         }
         Tolex::Tweed => {
@@ -733,28 +771,45 @@ fn tolex_at(tolex: Tolex, base: Rgb, q: [f32; 2], px: [i32; 2]) -> Surface {
             let pitch = 1.2;
             let (u, v) = (q[0] / pitch, q[1] / pitch);
             let (i, j) = (u.floor() as i32, v.floor() as i32);
-            let light = scaled(base, 0.92 + 0.16 * hash(i, 0, 83));
-            let dark = scaled(tinted(base, [0.55, 0.47, 0.36]), 0.9 + 0.2 * hash(0, j, 85));
+            let light = scaled(base, 0.94 + 0.16 * hash(i, 0, 83));
+            let dark = scaled(tinted(base, [0.46, 0.38, 0.28]), 0.88 + 0.22 * hash(0, j, 85));
             let (color, slope) = if (i - j).rem_euclid(4) < 2 {
-                thread(light, u - i as f32, true, 1.6)
+                thread(light, u - i as f32, true, 1.8)
             } else {
-                thread(dark, v - j as f32, false, 1.6)
+                thread(dark, v - j as f32, false, 1.8)
             };
-            // Under the lacquer, a little yellower
-            Surface { color: tinted(color, [1.0, 0.96, 0.85]), slope, shine: 0.55, sharpness: 30.0 }
+            // Under the lacquer, a warm honey sheen
+            Surface { color: tinted(color, [1.0, 0.95, 0.82]), slope, shine: 0.64, sharpness: 34.0 }
         }
     }
 }
 
-/// How much darker a cloth is at `q` for the speakers behind it: faint discs, a little darker
-/// still where the surround is
+/// How much darker a cloth is at `q` for the speakers behind it: a soft 3D cone bowl,
+/// domed dust cap and dark surround trough
 fn behind_cloth(q: [f32; 2], cones: &[Cone]) -> f32 {
     let mut tone = 1.0_f32;
     for cone in cones {
-        let d = ((q[0] - cone.center.x).powi(2) + (q[1] - cone.center.y).powi(2)).sqrt();
-        let inside = 1.0 - smoothstep(cone.radius - 2.0, cone.radius + 2.0, d);
-        let ring = 1.0 - smoothstep(0.0, 2.5, (d - cone.radius * 0.92).abs());
-        tone = tone.min(1.0 - 0.13 * inside - 0.05 * ring);
+        let (dx, dy) = (q[0] - cone.center.x, q[1] - cone.center.y);
+        let d = (dx * dx + dy * dy).sqrt();
+        let t = d / cone.radius.max(1.0);
+        if t >= 1.06 {
+            continue;
+        }
+        let edge = 1.0 - smoothstep(0.95, 1.06, t);
+        let surround = 1.0 - smoothstep(0.0, 0.14, (t - 0.90).abs());
+        let cone_shade = if t < 0.26 {
+            // Dust cap catches a subtle top-left highlight
+            let lit = (-dx - dy) / (cone.radius * 0.35);
+            0.84 + 0.04 * lit.clamp(-1.0, 1.0)
+        } else if t < 0.86 {
+            // Sloped paper cone falls away into the baffle shadow
+            let slope = (-dx - dy) / cone.radius.max(1.0);
+            0.78 + 0.05 * slope.clamp(-1.0, 1.0)
+        } else {
+            0.74
+        };
+        let shade = 1.0 - (1.0 - cone_shade) * edge - 0.09 * surround;
+        tone = tone.min(shade.clamp(0.65, 1.0));
     }
     tone
 }
@@ -770,23 +825,23 @@ fn behind_mesh(q: [f32; 2], cones: &[Cone]) -> Rgb {
         }
         if t >= 1.0 {
             // The rim of the basket
-            return [44.0, 42.0, 40.0];
+            return [48.0, 46.0, 44.0];
         }
         let (ux, uy) = if d > 0.0 { (dx / d, dy / d) } else { (0.0, 0.0) };
         let (slope, base) = if t < 0.24 {
             // The dust cap, domed
-            (t / 0.24 * 0.7, [54.0, 50.0, 46.0])
+            (t / 0.24 * 0.78, [60.0, 56.0, 52.0])
         } else if t < 0.84 {
             // The paper cone falls away inwards
-            (-0.45, [42.0, 38.0, 34.0])
+            (-0.50, [44.0, 40.0, 36.0])
         } else {
             // The roll of the surround
-            ((t - 0.92) / 0.08 * 1.1, [30.0, 28.0, 26.0])
+            ((t - 0.92) / 0.08 * 1.15, [28.0, 26.0, 24.0])
         };
         let normal = tilted(ux * slope, uy * slope);
-        return shaded(base, diffuse(normal), specular(normal, 16.0) * 0.15);
+        return shaded(base, diffuse(normal), specular(normal, 18.0) * 0.22);
     }
-    [14.0, 13.0, 12.0]
+    [12.0, 11.0, 10.0]
 }
 
 fn grille_at(grille: Grille, base: Rgb, q: [f32; 2], px: [i32; 2], cones: &[Cone]) -> Surface {
@@ -805,19 +860,19 @@ fn grille_at(grille: Grille, base: Rgb, q: [f32; 2], px: [i32; 2], cones: &[Cone
             let vertical = (bi + bj).rem_euclid(2) == 0;
             let (across, along) = if vertical { (q[0], q[1]) } else { (q[1], q[0]) };
             let index = (across / pitch).floor() as i32;
-            let tone = 0.9 + 0.2 * hash(index, vertical as i32, 91);
+            let tone = 0.88 + 0.24 * hash(index, vertical as i32, 91);
             let (color, slope) =
-                thread(scaled(base, tone), across / pitch - index as f32, vertical, 1.3);
+                thread(scaled(base, tone), across / pitch - index as f32, vertical, 1.45);
             // Each block dips where it goes under the next
             let end = (along / block).fract() - 0.5;
-            let dip = 1.0 - 0.3 * smoothstep(0.38, 0.5, end.abs());
-            cloth(scaled(color, dip), slope, 0.15, 10.0)
+            let dip = 1.0 - 0.36 * smoothstep(0.36, 0.5, end.abs());
+            cloth(scaled(color, dip), slope, 0.18, 12.0)
         }
         Grille::Wheat => {
             let (vertical, index, across) = plain_weave(q, 0.8);
-            let tone = if vertical { 1.12 } else { 0.72 } + 0.1 * hash(index, vertical as i32, 93);
-            let (color, slope) = thread(scaled(base, tone), across, vertical, 1.2);
-            cloth(color, slope, 0.12, 10.0)
+            let tone = if vertical { 1.14 } else { 0.68 } + 0.12 * hash(index, vertical as i32, 93);
+            let (color, slope) = thread(scaled(base, tone), across, vertical, 1.35);
+            cloth(color, slope, 0.14, 11.0)
         }
         Grille::SaltPepper => {
             let pitch = 0.75;
@@ -826,16 +881,16 @@ fn grille_at(grille: Grille, base: Rgb, q: [f32; 2], px: [i32; 2], cones: &[Cone
             // speckles instead of running in stripes
             let along = ((if vertical { q[1] } else { q[0] }) / pitch).floor() as i32;
             let white = hash(index * 2 + vertical as i32, along, 95) > 0.5;
-            let color = if white { [214.0, 208.0, 196.0] } else { base };
-            let (color, slope) = thread(color, across, vertical, 1.2);
-            cloth(color, slope, 0.12, 10.0)
+            let color = if white { [218.0, 212.0, 200.0] } else { base };
+            let (color, slope) = thread(color, across, vertical, 1.35);
+            cloth(color, slope, 0.14, 11.0)
         }
         Grille::Silver => {
             let (vertical, index, across) = plain_weave(q, 0.85);
             let glint = hash(index, vertical as i32, 97);
-            let (color, slope) = thread(scaled(base, 0.85 + 0.3 * glint), across, vertical, 1.3);
-            let shine = if glint > 0.8 { 1.0 } else { 0.55 };
-            cloth(color, slope, shine, 30.0)
+            let (color, slope) = thread(scaled(base, 0.82 + 0.34 * glint), across, vertical, 1.4);
+            let shine = if glint > 0.8 { 1.0 } else { 0.6 };
+            cloth(color, slope, shine, 32.0)
         }
         Grille::Felt => {
             let fibre = value_noise(q[0] * 2.5, q[1] * 2.5, 99) - 0.5;
@@ -885,24 +940,25 @@ fn grille_at(grille: Grille, base: Rgb, q: [f32; 2], px: [i32; 2], cones: &[Cone
 fn plate_at(plate: Plate, q: [f32; 2], px: [i32; 2]) -> Surface {
     let brushed = |base: Rgb| {
         // Fine lines along the plate, each a little lighter or darker than the next
-        let streak = (value_noise(q[0] / 24.0, q[1] / 0.22, 81) - 0.5) * 0.5
-            + (hash(0, px[1], 87) - 0.5) * 0.3;
+        let streak = (value_noise(q[0] / 24.0, q[1] / 0.22, 81) - 0.5) * 0.55
+            + (hash(0, px[1], 87) - 0.5) * 0.34;
         Surface {
-            color: scaled(base, 1.0 + streak * 0.18),
-            slope: [0.0, streak * 0.12],
-            shine: 0.5,
-            sharpness: 14.0,
+            color: scaled(base, 1.0 + streak * 0.21),
+            slope: [0.0, streak * 0.15],
+            shine: 0.56,
+            sharpness: 16.0,
         }
     };
     match plate {
         Plate::BrushedBrass | Plate::BrushedChrome => brushed(rgb(plate.color())),
         Plate::BlackAnodised => {
-            let satin = (hash(px[0], px[1], 109) - 0.5) * 0.12;
+            let crinkle = (value_noise(q[0] * 1.4, q[1] * 1.4, 107) - 0.5) * 0.14;
+            let satin = (hash(px[0], px[1], 109) - 0.5) * 0.14;
             Surface {
-                color: scaled(rgb(plate.color()), 1.0 + satin),
-                slope: [0.0; 2],
-                shine: 0.2,
-                sharpness: 10.0,
+                color: scaled(rgb(plate.color()), 1.0 + satin + crinkle * 0.5),
+                slope: [crinkle * 0.22, -crinkle * 0.22],
+                shine: 0.26,
+                sharpness: 14.0,
             }
         }
         Plate::DarkWood => {
@@ -910,15 +966,15 @@ fn plate_at(plate: Plate, q: [f32; 2], px: [i32; 2]) -> Surface {
             let grain = q[1] * 0.55
                 + (value_noise(q[0] / 40.0, q[1] / 4.0, 83) - 0.5) * 5.0
                 + (value_noise(q[0] / 7.0, q[1] / 1.2, 89) - 0.5) * 0.6;
-            let ring = smoothstep(0.5, 0.95, grain.rem_euclid(1.0));
-            let (early, late) = (rgb(plate.color()), [52.0, 28.0, 14.0]);
-            let pores = 1.0 + (value_noise(q[0] / 6.0, q[1] / 0.3, 111) - 0.5) * 0.12;
+            let ring = smoothstep(0.45, 0.95, grain.rem_euclid(1.0));
+            let (early, late) = (rgb(plate.color()), [44.0, 22.0, 10.0]);
+            let pores = 1.0 + (value_noise(q[0] / 6.0, q[1] / 0.3, 111) - 0.5) * 0.15;
             let color = [
                 (early[0] + (late[0] - early[0]) * ring) * pores,
                 (early[1] + (late[1] - early[1]) * ring) * pores,
                 (early[2] + (late[2] - early[2]) * ring) * pores,
             ];
-            Surface { color, slope: [0.0; 2], shine: 0.4, sharpness: 30.0 }
+            Surface { color, slope: [0.0, (ring - 0.5) * 0.08], shine: 0.48, sharpness: 34.0 }
         }
     }
 }
@@ -1130,14 +1186,39 @@ pub fn paint_grille(
     color: Color32,
     cones: &[Cone],
 ) {
+    paint_grille_shifted(painter, rect, radius, grille, color, cones, Vec2::ZERO, 1.0);
+}
+
+/// Paint `rect` as a grille of `grille` in `color` with `cones` behind it, clipped to `rect`
+/// and shifted/scaled by `offset` and `scale` around `rect`'s centre for reactive cone/net motion
+#[allow(clippy::too_many_arguments)]
+pub fn paint_grille_shifted(
+    painter: &Painter,
+    rect: Rect,
+    radius: f32,
+    grille: Grille,
+    color: Color32,
+    cones: &[Cone],
+    offset: Vec2,
+    scale: f32,
+) {
+    let ctx = painter.ctx();
+    let ppp = ctx.pixels_per_point();
     let key = ("grille", rect.width().to_bits(), rect.height().to_bits(), radius.to_bits());
     let behind: Vec<_> = cones
         .iter()
         .map(|cone| (cone.center.x.to_bits(), cone.center.y.to_bits(), cone.radius.to_bits()))
         .collect();
-    paint_face(painter, rect, 0.0, (key, grille, color, behind), |ppp| {
+    let texture = cached(ctx, (key, grille, color, behind, ppp.to_bits()), || {
         grille_image(rect.size(), radius, grille, color, cones, ppp)
     });
+    if offset == Vec2::ZERO && (scale - 1.0).abs() < 1e-4 {
+        blit(painter, &texture, rect);
+        return;
+    }
+    let clipped = painter.with_clip_rect(rect);
+    let dest = Rect::from_center_size(rect.center() + offset, rect.size() * scale);
+    blit(&clipped, &texture, dest);
 }
 
 /// Paint `rect` as a plate of `plate`, with a small shadow round it
@@ -1249,12 +1330,13 @@ mod tests {
     ];
     const PLATES: [Plate; 4] =
         [Plate::BrushedBrass, Plate::BrushedChrome, Plate::BlackAnodised, Plate::DarkWood];
-    const CAPS: [KnobCap; 5] = [
+    const CAPS: [KnobCap; 6] = [
         KnobCap::Fluted,
         KnobCap::ChickenHead,
         KnobCap::CreamChickenHead,
         KnobCap::GoldTop,
         KnobCap::ChromeSkirt,
+        KnobCap::MachinedDark,
     ];
     const TAN: Color32 = Color32::from_rgb(150, 120, 80);
 
@@ -1541,6 +1623,10 @@ mod tests {
                 print: INK,
                 panel_stripe: None,
                 jewel: rgb(214, 36, 28),
+                corners: Some(Corners::Chrome),
+                tube_glow: Some(rgb(255, 150, 52)),
+                artwork: None,
+                baked_layout: None,
             },
             CabStyle {
                 tolex: Tolex::Levant,
@@ -1554,6 +1640,8 @@ mod tests {
                 plate: Plate::BlackAnodised,
                 plate_height: 120.0,
                 print: SILK,
+                artwork: None,
+                baked_own: false,
             },
             KnobCap::ChickenHead,
         );
@@ -1570,6 +1658,10 @@ mod tests {
                 print: INK,
                 panel_stripe: Some(rgb(200, 40, 32)),
                 jewel: rgb(240, 160, 40),
+                corners: None,
+                tube_glow: None,
+                artwork: None,
+                baked_layout: None,
             },
             CabStyle {
                 tolex: Tolex::Tweed,
@@ -1583,6 +1675,8 @@ mod tests {
                 plate: Plate::DarkWood,
                 plate_height: 120.0,
                 print: SILK,
+                artwork: None,
+                baked_own: false,
             },
             KnobCap::GoldTop,
         );

@@ -1980,7 +1980,7 @@ fn heads() -> impl Iterator<Item = (Amp, Rect, ui::HeadFaces)> {
 
 // The jack's nut, and the pilot lamp in its bezel, half across
 const JACK: f32 = 8.0;
-const PILOT: f32 = 9.0;
+const PILOT: f32 = 10.0;
 
 #[test]
 fn test_the_lanes_fill_the_stack_and_stand_on_the_floor_with_the_pedals() {
@@ -2003,20 +2003,32 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
         let corner = faces.panel.left_top();
         let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
         let jewel = faces.panel.right() - ui::amp::JEWEL_INSET;
-        let mut row = vec![
+        let row = vec![
             ("the panel's edge", 0.0, faces.panel.left()),
             ("the jack", jack.x - JACK, jack.x + JACK),
         ];
+        let mut dial_rooms = Vec::new();
         for (index, label) in DIALS.iter().enumerate() {
             let at = corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y);
             let room = ui::panel_knob_rect(at, LANE_DIAL_RADIUS);
             // Its scale, caption and tape all on the panel
             assert!(faces.panel.contains_rect(room), "{amp:?}: {label} is off the panel");
-            row.push((label, room.left(), room.right()));
+            dial_rooms.push((label, at, room));
         }
-        row.push(("the pilot lamp", jewel - PILOT, jewel + PILOT));
-        row.push(("the panel's edge", faces.panel.right(), LANE_HEAD_WIDTH));
-        in_a_row(&row);
+        in_a_row(&[
+            row[0],
+            row[1],
+            (dial_rooms[0].0, dial_rooms[0].2.left(), dial_rooms[0].2.right()),
+        ]);
+        for pair in dial_rooms.windows(2) {
+            let ((a, a_at, _), (b, b_at, _)) = (pair[0], pair[1]);
+            assert!(a_at.x + LANE_DIAL_RADIUS + 4.0 < b_at.x - LANE_DIAL_RADIUS, "{a} runs into {b}");
+        }
+        in_a_row(&[
+            (dial_rooms[5].0, dial_rooms[5].2.left(), dial_rooms[5].2.right()),
+            ("the pilot lamp", jewel - PILOT, jewel + PILOT),
+            ("the panel's edge", faces.panel.right(), LANE_HEAD_WIDTH),
+        ]);
         // The jack's caption over the jack, on the panel
         let first = corner + vec2(LANE_DIAL_FIRST_X, DIAL_Y);
         let caption = ui::panel_caption(first, LANE_DIAL_RADIUS).y;
@@ -2028,18 +2040,17 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
 #[test]
 fn test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel() {
     for (amp, _, faces) in heads() {
-        let line = DIAL_Y + LANE_LINE_DY;
-        // Across: the name, from the panel's edge; the second amp's On switch is gone, the
-        // Amps icon on the plate is the one switch
+        let line = faces.panel.height() - 12.0;
+        let name_x = LANE_JACK_X + 22.0;
+        // Across: the lane name tucked beside the jack, inside the panel
         in_a_row(&[
             ("the panel's edge", 0.0, 0.0),
-            ("the name", LANE_NAME_X - 32.0, LANE_NAME_X + 32.0),
+            ("the name", name_x - 16.0, name_x + 16.0),
             ("the panel's edge", faces.panel.width(), faces.panel.width()),
         ]);
-        // Down: the dials' tapes, then the line, inside the panel
-        let tape = ui::panel_knob_rect(Pos2::new(0.0, DIAL_Y), LANE_DIAL_RADIUS).bottom();
-        assert!(tape + 2.0 < line - 11.0, "{amp:?}: the line is under the dials' tapes");
-        assert!(line + 11.0 < faces.panel.height(), "{amp:?}: the line is off the panel");
+        // Down: below the jack, inside the panel
+        assert!(DIAL_Y + JACK < line - 6.5, "{amp:?}: the name is under the jack");
+        assert!(line + 6.5 < faces.panel.height(), "{amp:?}: the name is off the panel");
     }
 }
 

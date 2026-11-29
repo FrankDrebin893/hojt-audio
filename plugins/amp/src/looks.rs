@@ -4,8 +4,11 @@
 //! All our own designs: no maker's logo, script or plate shape.
 
 use nih_plug_egui::egui::Color32;
+use suite_common::ui::artwork;
 use suite_common::ui::theme::{INK, SILK};
-use suite_common::ui::{CabStyle, Corners, Grille, HeadStyle, KnobCap, Plate, Speakers, Tolex};
+use suite_common::ui::{
+    BakedLayout, CabStyle, Corners, Grille, HeadStyle, KnobCap, Plate, Speakers, Tolex,
+};
 
 use crate::amp::model::SPEAKERS;
 use crate::cab_stage::CabStatus;
@@ -46,6 +49,17 @@ const LOOKS: [Look; 12] = [
             print: INK,
             panel_stripe: None,
             jewel: PILOT_RED,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_CLEAR),
+            baked_layout: Some(BakedLayout {
+                knob_x: [106.0, 148.0, 190.0, 231.0, 272.0, 315.0],
+                knob_y: 179.0,
+                knob_radius: 11.5,
+                jack: [65.5, 179.0],
+                jewel: [353.5, 179.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::ChromeSkirt,
     },
@@ -63,6 +77,17 @@ const LOOKS: [Look; 12] = [
             print: INK,
             panel_stripe: None,
             jewel: PILOT_RED,
+            corners: Some(Corners::Chrome),
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_ROAR),
+            baked_layout: Some(BakedLayout {
+                knob_x: [107.0, 148.0, 191.0, 232.0, 274.5, 316.5],
+                knob_y: 181.0,
+                knob_radius: 11.5,
+                jack: [66.0, 181.0],
+                jewel: [353.5, 181.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::GoldTop,
     },
@@ -81,8 +106,19 @@ const LOOKS: [Look; 12] = [
             print: SILK,
             panel_stripe: Some(rgb(196, 34, 28)),
             jewel: PILOT_RED,
+            corners: Some(Corners::Steel),
+            tube_glow: Some(rgb(255, 124, 34)),
+            artwork: Some(artwork::HEAD_THUNDER),
+            baked_layout: Some(BakedLayout {
+                knob_x: [96.0, 142.25, 188.25, 234.5, 280.5, 326.5],
+                knob_y: 192.0,
+                knob_radius: 14.5,
+                jack: [50.9, 191.1],
+                jewel: [374.6, 192.1],
+                plaque_center: [210.0, 104.0],
+            }),
         },
-        knobs: KnobCap::Fluted,
+        knobs: KnobCap::MachinedDark,
     },
     // Glow: lacquered tweed, an oxblood-brown cloth with a gold stripe, a dark wood panel and
     // cream chicken-heads
@@ -99,6 +135,17 @@ const LOOKS: [Look; 12] = [
             print: SILK,
             panel_stripe: None,
             jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_GLOW),
+            baked_layout: Some(BakedLayout {
+                knob_x: [99.0, 143.0, 186.5, 230.5, 274.5, 318.0],
+                knob_y: 176.5,
+                knob_radius: 11.5,
+                jack: [59.0, 176.5],
+                jewel: [355.5, 176.5],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::CreamChickenHead,
     },
@@ -117,6 +164,17 @@ const LOOKS: [Look; 12] = [
             print: INK,
             panel_stripe: None,
             jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_SONG),
+            baked_layout: Some(BakedLayout {
+                knob_x: [102.0, 146.5, 189.5, 234.0, 278.0, 322.0],
+                knob_y: 172.0,
+                knob_radius: 11.5,
+                jack: [58.0, 172.0],
+                jewel: [357.0, 172.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::ChickenHead,
     },
@@ -134,6 +192,17 @@ const LOOKS: [Look; 12] = [
             print: SILK,
             panel_stripe: None,
             jewel: PILOT_RED,
+            corners: Some(Corners::Steel),
+            tube_glow: Some(rgb(255, 128, 40)),
+            artwork: Some(artwork::HEAD_RUMBLE),
+            baked_layout: Some(BakedLayout {
+                knob_x: [105.0, 146.5, 188.0, 230.0, 272.0, 314.5],
+                knob_y: 168.0,
+                knob_radius: 11.5,
+                jack: [65.0, 168.0],
+                jewel: [352.5, 168.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::GoldTop,
     },
@@ -151,6 +220,17 @@ const LOOKS: [Look; 12] = [
             print: INK,
             panel_stripe: None,
             jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_CRACK),
+            baked_layout: Some(BakedLayout {
+                knob_x: [107.5, 149.0, 190.5, 232.0, 274.0, 315.5],
+                knob_y: 168.0,
+                knob_radius: 11.5,
+                jack: [66.5, 168.0],
+                jewel: [355.0, 168.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::ChickenHead,
     },
@@ -168,6 +248,17 @@ const LOOKS: [Look; 12] = [
             print: INK,
             panel_stripe: None,
             jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_SPARK),
+            baked_layout: Some(BakedLayout {
+                knob_x: [99.0, 143.5, 187.0, 231.5, 276.0, 320.5],
+                knob_y: 169.0,
+                knob_radius: 11.5,
+                jack: [53.0, 169.0],
+                jewel: [365.5, 169.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::ChickenHead,
     },
@@ -186,6 +277,17 @@ const LOOKS: [Look; 12] = [
             print: INK,
             panel_stripe: None,
             jewel: PILOT_RED,
+            corners: Some(Corners::Chrome),
+            tube_glow: Some(rgb(255, 136, 46)),
+            artwork: Some(artwork::HEAD_SHARP),
+            baked_layout: Some(BakedLayout {
+                knob_x: [96.5, 141.0, 185.5, 230.0, 274.5, 319.0],
+                knob_y: 169.0,
+                knob_radius: 11.5,
+                jack: [51.5, 169.0],
+                jewel: [364.0, 169.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::Fluted,
     },
@@ -203,6 +305,17 @@ const LOOKS: [Look; 12] = [
             print: SILK,
             panel_stripe: None,
             jewel: PILOT_RED,
+            corners: Some(Corners::Steel),
+            tube_glow: Some(rgb(255, 118, 36)),
+            artwork: Some(artwork::HEAD_EDGE),
+            baked_layout: Some(BakedLayout {
+                knob_x: [107.0, 148.0, 188.5, 229.0, 270.0, 311.0],
+                knob_y: 169.0,
+                knob_radius: 11.5,
+                jack: [66.5, 169.0],
+                jewel: [352.0, 169.0],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::CreamChickenHead,
     },
@@ -220,6 +333,17 @@ const LOOKS: [Look; 12] = [
             print: SILK,
             panel_stripe: None,
             jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_WOOD),
+            baked_layout: Some(BakedLayout {
+                knob_x: [104.5, 147.5, 190.0, 232.5, 275.0, 317.5],
+                knob_y: 169.5,
+                knob_radius: 11.5,
+                jack: [63.5, 169.5],
+                jewel: [356.5, 169.5],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::GoldTop,
     },
@@ -238,6 +362,17 @@ const LOOKS: [Look; 12] = [
             print: SILK,
             panel_stripe: None,
             jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_SNAP),
+            baked_layout: Some(BakedLayout {
+                knob_x: [98.0, 141.5, 185.0, 228.5, 272.0, 315.5],
+                knob_y: 154.5,
+                knob_radius: 11.5,
+                jack: [53.5, 154.5],
+                jewel: [362.0, 154.5],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::ChromeSkirt,
     },
@@ -275,6 +410,8 @@ const fn cab(
         plate: Plate::BlackAnodised,
         plate_height: CAB_PLATE_HEIGHT,
         print: SILK,
+        artwork: None,
+        baked_own: false,
     }
 }
 
@@ -287,23 +424,37 @@ const SILVER_CLOTH: Color32 = rgb(172, 172, 168);
 /// The amps' own cabinets, in the order of `Amp::ALL`
 const OWN_CABS: [CabStyle; 12] = [
     // Clear: one 12" in an open back, ivory with a wheat cloth like its head's
-    cab(Tolex::Smooth, rgb(226, 216, 190), Grille::Wheat, rgb(196, 168, 112), Speakers::One12),
+    CabStyle {
+        artwork: Some(artwork::CAB_CLEAR),
+        baked_own: true,
+        ..cab(Tolex::Smooth, rgb(226, 216, 190), Grille::Wheat, rgb(196, 168, 112), Speakers::One12)
+    },
     // Roar: four 12" in a closed box, black with a basketweave piped in white, chrome corners
     CabStyle {
         piping: Some(WHITE_PIPING),
         corners: Some(Corners::Chrome),
+        artwork: Some(artwork::CAB_ROAR),
+        baked_own: true,
         ..cab(Tolex::Levant, BLACK, Grille::Basketweave, BASKETWEAVE, Speakers::Four12)
     },
     // Thunder: four 12" in a closed box, coarse black with perforated steel, steel corners
     CabStyle {
         corners: Some(Corners::Steel),
+        artwork: Some(artwork::CAB_THUNDER),
+        baked_own: true,
         ..cab(Tolex::Bronco, BLACK, Grille::Mesh, STEEL_MESH, Speakers::Four12)
     },
     // Glow: two 12" in an open back, tweed with an oxblood-brown cloth
-    cab(Tolex::Tweed, rgb(198, 172, 122), Grille::Wheat, rgb(104, 44, 34), Speakers::Two12),
+    CabStyle {
+        artwork: Some(artwork::CAB_GLOW),
+        baked_own: true,
+        ..cab(Tolex::Tweed, rgb(198, 172, 122), Grille::Wheat, rgb(104, 44, 34), Speakers::Two12)
+    },
     // Song: two 12" in a closed box, deep blue with a salt-and-pepper cloth
     CabStyle {
         piping: Some(rgb(200, 198, 190)),
+        artwork: Some(artwork::CAB_SONG),
+        baked_own: true,
         ..cab(
             Tolex::Smooth,
             rgb(24, 40, 78),
@@ -313,23 +464,49 @@ const OWN_CABS: [CabStyle; 12] = [
         )
     },
     // Rumble: four 12" in a big closed box, dark green with black felt
-    cab(Tolex::Bronco, rgb(28, 52, 40), Grille::Felt, rgb(30, 30, 32), Speakers::Four12),
+    CabStyle {
+        artwork: Some(artwork::CAB_RUMBLE),
+        baked_own: true,
+        ..cab(Tolex::Bronco, rgb(28, 52, 40), Grille::Felt, rgb(30, 30, 32), Speakers::Four12)
+    },
     // Crack: four 12" in a closed box, cream with a gold-wheat cloth like its head's
-    cab(Tolex::Levant, rgb(232, 218, 176), Grille::Wheat, rgb(188, 154, 84), Speakers::Four12),
+    CabStyle {
+        artwork: Some(artwork::CAB_CRACK),
+        baked_own: true,
+        ..cab(Tolex::Levant, rgb(232, 218, 176), Grille::Wheat, rgb(188, 154, 84), Speakers::Four12)
+    },
     // Spark: two 12" in a lightly closed box, brown tweed with a tan basketweave
-    cab(Tolex::Tweed, rgb(132, 94, 62), Grille::Basketweave, rgb(178, 150, 104), Speakers::Two12),
+    CabStyle {
+        artwork: Some(artwork::CAB_SPARK),
+        baked_own: true,
+        ..cab(Tolex::Tweed, rgb(132, 94, 62), Grille::Basketweave, rgb(178, 150, 104), Speakers::Two12)
+    },
     // Sharp: four 12" in a closed box, black with one white line, perforated steel, chrome corners
     CabStyle {
         piping: Some(rgb(236, 234, 228)),
         corners: Some(Corners::Chrome),
+        artwork: Some(artwork::CAB_SHARP),
+        baked_own: true,
         ..cab(Tolex::Smooth, rgb(18, 18, 20), Grille::Mesh, STEEL_MESH, Speakers::Four12)
     },
     // Edge: two 12" in a closed box, dark red with black felt
-    cab(Tolex::Levant, rgb(98, 22, 26), Grille::Felt, rgb(30, 30, 32), Speakers::Two12),
+    CabStyle {
+        artwork: Some(artwork::CAB_EDGE),
+        baked_own: true,
+        ..cab(Tolex::Levant, rgb(98, 22, 26), Grille::Felt, rgb(30, 30, 32), Speakers::Two12)
+    },
     // Wood: a guitar's body, not a speaker box: honey spruce with a dark cloth, one round opening
-    cab(Tolex::Smooth, rgb(204, 156, 92), Grille::Wheat, rgb(84, 56, 36), Speakers::One12),
+    CabStyle {
+        artwork: Some(artwork::CAB_WOOD),
+        baked_own: true,
+        ..cab(Tolex::Smooth, rgb(204, 156, 92), Grille::Wheat, rgb(84, 56, 36), Speakers::One12)
+    },
     // Snap: one 12" in an open back, butterscotch with a silver salt-and-pepper cloth
-    cab(Tolex::Smooth, rgb(206, 160, 84), Grille::SaltPepper, rgb(176, 176, 170), Speakers::One12),
+    CabStyle {
+        artwork: Some(artwork::CAB_SNAP),
+        baked_own: true,
+        ..cab(Tolex::Smooth, rgb(206, 160, 84), Grille::SaltPepper, rgb(176, 176, 170), Speakers::One12)
+    },
 ];
 
 /// The built-in cabinets' looks, by the id of each in `SPEAKERS`
@@ -457,7 +634,7 @@ mod tests {
             (Amp::Clear, Tolex::Smooth, Plate::BrushedChrome, KnobCap::ChromeSkirt),
             (Amp::Glow, Tolex::Tweed, Plate::DarkWood, KnobCap::CreamChickenHead),
             (Amp::Roar, Tolex::Levant, Plate::BrushedBrass, KnobCap::GoldTop),
-            (Amp::Thunder, Tolex::Bronco, Plate::BlackAnodised, KnobCap::Fluted),
+            (Amp::Thunder, Tolex::Bronco, Plate::BlackAnodised, KnobCap::MachinedDark),
             (Amp::Song, Tolex::Smooth, Plate::BrushedBrass, KnobCap::ChickenHead),
             (Amp::Rumble, Tolex::Bronco, Plate::DarkWood, KnobCap::GoldTop),
             (Amp::Crack, Tolex::Levant, Plate::BrushedBrass, KnobCap::ChickenHead),

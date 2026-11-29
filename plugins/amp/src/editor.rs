@@ -9,8 +9,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, PoisonError};
 use suite_common::ui::{
-    self, chrome_button, drop_panel_with, led_display, led_stepper, led_width, nameplate_opener,
-    panel_knob, param_knob, param_switch, print_label, rig_led, signal_lamp, silk_frame,
+    self, chrome_button, drop_panel_with, led_display, led_stepper, led_width,
+    nameplate_opener_sized, panel_knob, param_knob, param_switch, print_label, rig_led,
+    signal_lamp, silk_frame,
     silk_label, stepper, theme, tuner_display, type_into, type_on_tape, Beat, Column, MiniStyle,
     Motif, Ornament, PedalStyle, Pick, Plate, Row, Step, Typed, BENCH_MARGIN, LED_HEIGHT,
     SLIM_JACK_X, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT,
@@ -197,11 +198,11 @@ const ROCKER_TAPE_SIZE: f32 = 11.0;
 // name between two buttons that step to the next amp, and the panel under it. On the panel,
 // from its left edge, the input jack the cable from the pedals goes into, the amp's six dials
 // in an even row, and at its right end the pilot lamp, lit while the amp is on
-const NAMEPLATE_WIDTH: f32 = 140.0;
-const NAMEPLATE_TEXT_SIZE: f32 = 22.0;
+const NAMEPLATE_WIDTH: f32 = 128.0;
+const NAMEPLATE_TEXT_SIZE: f32 = 18.0;
 // The middle of the jack, the first dial and the line of the dials, from the panel's top left
 // corner; captions are on one line above them
-const DIAL_Y: f32 = 52.0;
+const DIAL_Y: f32 = 47.0;
 const DIALS: [&str; 6] = ["Gain", "Bass", "Mid", "Treble", "Presence", "Master"];
 // The stack is two lanes, one per amp, one above the other: a head with the cabinet beside it,
 // that play together. Each lane's head looks as its amp (`looks`), its cabinet as the cabinet
@@ -220,18 +221,16 @@ const MIX_GAP: f32 = 12.0;
 const MIX_X: f32 = LANE_HEAD_WIDTH + LANE_CAB_WIDTH + LANE_CAB_GAP + MIX_GAP - LANE_CAB_GAP;
 const MIX_WIDTH: f32 = STACK_WIDTH - MIX_X;
 // On a lane's head, from the panel's top left corner: the dials in a row, the lane's name,
-// on the line under the dials
-const LANE_JACK_X: f32 = 16.0;
-const LANE_DIAL_FIRST_X: f32 = 54.0;
-const LANE_DIAL_SPACING: f32 = 55.0;
+// under the jack
+const LANE_JACK_X: f32 = 24.0;
+const LANE_DIAL_FIRST_X: f32 = 66.0;
+const LANE_DIAL_SPACING: f32 = 45.0;
 const LANE_DIAL_RADIUS: f32 = 15.0;
-const LANE_LINE_DY: f32 = 72.0;
-const LANE_NAME_X: f32 = 48.0;
 // A cabinet's nameplate, centred across the cabinet and this far up from its foot: the choice's
-// name between two step buttons, on brushed chrome
-const CAB_PLATE_WIDTH: f32 = 128.0;
-const CAB_PLATE_FOOT: f32 = 28.0;
-const CAB_PLATE_TEXT_SIZE: f32 = 15.0;
+// name between two step buttons, matched to the head's panel
+const CAB_PLATE_WIDTH: f32 = 80.0;
+const CAB_PLATE_FOOT: f32 = 38.0;
+const CAB_PLATE_TEXT_SIZE: f32 = 12.0;
 const CAB_NAME_CHARS: usize = 10;
 const JACK_RADIUS: f32 = 8.0;
 
@@ -412,6 +411,7 @@ pub(crate) struct Pedals<'a> {
     params: &'a GuitarAmpParams,
     setter: &'a ParamSetter<'a>,
     gate_open: bool,
+    activity: ui::AmpActivity,
     cab_loader: &'a CabLoader,
     /// Has the chosen cabinet read in the background
     load_cabinet: &'a dyn Fn(),
@@ -734,11 +734,9 @@ impl Pedals<'_> {
 
         // The head
         let head = Rect::from_min_size(origin, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
-        let faces = ui::amp_head(ui, head, &look.head, on);
+        let head_activity = if on { self.activity } else { ui::AmpActivity::IDLE };
+        let faces = ui::amp_head_live(ui, head, &look.head, on, head_activity);
         let corner = faces.panel.left_top();
-        let dials = std::array::from_fn::<Pos2, 6, _>(|index| {
-            corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y)
-        });
         let id = if second { "amp2" } else { "amp" };
         let lane = usize::from(second);
         let mut heads = self.heads.get();
@@ -755,46 +753,95 @@ impl Pedals<'_> {
         if hit.double_clicked() {
             self.drawer_ask.set(Some((lane, drawer::What::Amp)));
         }
-        if nameplate_opener(
-            ui,
-            faces.grille.center(),
-            NAMEPLATE_WIDTH,
-            panel,
-            print,
-            amp.model().name,
-            id,
-            NAMEPLATE_TEXT_SIZE,
-        ) {
-            self.drawer_ask.set(Some((lane, drawer::What::Amp)));
-        }
-        let own_dials = if second { params.amp2_dials() } else { params.amp_dials() };
-        for ((param, label), at) in own_dials.into_iter().zip(DIALS).zip(dials) {
-            panel_knob(ui, setter, param, at, LANE_DIAL_RADIUS, label, look.knobs, print);
-        }
-        let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
-        let caption = ui::panel_caption(dials[0], LANE_DIAL_RADIUS).y;
-        print_label(ui.painter(), Pos2::new(jack.x, caption), "In", LAMP_CAPTION_SIZE, print);
 
-        // The line under the dials
-        let line = corner.y + DIAL_Y + LANE_LINE_DY;
-        print_label(
-            ui.painter(),
-            Pos2::new(corner.x + LANE_NAME_X, line),
-            if second { "Amp 2" } else { "Amp 1" },
-            18.0,
-            print,
-        );
+        let own_dials = if second { params.amp2_dials() } else { params.amp_dials() };
+        let jack = if let Some(layout) = look.head.baked_layout {
+            // Direct-from-demo baked faceplate: align knobs, plaque hit area, and jack from layout
+            for (param, kx) in own_dials.into_iter().zip(layout.knob_x) {
+                ui::panel_knob_bare(
+                    ui,
+                    setter,
+                    param,
+                    origin + vec2(kx, layout.knob_y),
+                    layout.knob_radius,
+                    look.knobs,
+                );
+            }
+            let plaque = Rect::from_center_size(
+                origin + vec2(layout.plaque_center[0], layout.plaque_center[1]),
+                vec2(140.0, 36.0),
+            );
+            let button = faces.grille.center() + vec2(ui::nameplate_opener_reach(NAMEPLATE_WIDTH), 0.0);
+            let reach_hit = Rect::from_center_size(button, vec2(24.0, 24.0));
+            for (tag, area) in [("plaque", plaque), ("reach", reach_hit)] {
+                let r = ui
+                    .interact(area, Id::new(("baked-nameplate", id, tag)), Sense::click())
+                    .on_hover_text("Choose amp");
+                if r.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                if r.clicked() {
+                    self.drawer_ask.set(Some((lane, drawer::What::Amp)));
+                }
+            }
+            origin + vec2(layout.jack[0], layout.jack[1])
+        } else {
+            let dials = std::array::from_fn::<Pos2, 6, _>(|index| {
+                corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y)
+            });
+            if nameplate_opener_sized(
+                ui,
+                faces.grille.center(),
+                NAMEPLATE_WIDTH,
+                24.0,
+                panel,
+                print,
+                amp.model().name,
+                id,
+                NAMEPLATE_TEXT_SIZE,
+            ) {
+                self.drawer_ask.set(Some((lane, drawer::What::Amp)));
+            }
+            for ((param, label), at) in own_dials.into_iter().zip(DIALS).zip(dials) {
+                if look.head.artwork.is_some() {
+                    ui::panel_knob_studio(ui, setter, param, at, LANE_DIAL_RADIUS, label, look.knobs, print);
+                } else {
+                    panel_knob(ui, setter, param, at, LANE_DIAL_RADIUS, label, look.knobs, print);
+                }
+            }
+            let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
+            let caption = ui::panel_caption(dials[0], LANE_DIAL_RADIUS).y;
+            print_label(ui.painter(), Pos2::new(jack.x, caption), "In", 11.0, print);
+
+            // The lane name tucked bottom-left beside the jack so the patch cable stays clear
+            let lane_name_color = Color32::from_rgba_unmultiplied(print.r(), print.g(), print.b(), 155);
+            print_label(
+                ui.painter(),
+                Pos2::new(corner.x + LANE_JACK_X + 22.0, faces.panel.bottom() - 12.0),
+                if second { "Amp 2" } else { "Amp 1" },
+                11.5,
+                lane_name_color,
+            );
+            jack
+        };
 
         // The cabinet it plays through
         let chosen = if second { params.cabinet_second.choice() } else { self.chosen() };
         let status = if second { CabStatus::Fine } else { self.cab_loader.status() };
         let mut style = *looks::cab_look(amp, &chosen, status);
         style.plate_height = 0.0;
+        let cab_height = if style.artwork.is_some() {
+            184.0
+        } else {
+            LANE_HEIGHT
+        };
         let cab = Rect::from_min_size(
-            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, 0.0),
-            vec2(LANE_CAB_WIDTH, LANE_HEIGHT),
+            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height),
+            vec2(LANE_CAB_WIDTH, cab_height),
         );
-        ui::cabinet(ui, cab, &style);
+        let cab_activity =
+            if on && params.cab_on.value() { self.activity } else { ui::AmpActivity::IDLE };
+        ui::cabinet_live(ui, cab, &style, cab_activity);
 
         // A double-click on the cabinet opens its drawer, under the nameplate's button, which is
         // added after it and so answers its own click first
@@ -824,12 +871,30 @@ impl Pedals<'_> {
             }
             self.cab_loader.display_name(&chosen, CAB_NAME_CHARS)
         };
-        if nameplate_opener(
+        if style.baked_own && shown == "OWN" {
+            let plaque =
+                Rect::from_center_size(Pos2::new(cab.center().x, cab.bottom() - 22.0), vec2(84.0, 22.0));
+            let button = Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT)
+                + vec2(ui::nameplate_opener_reach(CAB_PLATE_WIDTH), 0.0);
+            let reach_hit = Rect::from_center_size(button, vec2(24.0, 24.0));
+            for (tag, area) in [("plaque", plaque), ("reach", reach_hit)] {
+                let r = ui
+                    .interact(area, Id::new(("baked-cab-nameplate", id, tag)), Sense::click())
+                    .on_hover_text("Choose cabinet");
+                if r.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                if r.clicked() {
+                    self.drawer_ask.set(Some((lane, drawer::What::Cabinet)));
+                }
+            }
+        } else if nameplate_opener_sized(
             ui,
             Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT),
             CAB_PLATE_WIDTH,
-            Plate::BrushedChrome,
-            theme::INK,
+            22.0,
+            look.head.panel,
+            look.head.print,
             &shown,
             if second { "cabinet2" } else { "cabinet" },
             CAB_PLATE_TEXT_SIZE,
@@ -1306,6 +1371,34 @@ pub fn create(
             }
         },
         move |egui_ctx, setter, view| {
+            #[cfg(feature = "standalone")]
+            {
+                static PREVIEW_INIT: std::sync::Once = std::sync::Once::new();
+                PREVIEW_INIT.call_once(|| {
+                    if let Ok(mode) = std::env::var("HOJT_PREVIEW_AMP") {
+                        match mode.as_str() {
+                            "clear" => set(setter, &params.amp, crate::Amp::Clear),
+                            "roar" => set(setter, &params.amp, crate::Amp::Roar),
+                            "thunder" => set(setter, &params.amp, crate::Amp::Thunder),
+                            "glow" => set(setter, &params.amp, crate::Amp::Glow),
+                            "song" => set(setter, &params.amp, crate::Amp::Song),
+                            "rumble" => set(setter, &params.amp, crate::Amp::Rumble),
+                            "crack" => set(setter, &params.amp, crate::Amp::Crack),
+                            "spark" => set(setter, &params.amp, crate::Amp::Spark),
+                            "sharp" => set(setter, &params.amp, crate::Amp::Sharp),
+                            "edge" => set(setter, &params.amp, crate::Amp::Edge),
+                            "wood" => set(setter, &params.amp, crate::Amp::Wood),
+                            "snap" => set(setter, &params.amp, crate::Amp::Snap),
+                            "dual" => {
+                                set(setter, &params.amp, crate::Amp::Thunder);
+                                set(setter, &params.amp2, crate::Amp::Glow);
+                                set(setter, &params.amp2_on, true);
+                            }
+                            _ => {}
+                        }
+                    }
+                });
+            }
             let load_cabinet = || async_executor.execute_background(Task::LoadCabinet);
             let audio = ui::AudioNotice::current();
             let shared = Shared {
@@ -1577,6 +1670,7 @@ fn draw(
             params,
             setter,
             gate_open,
+            activity: view.lamps.amp_activity(),
             cab_loader: shared.cab_loader,
             load_cabinet: shared.load_cabinet,
             drawer_ask: std::cell::Cell::new(None),
