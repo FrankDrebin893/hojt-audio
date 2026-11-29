@@ -118,7 +118,7 @@ and eaf7d4b).
 - `README.md`: the feature list, shortcuts, requirements and getting started.
 - `../site/piano/screenshots/`: off-screen renders of the real UI (main window, song practice, recorder,
   zen mode, settings, first-run).
-- `../site/piano/index.html`: the landing page (`https://hojte.net/hojt-audio/piano/`).
+- `../site/piano/index.html`: the landing page (`https://hojte.net/hojte-audio/piano/`).
 - `.impeccable/critique/`: the Impeccable critique snapshot from 2026-09-27 (24/40).
 - There are no user counts, testimonials, reviews, download figures or press. Don't invent
   any.

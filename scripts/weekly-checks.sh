@@ -7,7 +7,7 @@
 #   scripts/weekly-checks.sh --dry-run    print what it would file or change, and change nothing
 #   scripts/weekly-checks.sh              file it
 #
-#   REPO=owner/name   the repository (default FrankDrebin893/hojt-audio)
+#   REPO=owner/name   the repository (default FrankDrebin893/hojte-audio)
 #   STALE_DAYS=14     days without activity before a building or review issue is flagged
 #
 # The checks: (1) closed issues still labelled state:review or state:building, (2) issues that sat
@@ -21,7 +21,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-repo="${REPO:-FrankDrebin893/hojt-audio}"
+repo="${REPO:-FrankDrebin893/hojte-audio}"
 stale_days="${STALE_DAYS:-14}"
 dry=0
 case "${1:-}" in

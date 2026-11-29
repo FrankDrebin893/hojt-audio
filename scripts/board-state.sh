@@ -14,7 +14,7 @@ case "$state" in
 esac
 
 owner=FrankDrebin893
-repo=$owner/hojt-audio
+repo=$owner/hojte-audio
 board=2
 
 name=$(echo "${state:0:1}" | tr a-z A-Z)${state:1}

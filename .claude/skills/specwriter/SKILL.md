@@ -6,7 +6,7 @@ argument-hint: [how many specs, at most 4]
 
 # /specwriter
 
-Turn the best `state:idea` issues of FrankDrebin893/hojt-audio into specs, $ARGUMENTS of them
+Turn the best `state:idea` issues of FrankDrebin893/hojte-audio into specs, $ARGUMENTS of them
 (default 4, never more than 4), so the owner finds a short list to approve and no idea waits long.
 
 This session **orchestrates** steps 1 to 3 and the report; it never writes a spec itself. Each

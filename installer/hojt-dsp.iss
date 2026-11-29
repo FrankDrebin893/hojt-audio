@@ -40,8 +40,8 @@ AppId={{4DFF5B9E-7443-46F9-9E6B-18D7A4889F6E}
 AppName=Højte DSP
 AppVersion={#AppVersion}
 AppPublisher=Hojt Audio
-AppPublisherURL=https://hojte.net/hojt-audio/dsp/
-AppSupportURL=https://github.com/FrankDrebin893/hojt-audio/issues
+AppPublisherURL=https://hojte.net/hojte-audio/dsp/
+AppSupportURL=https://github.com/FrankDrebin893/hojte-audio/issues
 DefaultDirName={autopf}\Hojt Audio\HOJT DSP
 ; The Start menu folder of the standalones; without a name Inno makes one called "(Default)"
 DefaultGroupName=Højte DSP

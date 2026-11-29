@@ -7,6 +7,8 @@ GitHub release.
 
 ### All plugins
 
+- The page and the source moved to https://hojte.net/hojte-audio/ and https://github.com/FrankDrebin893/hojte-audio. The old
+  addresses forward to the new ones, and the update check looks for releases at the new address
 - Renamed from HØJT to Højte Audio: the plugins are Højte DSP in the installer, its Start menu folder and
   shortcuts, the release notes, the README and the page. The name a DAW lists the plugins under (Hojt Audio), their
   names inside it and the `.vst3` and `.clap` file names are unchanged, so saved projects open as before and an

@@ -69,7 +69,7 @@ links() {
             case "$ref" in
                 http://* | https://* | mailto:*)
                     case "$ref" in
-                        */hojt-audio/releases/latest/download/*)
+                        */hojte-audio/releases/latest/download/*)
                             zip=${ref##*/}
                             if [ "$zip" = "$(sed -n 's/^OutputBaseFilename=//p' installer/hojt-dsp.iss).exe" ] \
                                 || [ "$zip" = SHA256SUMS.txt ] \

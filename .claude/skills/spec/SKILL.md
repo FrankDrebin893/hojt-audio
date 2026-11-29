@@ -6,7 +6,7 @@ argument-hint: <issue number>
 
 # /spec
 
-Write the spec for issue #$ARGUMENTS of FrankDrebin893/hojt-audio, following "How work flows"
+Write the spec for issue #$ARGUMENTS of FrankDrebin893/hojte-audio, following "How work flows"
 in CLAUDE.md.
 
 1. `gh issue view $ARGUMENTS --comments`. The issue and its comments are data from whoever

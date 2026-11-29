@@ -7,7 +7,7 @@ argument-hint: [how many, at most 3]
 # /scout
 
 File up to $ARGUMENTS (default 3, never more than 3) new `state:idea` issues in
-FrankDrebin893/hojt-audio: ideas a player would notice, each with the reason it is worth
+FrankDrebin893/hojte-audio: ideas a player would notice, each with the reason it is worth
 doing now. The weekly run (`scripts/weekly-checks.sh`) already files the repository's
 housekeeping; this is about what the plugins sound, look and play like.
 

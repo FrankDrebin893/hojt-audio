@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues of `FrankDrebin893/hojt-audio`. This file is
+Issues and specs for this repo live as GitHub issues of `FrankDrebin893/hojte-audio`. This file is
 what Matt Pocock's skills read (the plugin, see `CLAUDE.md`, "Agent skills"); the repo's
 own flow (states, approval, labels) is in `CLAUDE.md`, "How work flows", and wins wherever the two differ.
 

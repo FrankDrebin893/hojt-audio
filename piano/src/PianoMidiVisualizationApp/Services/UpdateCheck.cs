@@ -40,9 +40,9 @@ public static class UpdateCheck
     /// The plugins' <c>releases/latest</c> answers for the plugins only (the piano's releases are
     /// never marked latest), so the check reads the list and picks the piano tags out of it.
     /// </summary>
-    public const string ReleasesUrl = "https://api.github.com/repos/FrankDrebin893/hojt-audio/releases?per_page=100";
+    public const string ReleasesUrl = "https://api.github.com/repos/FrankDrebin893/hojte-audio/releases?per_page=100";
 
-    public const string ReleasePageBase = "https://github.com/FrankDrebin893/hojt-audio/releases/tag/";
+    public const string ReleasePageBase = "https://github.com/FrankDrebin893/hojte-audio/releases/tag/";
 
     public static readonly TimeSpan Interval = TimeSpan.FromDays(1);
 

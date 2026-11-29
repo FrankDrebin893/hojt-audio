@@ -99,7 +99,7 @@ editor standalone, the piano viz with its off-screen harness (`piano/tools/readm
 
 ## How work flows
 
-The backlog is the GitHub issues of `FrankDrebin893/hojt-audio`, ordered on the project board
+The backlog is the GitHub issues of `FrankDrebin893/hojte-audio`, ordered on the project board
 "HØJT backlog" (https://github.com/users/FrankDrebin893/projects/2), whose State field mirrors
 the label. An issue has one state label, and moves through them in this order (moved with
 `scripts/move-issue.sh`, which keeps label and board together; where `gh` is not signed in, as in a

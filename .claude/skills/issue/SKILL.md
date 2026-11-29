@@ -6,7 +6,7 @@ argument-hint: <what you want, in your own words>
 
 # /issue
 
-File one issue in FrankDrebin893/hojt-audio from what Rasmus said: $ARGUMENTS
+File one issue in FrankDrebin893/hojte-audio from what Rasmus said: $ARGUMENTS
 
 1. **Kind.** Pick the form it fits: `feature` (something new), `bug` (something does not
    work) or `sound` (how something sounds). Pick the plugin: `amp`, `drums`,

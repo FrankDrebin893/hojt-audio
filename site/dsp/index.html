@@ -8,9 +8,9 @@
 <meta property="og:title" content="Højte DSP: free guitar, drum, bass and keys plugins">
 <meta property="og:description" content="A guitar amp with thirteen pedals, a drum kit with no samples, a pitch shifter, a bass, a pad and bells. Free, VST3 and CLAP.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://hojte.net/hojt-audio/img/guitar-amp.png">
+<meta property="og:image" content="https://hojte.net/hojte-audio/img/guitar-amp.png">
 <meta name="theme-color" content="#121110">
-<meta property="og:url" content="https://hojte.net/hojt-audio/dsp/">
+<meta property="og:url" content="https://hojte.net/hojte-audio/dsp/">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -26,7 +26,7 @@
       <a class="dsp" href="./" aria-current="page">Højte DSP</a>
       <a class="piano" href="../piano/">Højte Piano</a>
       <a class="resources" href="../resources/">Resources</a>
-      <a class="source" href="https://github.com/FrankDrebin893/hojt-audio">Source</a>
+      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
       <a class="donate" href="https://ko-fi.com/hojte">Donate</a>
     </nav>
   </div>
@@ -425,7 +425,7 @@
     <p>One setup puts every plugin in place. You tick which plugins you want, and VST3, CLAP or both.
       It can also add each plugin as a program of its own, to play without a DAW: it gets an entry in
       the Start menu folder HØJT DSP. They play through WASAPI or, for a low delay, through your interface's ASIO driver.</p>
-    <p><a class="button" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtDSP-Setup.exe">Download for Windows<small>HojtDSP-Setup.exe, 64-bit</small></a></p>
+    <p><a class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-Setup.exe">Download for Windows<small>HojtDSP-Setup.exe, 64-bit</small></a></p>
     <ol class="steps">
       <li>Close your DAW. If it is still open, the installer asks to close it.</li>
       <li>Run <code>HojtDSP-Setup.exe</code> and click through. It asks for administrator rights,
@@ -440,7 +440,7 @@
 
     <h3>Check what you downloaded</h3>
     <p>Every release carries
-      <a href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>,
+      <a href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>,
       a list of the SHA-256 checksum of each file. In PowerShell, in the folder of the download,
       run this and compare the result with the line for <code>HojtDSP-Setup.exe</code>:</p>
 <pre>Get-FileHash .\HojtDSP-Setup.exe -Algorithm SHA256</pre>
@@ -452,7 +452,7 @@
     <p>One package puts every plugin in place. You tick which plugins you want, and VST3, CLAP or both.
       VST3 goes to <code>/Library/Audio/Plug-Ins/VST3</code> and CLAP to
       <code>/Library/Audio/Plug-Ins/CLAP</code>, for every user of the Mac. It runs on Intel and Apple Silicon.</p>
-    <p><a class="button" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtDSP-macos.pkg">Download for macOS<small>HojtDSP-macos.pkg, untested</small></a></p>
+    <p><a class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-macos.pkg">Download for macOS<small>HojtDSP-macos.pkg, untested</small></a></p>
     <ol class="steps">
       <li>Close your DAW, then open <code>HojtDSP-macos.pkg</code>. macOS will say it cannot open it,
         because the package is not signed yet.</li>
@@ -461,7 +461,7 @@
       <li>Click through, ticking what you want, then let the DAW scan for plugins. They are listed under <b>Hojt Audio</b>.</li>
     </ol>
     <p>If you try it, tell us how it went in an
-      <a href="https://github.com/FrankDrebin893/hojt-audio/issues/new?template=bug.yml">issue on GitHub</a>.
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=bug.yml">issue on GitHub</a>.
       The zips below still work, with the Terminal step further down.</p>
 
     <h3>Just one plugin, or macOS and Linux</h3>
@@ -469,12 +469,12 @@
     <table class="matrix">
       <thead><tr><th scope="col">Plugin</th><th scope="col">Windows<small>VST3 + CLAP, 64-bit</small></th><th scope="col">macOS<small>Intel + Apple Silicon</small></th><th scope="col">Linux<small>x86-64</small></th></tr></thead>
       <tbody>
-        <tr class="oxblood"><th scope="row"><span class="pname">Guitar Amp<small>GA-3 / effect</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtGuitarAmp-windows.zip" aria-label="Guitar Amp for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtGuitarAmp-macos.zip" aria-label="Guitar Amp for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtGuitarAmp-linux.zip" aria-label="Guitar Amp for Linux">Linux</a></td></tr>
-        <tr class="teal"><th scope="row"><span class="pname">Drum Synth<small>DS-2 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtDrumSynth-windows.zip" aria-label="Drum Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtDrumSynth-macos.zip" aria-label="Drum Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtDrumSynth-linux.zip" aria-label="Drum Synth for Linux">Linux</a></td></tr>
-        <tr class="orange"><th scope="row"><span class="pname">Pitch Shifter<small>PS-10 / effect</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtPitchShifter-windows.zip" aria-label="Pitch Shifter for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtPitchShifter-macos.zip" aria-label="Pitch Shifter for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtPitchShifter-linux.zip" aria-label="Pitch Shifter for Linux">Linux</a></td></tr>
-        <tr class="cobalt"><th scope="row"><span class="pname">Bass Synth<small>BA-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtBassSynth-windows.zip" aria-label="Bass Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtBassSynth-macos.zip" aria-label="Bass Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtBassSynth-linux.zip" aria-label="Bass Synth for Linux">Linux</a></td></tr>
-        <tr class="plum"><th scope="row"><span class="pname">Shimmer Pad<small>SP-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtShimmerPad-windows.zip" aria-label="Shimmer Pad for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtShimmerPad-macos.zip" aria-label="Shimmer Pad for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtShimmerPad-linux.zip" aria-label="Shimmer Pad for Linux">Linux</a></td></tr>
-        <tr class="pine"><th scope="row"><span class="pname">Glass Bells<small>GB-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtGlassBells-windows.zip" aria-label="Glass Bells for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtGlassBells-macos.zip" aria-label="Glass Bells for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtGlassBells-linux.zip" aria-label="Glass Bells for Linux">Linux</a></td></tr>
+        <tr class="oxblood"><th scope="row"><span class="pname">Guitar Amp<small>GA-3 / effect</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-windows.zip" aria-label="Guitar Amp for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-macos.zip" aria-label="Guitar Amp for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-linux.zip" aria-label="Guitar Amp for Linux">Linux</a></td></tr>
+        <tr class="teal"><th scope="row"><span class="pname">Drum Synth<small>DS-2 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-windows.zip" aria-label="Drum Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-macos.zip" aria-label="Drum Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-linux.zip" aria-label="Drum Synth for Linux">Linux</a></td></tr>
+        <tr class="orange"><th scope="row"><span class="pname">Pitch Shifter<small>PS-10 / effect</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-windows.zip" aria-label="Pitch Shifter for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-macos.zip" aria-label="Pitch Shifter for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-linux.zip" aria-label="Pitch Shifter for Linux">Linux</a></td></tr>
+        <tr class="cobalt"><th scope="row"><span class="pname">Bass Synth<small>BA-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-windows.zip" aria-label="Bass Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-macos.zip" aria-label="Bass Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-linux.zip" aria-label="Bass Synth for Linux">Linux</a></td></tr>
+        <tr class="plum"><th scope="row"><span class="pname">Shimmer Pad<small>SP-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-windows.zip" aria-label="Shimmer Pad for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-macos.zip" aria-label="Shimmer Pad for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-linux.zip" aria-label="Shimmer Pad for Linux">Linux</a></td></tr>
+        <tr class="pine"><th scope="row"><span class="pname">Glass Bells<small>GB-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-windows.zip" aria-label="Glass Bells for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-macos.zip" aria-label="Glass Bells for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-linux.zip" aria-label="Glass Bells for Linux">Linux</a></td></tr>
       </tbody>
     </table>
     <p class="note-once">The macOS and Linux builds have not been tried in a DAW yet.</p>
@@ -502,7 +502,7 @@
 <pre>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/HojtGuitarAmp.vst3</pre>
 
     <h3>Linux: all six at once</h3>
-    <p><a href="https://github.com/FrankDrebin893/hojt-audio/releases/latest/download/HojtDSP-linux.zip">HojtDSP-linux.zip</a>
+    <p><a href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-linux.zip">HojtDSP-linux.zip</a>
       holds every plugin, VST3 and CLAP, with a script that copies them to <code>~/.vst3</code> and
       <code>~/.clap</code> for you. Unpack it, open a terminal in the folder and run:</p>
 <pre>./install.sh</pre>
@@ -523,14 +523,14 @@
 
     <h3>Something wrong?</h3>
     <p>Tell us which plugin, system and DAW in an
-      <a href="https://github.com/FrankDrebin893/hojt-audio/issues/new?template=bug.yml">issue on GitHub</a>.
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=bug.yml">issue on GitHub</a>.
       The macOS and Linux builds come straight from the build server and have not been tried in
       a DAW yet, so reports from there are especially welcome.</p>
 
     <h3>A sound you miss?</h3>
     <p>Say what you would like to hear, or what sounds off, in a
-      <a href="https://github.com/FrankDrebin893/hojt-audio/issues/new?template=sound.yml">sound wish</a>,
-      or suggest <a href="https://github.com/FrankDrebin893/hojt-audio/issues/new?template=feature.yml">something new</a>.
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=sound.yml">sound wish</a>,
+      or suggest <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=feature.yml">something new</a>.
       Every one is read.</p>
   </div>
 </section>
@@ -551,16 +551,16 @@
 <footer class="bottom">
   <div class="wrap">
     <nav aria-label="Project">
-      <a href="https://github.com/FrankDrebin893/hojt-audio">Source</a>
-      <a href="https://github.com/FrankDrebin893/hojt-audio/releases">All releases</a>
-      <a href="https://github.com/FrankDrebin893/hojt-audio/blob/main/CHANGELOG.md">Changelog</a>
-      <a href="https://github.com/FrankDrebin893/hojt-audio/issues/new/choose">Report a problem or wish for a sound</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/releases">All releases</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem or wish for a sound</a>
       <a href="../piano/">Højte Piano, for practising piano</a>
     </nav>
     <p>© 2026 Rasmus Højte. The plugins are free software under the
-      <a href="https://github.com/FrankDrebin893/hojt-audio/blob/main/LICENSE">GNU General Public License, version 3 or later</a>.
+      <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/LICENSE">GNU General Public License, version 3 or later</a>.
       The name Højte and its logo are not part of that licence:
-      <a href="https://github.com/FrankDrebin893/hojt-audio/blob/main/NOTICE.md">notice</a>.</p>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
     <p>Built with <a href="https://github.com/robbert-vdh/nih-plug">NIH-plug</a>. Fonts, each
       under the SIL Open Font License: <a href="../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
       <a href="../fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a> and
