@@ -19,16 +19,16 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bench: #121110;
-  --panel: #1c1a18;
-  --tape: #141210;
-  --tape-text: #f4efe4;
-  --silk: #eadfc8;
-  --silk-dim: #b9af9b;
-  --ink: #2a2622;
-  --line: #3a3530;
+  --bench: #fff;
+  --panel: #f2f2f0;
+  --tape: #111;
+  --tape-text: #fff;
+  --silk: #111;
+  --silk-dim: #6b6b68;
+  --ink: #fff;
+  --line: #e2e2de;
   --brand-orange: #e2581e;
   --paint-orange: #de561e;
   --paint-teal: #1d8282;
@@ -46,6 +46,14 @@
   --body: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Shape and depth: the roles every component draws from (site-design/DESIGN.md, Tokens) */
+  --radius-s: 3px; /* tape, chips */
+  --radius-m: 6px; /* keys, buttons, screenshots */
+  --radius-l: 14px; /* an enclosure */
+  --container: 1120px;
+  --shadow-key: none;
+  --shadow-lift: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
 
   /* The fluid scale: every size of type and space a page uses, each growing from a phone
      (390px wide) to a desktop (1440px) and no further. site-design/DESIGN.md, Typography */
@@ -107,7 +115,7 @@ a {
   text-underline-offset: 3px;
 }
 a:hover {
-  color: #fff;
+  color: #000;
   text-decoration-color: currentColor;
 }
 :focus-visible {
@@ -122,7 +130,7 @@ h3 {
 }
 
 .wrap {
-  max-width: 1120px;
+  max-width: var(--container);
   margin: 0 auto;
   padding-left: max(20px, env(safe-area-inset-left, 0px));
   padding-right: max(20px, env(safe-area-inset-right, 0px));
@@ -149,6 +157,9 @@ h3 {
 .site-bar .home img {
   width: 76px;
   height: auto;
+  padding: 3px;
+  border-radius: 4px;
+  background: #111;
 }
 .site-bar nav {
   display: flex;
@@ -194,7 +205,7 @@ h3 {
 .tape,
 .facts li {
   padding: 5px 12px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-s);
   background: var(--tape);
   border: 1px solid var(--line);
   color: var(--tape-text);
@@ -223,8 +234,7 @@ h3 {
   font-weight: 400;
   font-size: var(--step-6);
   line-height: 1.15;
-  transform: rotate(-2deg);
-  transform-origin: left center;
+  transform: none;
 }
 
 .caption {
@@ -245,7 +255,7 @@ h3 {
 .button {
   display: inline-block;
   padding: 12px 22px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--silk);
   color: var(--ink);
   text-decoration: none;
@@ -253,16 +263,15 @@ h3 {
   font-size: var(--step-3);
   line-height: 1;
   letter-spacing: 0.06em;
-  box-shadow: 0 4px 0 var(--paint, var(--line));
+  box-shadow: var(--shadow-key);
   transition: background-color 0.15s;
 }
 .button:hover {
-  background: #fff;
-  color: var(--ink);
+  background: #333;
+  color: #fff;
 }
 .button:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 var(--paint, var(--line));
+  transform: translateY(1px);
 }
 .button small {
   display: block;
@@ -275,10 +284,11 @@ h3 {
 .button.plain {
   background: transparent;
   color: var(--silk);
-  box-shadow: inset 0 0 0 2px var(--line);
+  box-shadow: inset 0 0 0 1.5px var(--silk);
 }
 .button.plain:hover {
-  box-shadow: inset 0 0 0 2px var(--silk);
+  box-shadow: inset 0 0 0 1.5px var(--silk);
+  background: var(--panel);
 }
 .button.plain:active {
   transform: none;
@@ -313,7 +323,8 @@ h3 {
 .paint {
   position: relative;
   padding: 26px 0 30px;
-  background: var(--paint);
+  background: var(--panel);
+  border-top: 6px solid var(--paint);
 }
 .shot {
   margin: 26px 0 0;
@@ -451,7 +462,7 @@ td:first-child {
 code {
   white-space: normal;
   overflow-wrap: anywhere;
-  color: var(--tape-text);
+  color: inherit;
 }
 
 /* The donate key in the bar, and the band that asks above the footer: a cream key on an orange
@@ -466,8 +477,8 @@ code {
   box-shadow: 0 3px 0 var(--brand-orange);
 }
 .site-bar nav a.donate:hover {
-  background: #fff;
-  color: var(--ink);
+  background: #333;
+  color: #fff;
 }
 .site-bar nav a.donate:active {
   transform: translateY(2px);
@@ -476,8 +487,10 @@ code {
 .support {
   margin-top: var(--space-3xl);
   padding-block: var(--space-xl);
-  border-block: 1px solid var(--line);
-  background: var(--panel);
+  background: #111;
+  --silk: #fff;
+  --silk-dim: #aaa;
+  color: var(--silk);
 }
 .support .wrap {
   display: flex;
@@ -500,7 +513,12 @@ code {
   color: var(--silk-dim);
 }
 .support .button {
-  --paint: var(--brand-orange);
+  background: #fff;
+  color: #111;
+}
+.support .button:hover {
+  background: #ddd;
+  color: #111;
 }
 .support + .bottom {
   margin-top: 0;
