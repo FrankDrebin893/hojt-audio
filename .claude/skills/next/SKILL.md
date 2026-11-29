@@ -235,6 +235,12 @@ What every sub-session is asked to do, for issue `<n>`:
   misses them; change them in the same pass, or make them follow the constant. After `check.sh quick`, the first test run is
   `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib`, which is also the first run of the click tests: read every failure of
   it, not only the snapshot ones
+- A change that makes a plate or lane move with a mode, not only with a constant, is treated the same: before the first
+  test run `grep -nE 'lane_top|LANE_HEIGHT|LANE_GAP|<the changed helper>' <plugin>/src` over the tests, and give every test
+  that clicks or measures a moved item its mode in the fixture (for the amp `amp2_on: true`) in one `Edit` pass. Then run
+  `cargo test -p <plugin> --lib editor::` once right after `check.sh quick`, before `UPDATE_SNAPSHOTS=1`, and read every
+  failure of it. A replace that removes constants: run `cargo check -p <plugin> --tests` before the next step; a test may
+  still name them
 - A build uses the worktree's own `target/` (the default). Never set `CARGO_TARGET_DIR` to a path another
   session can also name: two builders on one directory fight over cargo's build lock, and a full
   `scripts/check.sh` refuses such a path at once (`unset CARGO_TARGET_DIR`). The cold build this costs
@@ -269,9 +275,10 @@ What every sub-session is asked to do, for issue `<n>`:
    touches. Before building, read `git log origin/main -- <files the spec names>` and the issue's linked pull
    requests, and say in the first comment on the issue which spec steps are already done; a stale spec is
    updated with a comment, not rebuilt (for the amp also `plugins/amp/CLAUDE.md`, a router, `DESIGN.md`, and the topic file in
-   `plugins/amp/notes/` its index names for each source file you will edit: read it before the first edit). When the spec's explore renders live
-   on a branch, the brief names the one command that puts them in view: `git show origin/<branch>:<path>
-   > <scratchpad>/x.png`, then Read the png.
+   `plugins/amp/notes/` its index names for each source file you will edit: read it before the first edit). A design explore's renders are read from
+   `/mnt/project-files/design/<issue>-explore/` (the sheets are `sheet-A.png`, `sheet-B.png`, `sheet-C.png`; `A-one.png` and so
+   on are the full renders): Read the png. `git show origin/<branch>:<path> > <scratchpad>/x.png` of a render branch is only
+   for a render that is not there.
 2. **Start.** If the issue is active (the test in "The orchestrator", 1), another session is on
    it, so stop. A "Progress" comment alone is a hand-off, not a claim: read it and carry on. For a whole issue `scripts/move-issue.sh
    <n> building`; for one milestone of several (below, 5) leave the state alone. Branch `<kind>/<n>-<short-slug>` (kind from
