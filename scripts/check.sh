@@ -390,6 +390,7 @@ full() {
     step bash scripts/test-check-target.sh
     step bash scripts/test-check-notes.sh
     step bash scripts/test-check-quiet.sh
+    step bash scripts/test-wait-check.sh
     echo "== All of CI's steps pass"
 }
 
