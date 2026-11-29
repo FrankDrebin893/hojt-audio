@@ -47,6 +47,10 @@ cargo test -p amp --release preset_report -- --ignored --nocapture
 # How every preset's gate treats ringing notes, quiet playing, palm mutes and hiss.
 cargo test -p amp --release preset_gate_report -- --ignored --nocapture
 
+# The drive pedal's three voicings (#481) by themselves: loudness against Soft (within 0.3 LU at every Drive,
+# which is how the trims of `DRIVE_VOICINGS` were set), second, third and fifth harmonic, and aliasing.
+cargo test -p amp --release drive_report -- --ignored --nocapture
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

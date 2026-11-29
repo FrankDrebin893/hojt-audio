@@ -6998,9 +6998,13 @@ fn block_on(kind: EffectKind) -> BlockSettings {
         EffectKind::Gate => {
             BlockSettings::Gate(GateSettings { on: true, threshold_db: -20.0, release_ms: 50.0 })
         }
-        EffectKind::Drive => {
-            BlockSettings::Drive(DriveSettings { on: true, drive: 0.7, tone: 0.4, level: 0.6 })
-        }
+        EffectKind::Drive => BlockSettings::Drive(DriveSettings {
+            on: true,
+            drive: 0.7,
+            tone: 0.4,
+            level: 0.6,
+            ..Default::default()
+        }),
         EffectKind::Comp => {
             BlockSettings::Comp(CompSettings { on: true, sustain: 0.8, level: 0.7 })
         }
@@ -7051,7 +7055,8 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
     let mut settings = base;
     match block {
         BlockSettings::None | BlockSettings::Gate(_) => {}
-        BlockSettings::Drive(DriveSettings { on, drive, tone, level }) => {
+        BlockSettings::Drive(DriveSettings { on, drive, tone, level, voicing }) => {
+            settings.drive_voicing = voicing;
             settings.drive_on = on;
             settings.drive_gain = drive;
             settings.drive_tone = tone;

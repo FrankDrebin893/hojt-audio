@@ -928,6 +928,7 @@ impl Preset {
             Edit::of(&params.amp2, self.second.amp),
             Edit::of(&params.pitch_semitones, pitch.semitones),
             Edit::of(&params.wah_mode, crate::wah::WahSettings::default().mode),
+            Edit::of(&params.drive_voicing, crate::drive::DriveVoicing::Soft),
         ]
         .into_iter()
         .chain(self.switches(params).into_iter().map(|(param, on)| Edit::of(param, on)))
@@ -957,6 +958,7 @@ impl Preset {
             && params.chain.get() == self.chain()
             && params.pitch_semitones.value() == PitchSettings::default().semitones
             && params.wah_mode.value() == crate::wah::WahSettings::default().mode
+            && params.drive_voicing.value() == crate::drive::DriveVoicing::Soft
             && self.switches(params).into_iter().all(|(param, on)| param.value() == on)
             && self.knobs(params).into_iter().all(|(param, value)| {
                 (param.unmodulated_normalized_value() - param.preview_normalized(value)).abs()
@@ -1039,9 +1041,9 @@ mod tests {
             preset.load(&params, &ParamSetter::new(&host));
             let told = host.told.lock().unwrap();
             assert!(as_one_edit(&told), "{}", preset.name);
-            // The two amps, the pitch shifter's semitones, the wah's mode, the switches and every
+            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's voicing, the switches and every
             // knob: each begun, set and ended once
-            let held = 4 + preset.switches(&params).len() + preset.knobs(&params).len();
+            let held = 5 + preset.switches(&params).len() + preset.knobs(&params).len();
             assert_eq!(told.len(), 3 * held, "{}", preset.name);
             assert!(told[0].1 == params.amp.as_ptr(), "{} begins with the amp", preset.name);
         }

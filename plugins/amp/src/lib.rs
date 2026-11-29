@@ -52,6 +52,7 @@ use chain::{AmpChain, AmpSettings, IN_GAIN_DB};
 use comp::CompSettings;
 use delay::{DelaySettings, FEEDBACK_MAX, TIME_MAX_MS, TIME_MIN_MS};
 use dial_memory::DialMemory;
+use drive::DriveVoicing;
 use eq::EqSettings;
 use fuzz::FuzzSettings;
 use gate::{GATE_RELEASE_MS, GATE_THRESHOLD_DB};
@@ -538,6 +539,11 @@ pub struct GuitarAmpParams {
     pub more15: SlotMoreParams,
     #[nested(id_prefix = "slot16", group = "Slot 16")]
     pub more16: SlotMoreParams,
+
+    // How the drive pedal clips (#481). After every other parameter, so none moves. Part of a
+    // sound: presets hold it. It has no control on the pedal's face
+    #[id = "drive_voicing"]
+    pub drive_voicing: EnumParam<DriveVoicing>,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -835,6 +841,7 @@ impl Default for GuitarAmpParams {
             more14: SlotMoreParams::new(14),
             more15: SlotMoreParams::new(15),
             more16: SlotMoreParams::new(16),
+            drive_voicing: EnumParam::new("Drive Voicing", defaults.drive_voicing),
         }
     }
 }
@@ -926,6 +933,7 @@ impl GuitarAmpParams {
             drive_gain: self.drive_gain.value(),
             drive_tone: self.drive_tone.value(),
             drive_level: self.drive_level.value(),
+            drive_voicing: self.drive_voicing.value(),
             amp: self.amp.value(),
             gain: self.gain.value(),
             bass: self.bass.value(),
@@ -2324,6 +2332,9 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        // The drive's voicing (#481) is the very last of all
+        assert_eq!(ids[ids.len() - 1], "drive_voicing");
+        ids.truncate(ids.len() - 1);
         // The slots' More values (#480) are the very last of all: slot1_m1 to slot16_m3
         let more = slots::MAX_SLOTS * slots::MORE_KNOBS;
         let expected: Vec<String> = (1..=slots::MAX_SLOTS)
