@@ -10,6 +10,7 @@
 #   scripts/check.sh scope      prints light, skills or full: what the run above would do
 #   scripts/check.sh scope-line prints the `== Scope: ...` line a run starts with (full says because of which file)
 #   scripts/check.sh quick      the package check, the script modes, format and clippy only
+#   scripts/check.sh fmt        formats the workspace (cargo fmt --all) with the toolchain CI pins; rewrites files, quick only checks
 #   scripts/check.sh deps       installs the Linux packages CI installs that are missing (sudo apt-get, no sudo
 #                               as root); quick and the full run only name them when they are missing
 #   scripts/check.sh space      only the disk-space check a full run starts with: prints the free space and every worktree's
@@ -201,6 +202,16 @@ amp_notes() {
     echo "== The amp's router and its topic files agree"
 }
 
+# Formats the workspace with the toolchain CI checks it with (issue 518). Unlike `quick`, which only checks, this
+# rewrites files.
+fmt() {
+    local tc
+    tc="$(lint_toolchain)"
+    # $tc is `+1.100.0` or empty, so it stays unquoted
+    # shellcheck disable=SC2086
+    cargo $tc fmt --all
+}
+
 quick() {
     local tc
     check_linux_packages
@@ -390,6 +401,7 @@ full() {
     step bash scripts/test-check-target.sh
     step bash scripts/test-check-notes.sh
     step bash scripts/test-check-quiet.sh
+    step bash scripts/test-check-fmt.sh
     echo "== All of CI's steps pass"
 }
 
@@ -415,7 +427,7 @@ hook() {
     if ! out="$(quick 2>&1)"; then
         {
             echo "scripts/check.sh quick failed in $PWD, so the commit was stopped. Fix this, then commit again"
-            echo "(\`cargo fmt --all\` fixes the format):"
+            echo "(\`scripts/check.sh fmt\` fixes the format):"
             echo "$out" | tail -n 60
         } >&2
         exit 2
@@ -448,6 +460,7 @@ space) check_disk_space list ;;
 target) check_target_dir ;;
 deps) deps ;;
 hook) hook ;;
+fmt) fmt ;;
 step) # one step on its own, what scripts/test-check-quiet.sh runs
     shift
     step "$@"
@@ -457,7 +470,7 @@ gate-step) # one step on its own inside `gate`, what scripts/test-check-quiet.sh
     gate step "$@"
     ;;
 *)
-    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|space|deps|hook]" >&2
+    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|space|deps|hook|fmt]" >&2
     exit 64
     ;;
 esac

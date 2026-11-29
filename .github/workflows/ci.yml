@@ -146,6 +146,11 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-check-quiet.sh
 
+      # `scripts/check.sh fmt` formats a misformatted file, in a temporary workspace
+      - name: Test the fmt mode
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-check-fmt.sh
+
   lint:
     name: Format and clippy
     needs: changes

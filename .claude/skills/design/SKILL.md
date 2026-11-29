@@ -71,6 +71,9 @@ Against the pick (or, for a small change, against the source of truth).
 5. Keep the surface's own rules of the road: for the site, `/page` (the voice, screenshots and
    sounds only from their scripts, nothing unreleased); for an editor, STYLE.md and the art
    checks; for the piano viz, `piano/CLAUDE.md`.
+6. For an editor surface, a change to a shared editor piece (`suite_common::ui`): first render one plugin's editor alone
+   (`cargo test -p <plugin> --lib editor` with `UPDATE_SNAPSHOTS=1`, and look at the image) and fix what is off; only when
+   that one is right regenerate the other packages' snapshots, once, at the end.
 
 ## review
 
