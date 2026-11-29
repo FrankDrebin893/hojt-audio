@@ -3794,7 +3794,7 @@ fn test_the_cabinet_drawer_closes_on_escape_close_and_a_second_double_click_on_t
     click(&mut harness, Pos2::new(1500.0, 40.0));
     assert!(view.borrow().drawer.is_none());
     let [(cab, _), _] = cabinet_places(&params);
-    let at = Pos2::new(cab.center().x, cab.top() + 40.0);
+    let at = Pos2::new(cab.center().x, cab.top() + 4.0);
     open_cabinet_drawer(&view, &mut harness, 0);
     click(&mut harness, at);
     assert!(view.borrow().drawer.is_some(), "one click on the cabinet leaves it open");
@@ -3810,7 +3810,7 @@ fn test_the_drawer_the_bank_and_a_plate_are_never_open_together_for_cabinets_too
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
     let [(cab, _), _] = cabinet_places(&params);
-    let at = Pos2::new(cab.center().x, cab.top() + 40.0);
+    let at = Pos2::new(cab.center().x, cab.top() + 10.0);
     double_click(&mut harness, at);
     assert!(view.borrow().drawer.is_some());
     click(&mut harness, Pos2::new(SETTINGS_X, STRIP_Y));
