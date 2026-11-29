@@ -75,7 +75,7 @@ pub use theme::install;
 pub use update_line::{update_line, UPDATE_LINE_HEIGHT};
 pub use widgets::{
     bare_param_knob, beat_lamp, beat_lamp_sized, cents_meter, chrome_button, crossfader,
-    drop_panel, drop_panel_with, footswitch, led, led_stepper, level_meter, level_meter_wide,
+    crossfader_horizontal, drop_panel, drop_panel_with, footswitch, led, led_stepper, level_meter, level_meter_wide,
     lit_level_lamps, menu_stepper, nameplate_opener, nameplate_opener_reach,
     nameplate_opener_sized, nameplate_stepper, nameplate_stepper_sized, paint_small_footswitch,
     panel_caption, panel_knob, panel_knob_bare, panel_knob_rect, panel_knob_studio, param_knob,
