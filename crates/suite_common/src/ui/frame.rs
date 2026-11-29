@@ -167,14 +167,14 @@ pub fn strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
 }
 
 /// The height of a `slim_strip`'s rectangle: its face and the lower edge of the box
-pub const SLIM_STRIP_HEIGHT: f32 = 64.0;
+pub const SLIM_STRIP_HEIGHT: f32 = 82.0;
 const SLIM_RADIUS: f32 = 16.0;
 /// How far the jacks of a `slim_strip` stand in from the left and the right edge of its face, and
 /// down from its top
 pub const SLIM_JACK_X: f32 = 54.0;
-pub const SLIM_JACK_Y: f32 = 24.0;
+pub const SLIM_JACK_Y: f32 = 30.0;
 /// Where the caption of a jack of a `slim_strip` is, down from the jack
-const SLIM_JACK_CAPTION_DY: f32 = 20.0;
+const SLIM_JACK_CAPTION_DY: f32 = 24.0;
 const SLIM_LOGO_SIZE: f32 = 28.0;
 const SLIM_LOGO_WIDTH: f32 = SLIM_LOGO_SIZE * super::widgets::BADGE_WIDTH;
 const SLIM_MODEL_WIDTH: f32 = 56.0;

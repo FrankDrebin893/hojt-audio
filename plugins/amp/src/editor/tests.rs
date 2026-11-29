@@ -1536,7 +1536,7 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
         }
     }
     // The strip is slim, and the line starts under it, a bench margin away from its box
-    assert_eq!(STRIP_HEIGHT, 64.0);
+    assert_eq!(STRIP_HEIGHT, 82.0);
     assert!(STACK_TOP >= BENCH_MARGIN + STRIP_HEIGHT + BENCH_MARGIN);
     // The plates open under the box, never over the strip's controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
@@ -2059,7 +2059,7 @@ fn test_the_cabinets_are_210_wide_and_the_stack_is_790() {
     assert!(LANE_HEAD_WIDTH > PEDAL_WIDTH);
     assert!(LANE_HEIGHT > PEDAL_HEIGHT);
     assert_eq!(LANE_CAB_WIDTH, 294.0);
-    assert_eq!(MIX_BAR_WIDTH, 1040.0);
+    assert_eq!(MIX_BAR_WIDTH, 1180.0);
     assert_eq!(WINDOW_WIDTH, 2760);
 }
 
@@ -2088,16 +2088,22 @@ fn test_each_cabinet_nameplate_lies_on_its_cabinet_clear_of_the_head_the_plate_a
 
 #[test]
 fn test_the_plate_holds_the_fader_and_what_the_cabinets_share_in_order() {
-    assert!(MIX_BAR_WIDTH >= 1000.0);
-    assert!(MIX_BAR_HEIGHT >= 80.0);
-    // Horizontal Mix Bar sections: Amps (26..142) | Blend (194..438) | Mic+Res (472..630) | MicType (662..840) | Cabs+Out (854..1006)
+    assert!(MIX_BAR_WIDTH >= 1180.0);
+    assert!(MIX_BAR_HEIGHT >= 120.0);
+    // Horizontal Mix Bar sections in Dual mode:
+    // Amps (28..148) | Blend (200..522) | Mic+Res (556..762) | MicType (790..936) | Cabs+Out (994..1132)
     in_a_row(&[
-        ("amps", 26.0, 142.0),
-        ("blend", 194.0, 438.0),
-        ("mic+res", 472.0, 630.0),
-        ("mic_type", 662.0, 840.0),
-        ("cabs+out", 854.0, MIX_BAR_WIDTH - 20.0),
+        ("amps", 28.0, 148.0),
+        ("blend", 200.0, 522.0),
+        ("mic+res", 556.0, 762.0),
+        ("mic_type", 790.0, 936.0),
+        ("cabs+out", 994.0, MIX_BAR_WIDTH - 20.0),
     ]);
+    // Vertical clearance for Mic/Res knobs at cy - 12.0 inside MIX_BAR_HEIGHT = 124.0
+    let cy = MIX_BAR_HEIGHT / 2.0;
+    let knob_y = cy - 12.0;
+    assert!(knob_y - 15.0 - TICKS >= 8.0);
+    assert!(knob_y + 15.0 + 36.0 <= MIX_BAR_HEIGHT - 8.0);
 }
 
 #[test]

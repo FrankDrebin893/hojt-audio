@@ -71,8 +71,8 @@ pub(crate) const LANE_CAB_HEIGHT: f32 = 294.0;
 pub(crate) const LANE_CAB_GAP: f32 = 16.0;
 pub(crate) const AMP_PAIR_GAP: f32 = 48.0;
 pub(crate) const SHELF_HEIGHT: f32 = 20.0;
-pub(crate) const MIX_BAR_WIDTH: f32 = 1040.0;
-pub(crate) const MIX_BAR_HEIGHT: f32 = 84.0;
+pub(crate) const MIX_BAR_WIDTH: f32 = 1180.0;
+pub(crate) const MIX_BAR_HEIGHT: f32 = 124.0;
 pub(crate) const PEDAL_TOP: f32 =
     STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT + 92.0;
 pub(crate) const PEDAL_HEIGHT: f32 = 310.0;
@@ -95,13 +95,13 @@ pub(crate) const STYLE: PedalStyle = PedalStyle {
 // two with a lamp and a switch. From the right: the logo with the model number, the Clip lamp,
 // and the output (its meter with the Output knob before it). What is printed by the strip itself
 // (`ui::slim_strip`: the jacks with their captions, the model number, the logo) is at its ends
-const STRIP_Y: f32 = BENCH_MARGIN + 30.0;
+const STRIP_Y: f32 = BENCH_MARGIN + 38.0;
 const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32 - BENCH_MARGIN;
 
 // A level meter lies down on the strip: its caption over it, the knob of its gain beside it
 const METER_WIDTH: f32 = 260.0;
-const METER_Y: f32 = STRIP_Y + 6.0;
-const METER_CAPTION_Y: f32 = BENCH_MARGIN + 15.0;
+const METER_Y: f32 = STRIP_Y + 3.0;
+const METER_CAPTION_Y: f32 = STRIP_Y - 21.0;
 const METER_CAPTION_SIZE: f32 = 13.0;
 // The knobs of the strip are small and have no caption of their own: the meter's caption names
 // both. Their scale reaches `KNOB_TICKS` past the rim
@@ -151,7 +151,7 @@ const UPDATE_ROOM_RIGHT: f32 = OUTPUT_KNOB.x - KNOB_REACH;
 // room the update line has, with its caption under it; the update line gives it the room
 // (`AUDIO_ROOM`) while the lamp is drawn. The lamp is a little above the strip's line, so that its
 // caption stands under it on the strip
-const AUDIO_LAMP: Vec2 = vec2(UPDATE_ROOM_LEFT + 46.0, STRIP_Y - 12.0);
+const AUDIO_LAMP: Vec2 = vec2(UPDATE_ROOM_LEFT + 46.0, STRIP_Y - 6.0);
 const AUDIO_ROOM: f32 = 82.0;
 /// The least zoom at which the lamp has its caption: 15 points at 0.7 are 10 pixels
 const CAPTION_MIN_ZOOM: f32 = 0.7;
@@ -720,7 +720,7 @@ impl Pedals<'_> {
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_y),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        let output = Pos2::new(mix_bar.right() - 34.0, mix_bar.center().y);
+        let output = Pos2::new(mix_bar.right() - 48.0, mix_bar.center().y + 10.0);
         Jacks { inputs, lanes, output, mix_bar }
     }
 
@@ -776,12 +776,6 @@ impl Pedals<'_> {
         painter.line_segment(
             [shelf.left_bottom(), shelf.right_bottom()],
             Stroke::new(2.0_f32, Color32::from_rgb(24, 13, 7)),
-        );
-        ui::aside(
-            painter,
-            shelf.center(),
-            "STUDIO AMP & CABINET SHELF",
-            9.5,
         );
 
         // Horizontal Mix & Cabinet Console Bar mounted flush under the walnut shelf

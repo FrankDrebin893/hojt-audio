@@ -679,24 +679,8 @@ fn paint_floorboard_deck(painter: &Painter, board_window: Pos2, shown: &Line, le
     // Subtle brass divider between Pre-Amp and Post-Cab sections
     let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH / 2.0;
     painter.line_segment(
-        [Pos2::new(div_x, top + 24.0), Pos2::new(div_x, bottom - 16.0)],
+        [Pos2::new(div_x, top + 20.0), Pos2::new(div_x, bottom - 16.0)],
         Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(208, 173, 114, 95)),
-    );
-
-    // Section captions
-    ui::left_label(
-        painter,
-        Pos2::new(deck.left() + 24.0, top + 14.0),
-        "01 · PRE-AMP CHAIN",
-        10.0,
-        Color32::from_rgba_unmultiplied(226, 201, 165, 175),
-    );
-    ui::left_label(
-        painter,
-        Pos2::new(div_x + 28.0, top + 14.0),
-        "02 · POST-CAB · FX LOOP",
-        10.0,
-        Color32::from_rgba_unmultiplied(226, 201, 165, 175),
     );
 }
 
@@ -732,7 +716,7 @@ fn rear_cables(
     let before = shown.pieces[shown.stack - 1];
     let pre_x = board_window.x + lefts[before.key()] + before.width();
     let rise_x = pre_x + 14.0;
-    let turn1_x = jacks.inputs[0].x - 62.0;
+    let turn1_x = jacks.inputs[0].x - 116.0;
 
     draw_ortho_cable(
         painter,
@@ -742,18 +726,18 @@ fn rear_cables(
             Pos2::new(rise_x, ch_y),
             Pos2::new(turn1_x, ch_y),
             Pos2::new(turn1_x, jacks.inputs[0].y),
-            jacks.inputs[0],
+            Pos2::new(jacks.inputs[0].x - 86.0, jacks.inputs[0].y),
         ],
     );
 
     if jacks.lanes > 1 {
-        let turn2_x = jacks.inputs[1].x - 62.0;
+        let turn2_x = jacks.inputs[1].x - 116.0;
         draw_ortho_cable(
             painter,
             &[
                 Pos2::new(turn2_x, ch_y),
                 Pos2::new(turn2_x, jacks.inputs[1].y),
-                jacks.inputs[1],
+                Pos2::new(jacks.inputs[1].x - 86.0, jacks.inputs[1].y),
             ],
         );
     }
@@ -811,6 +795,8 @@ fn signal(
     let before = shown.pieces[shown.stack - 1];
     plug(Pos2::new(right_of(before), plug_y));
     for &inp in &jacks.inputs[..jacks.lanes] {
+        // Foreground entry from the amp's left edge into the IN jack socket
+        draw_ortho_cable(painter, &[Pos2::new(inp.x - 116.0, inp.y), inp]);
         plug(inp);
     }
     if let Some(&after) = shown.pieces.get(shown.stack + 1) {
