@@ -923,29 +923,58 @@ pub mod tests {
     /// limit, Soft flat out at 4 kHz is at 74) in any voicing
     #[test]
     fn test_no_voicing_aliases() {
-        for sample_rate in [176_400.0, 192_000.0] {
+        // The pedal runs at the oversampled rate, 4 times the host's up to 48 kHz and 2 times
+        // from 88.2 kHz: 176.4 and 192 kHz serve hosts at 44.1, 48 and 96 kHz, 384 kHz one at
+        // 192 kHz
+        for sample_rate in [176_400.0, 192_000.0, 384_000.0] {
             for voicing in VOICINGS {
                 for drive in [0.5, 1.0] {
                     for freq_hz in [1245.0, 4186.0] {
                         let len = (0.5 * sample_rate) as usize;
-                        let aliasing_of = |voicing: DriveVoicing| {
-                            let mut output = sine(freq_hz, 0.178, sample_rate, len);
-                            new_voiced_drive(sample_rate, drive, 0.5, 0.5, voicing)
-                                .process(&mut output);
-                            crate::test_util::fit_partials(
-                                &output[len / 3..],
-                                sample_rate,
-                                &crate::test_util::harmonics_of(freq_hz, sample_rate),
-                            )
-                            .1
-                        };
-                        let aliasing = aliasing_of(voicing);
+                        let mut output = sine(freq_hz, 0.178, sample_rate, len);
+                        new_voiced_drive(sample_rate, drive, 0.5, 0.5, voicing)
+                            .process(&mut output);
+                        let (_, aliasing) = crate::test_util::fit_partials(
+                            &output[len / 3..],
+                            sample_rate,
+                            &crate::test_util::harmonics_of(freq_hz, sample_rate),
+                        );
                         assert!(
                             aliasing < -72.0,
                             "{voicing:?} Drive {} at {sample_rate} Hz, {freq_hz} Hz: {aliasing:.1} dB",
                             drive * 10.0
                         );
                     }
+                }
+            }
+        }
+    }
+
+    /// The pedal behind the cabinet at the host's own rates: the clipping is raised in rate
+    /// there, and no voicing aliases more than the limit of the pedal
+    #[test]
+    fn test_no_voicing_aliases_behind_the_cabinet_at_the_hosts_rates() {
+        for host_rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
+            for voicing in VOICINGS {
+                for freq_hz in [1245.0, 4186.0] {
+                    let len = (0.5 * host_rate) as usize;
+                    let mut left = sine(freq_hz, 0.178, host_rate, len);
+                    let mut right = left.clone();
+                    let mut pedal = BackDrive::new();
+                    pedal.configure(host_rate);
+                    pedal.set_on(true);
+                    pedal.set(1.0, 0.5, 0.5, voicing, 0);
+                    pedal.snap();
+                    pedal.process_stereo(&mut left, &mut right);
+                    let (_, aliasing) = crate::test_util::fit_partials(
+                        &left[len / 3..],
+                        host_rate,
+                        &crate::test_util::harmonics_of(freq_hz, host_rate),
+                    );
+                    assert!(
+                        aliasing < -60.0,
+                        "{voicing:?} at {host_rate} Hz, {freq_hz} Hz: {aliasing:.1} dB"
+                    );
                 }
             }
         }

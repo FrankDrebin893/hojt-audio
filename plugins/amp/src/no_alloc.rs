@@ -426,6 +426,7 @@ fn test_the_delay_and_the_reverb_allocate_nothing_in_front_of_the_amp() {
 #[test]
 fn test_the_drive_the_wah_and_the_pitch_shifter_allocate_nothing_on_either_side_of_the_amp() {
     use crate::chain::AmpSettings;
+    use crate::drive::DriveVoicing;
     use crate::order::{ChainOrder, Pedal, Zone};
     use crate::pitch::PitchSettings;
     use crate::wah::{WahMode, WahSettings};
@@ -457,6 +458,12 @@ fn test_the_drive_the_wah_and_the_pitch_shifter_allocate_nothing_on_either_side_
                     drive_gain: dial,
                     drive_tone: 1.0 - dial,
                     drive_level: dial,
+                    // A change of voicing every few blocks, with its crossfade and trim glide
+                    drive_voicing: [
+                        DriveVoicing::Soft,
+                        DriveVoicing::Hard,
+                        DriveVoicing::Asymmetric,
+                    ][block / 3 % 3],
                     wah: WahSettings {
                         on: block % 5 != 0,
                         mode: if block % 3 == 0 { WahMode::Auto } else { WahMode::Pedal },
@@ -516,7 +523,7 @@ fn test_the_chain_model_allocates_nothing() {
 fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extras::BlockSettings {
     use crate::comp::CompSettings;
     use crate::delay::DelaySettings;
-    use crate::drive::DriveSettings;
+    use crate::drive::{DriveSettings, DriveVoicing};
     use crate::eq::EqSettings;
     use crate::extras::BlockSettings;
     use crate::fuzz::FuzzSettings;
@@ -540,7 +547,8 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             drive: dial,
             tone: 1.0 - dial,
             level: dial,
-            ..Default::default()
+            voicing: [DriveVoicing::Soft, DriveVoicing::Hard, DriveVoicing::Asymmetric]
+                [(dial * 7.0) as usize % 3],
         }),
         EffectKind::Comp => {
             BlockSettings::Comp(CompSettings { on, sustain: dial, level: 1.0 - dial })
