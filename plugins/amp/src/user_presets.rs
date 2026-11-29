@@ -550,6 +550,12 @@ impl UserPreset {
                 .zip(values.knobs)
                 .take(block.kind.knob_count())
                 .all(|(now, wanted)| (now - wanted).abs() <= MATCH_TOLERANCE)
+            && now
+                .more
+                .iter()
+                .zip(values.more)
+                .take(block.kind.more_count())
+                .all(|(now, wanted)| (now - wanted).abs() <= MATCH_TOLERANCE)
     }
 
     /// Whether everything the preset holds still stands where it puts it
@@ -575,6 +581,9 @@ impl UserPreset {
 fn tidy(block: Block, mut values: SlotValues) -> SlotValues {
     for knob in values.knobs.iter_mut().skip(block.kind.knob_count()) {
         *knob = 0.0;
+    }
+    for more in values.more.iter_mut().skip(block.kind.more_count()) {
+        *more = 0.0;
     }
     values
 }
@@ -834,7 +843,7 @@ pub(crate) mod tests {
                 ),
             }
         }
-        let slots = crate::slots::MAX_SLOTS * (1 + crate::slots::KNOBS);
+        let slots = crate::slots::MAX_SLOTS * (1 + crate::slots::KNOBS + crate::slots::MORE_KNOBS);
         assert_eq!(held.len() + LEFT_ALONE.len() + slots, params.param_map().len());
     }
 
@@ -1200,8 +1209,9 @@ pub(crate) mod tests {
         assert_eq!(preset.chain.blocks().len(), 5);
         // The gate and the second delay stand on slots of their own and have a line each; the
         // others are in the lines of their pedals
-        let gate = SlotValues { on: true, knobs: [0.2, 0.8, 0.0, 0.0, 0.0] };
-        let delay = SlotValues { on: false, knobs: [0.3, 0.4, 0.5, 0.6, 0.7] };
+        let gate = SlotValues { on: true, knobs: [0.2, 0.8, 0.0, 0.0, 0.0], ..SlotValues::DEFAULT };
+        let delay =
+            SlotValues { on: false, knobs: [0.3, 0.4, 0.5, 0.6, 0.7], ..SlotValues::DEFAULT };
         assert_eq!(preset.slots, [(12, gate), (13, delay)]);
 
         let text = preset.to_text(&params);

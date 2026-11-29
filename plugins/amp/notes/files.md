@@ -33,7 +33,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   each, in two zones, and the amp lanes, the first of which cannot be removed), `StoredChain`
   (the chain as the editor sets it and the audio reads it, lock-free, saved as `chain`; also the
   `Memory` of the values of blocks taken out, by kind), `LegacyOrder` (the older `chain-order`) and
-  the 16 `SlotParams` (`slot<n>_on`, `slot<n>_k1` to `_k5`: K = 5, the delay's knobs). Rules:
+  the 16 `SlotParams` (`slot<n>_on`, `slot<n>_k1` to `_k5`: K = 5, the delay's knobs) and the 16 `SlotMoreParams` (`slot<n>_m1` to `_m3`, #480). Rules:
   a block on the slot of its own pedal (`Chain::is_home`: slot n of `Pedal::ALL`) keeps its values
   in that pedal's parameters, which hosts and old projects know, so automation of them keeps
   working; any other block (a duplicate, anything on slots 13 to 16) keeps them in its slot's

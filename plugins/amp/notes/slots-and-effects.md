@@ -39,6 +39,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   pedal does (`AmpChain::driven`). A pedal absent from the chain is put to rest and not run.
   `slot_report` prints, for each kind and side, whether it is the pedal's sound, its level,
   latency and cost
+- **The More side** (#480, milestone 1: plumbing only): a slot has `MORE_KNOBS` (3) More values after its
+  `KNOBS`, the parameters `slot<n>_m1` to `slot<n>_m3` (`SlotMoreParams`, fields `more1`..`more16`, the very last
+  parameters of `GuitarAmpParams`, named "Slot n More j"; 0.0 to 1.0, default 0.0, the position every kind maps to
+  the sound it had before). `SlotValues::more` carries them through `Memory`, `StoredChain` and a preset's slot line
+  (`<on>:<k1>..<k5>` and `,<m1>,<m2>,<m3>` only when one is not 0.0, so a line without More is the line of before; a
+  line from before reads them 0.0). A kind says how many it uses with `more:` in the table (`more_count`), 0 for
+  every kind so far: `params_of` then hands out none, a preset's `tidy` keeps none, and `slot_settings` is told
+  them but no kind reads them. A pedal's own More parameters (a block on its own slot) are named by the issue of the
+  pedal that has a More list. The view (face or More) is never a parameter. The look is milestone 2
 - **Drive, wah and pitch shifter behind the cabinet** (#268, the `back` instances
   inside `DriveEffect`, `WahEffect` and `PitchEffect`, played from `AmpChain::homes`): made for the host's rate next to the ones in front, so a pedal that
   changes sides allocates nothing (the pitch shifter's buffers, about 1 MB, once a channel).
