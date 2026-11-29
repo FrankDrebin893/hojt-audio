@@ -320,26 +320,31 @@ impl Src<'_> {
 }
 
 /// Title, paint and art of a pedal: each has a paint and a piece of northern weather of its own
-const fn look(title: &'static str, paint: Color32, motif: Motif) -> MiniStyle {
-    MiniStyle { title, paint, motif }
+const fn look(
+    title: &'static str,
+    paint: Color32,
+    motif: Motif,
+    artwork: &'static [u8],
+) -> MiniStyle {
+    MiniStyle { title, paint, motif, artwork: Some(artwork) }
 }
 
 /// The look of the pedal of `kind`
 pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
     match kind {
-        EffectKind::Gate => look("Gate", theme::PAINT_GRANITE, Motif::Sluice),
-        EffectKind::Drive => look("Drive", theme::PAINT_OCHRE, Motif::Bonfire),
-        EffectKind::Delay => look("Delay", theme::PAINT_PETROL, Motif::Ridges),
-        EffectKind::Reverb => look("Reverb", theme::PAINT_FJORD, Motif::Fjord),
-        EffectKind::Comp => look("Comp", theme::PAINT_MOSS, Motif::Isobars),
-        EffectKind::Chorus => look("Chorus", theme::PAINT_SEA, Motif::Swell),
-        EffectKind::Phaser => look("Phaser", theme::PAINT_VIOLET, Motif::Moons),
-        EffectKind::Flanger => look("Flanger", theme::PAINT_AURORA, Motif::Aurora),
-        EffectKind::Tremolo => look("Tremolo", theme::PAINT_HEATHER, Motif::Rain),
-        EffectKind::Fuzz => look("Fuzz", theme::PAINT_EMBER, Motif::Geyser),
-        EffectKind::Pitch => look("Pitch", theme::PAINT_ORANGE, Motif::Horizon),
-        EffectKind::Eq => look("EQ", theme::PAINT_BARK, Motif::Columns),
-        EffectKind::Wah => look("Wah", theme::PAINT_BRASS, Motif::Foss),
+        EffectKind::Gate => look("Gate", theme::PAINT_GRANITE, Motif::Sluice, ui::artwork::PEDAL_GATE),
+        EffectKind::Drive => look("Drive", theme::PAINT_OCHRE, Motif::Bonfire, ui::artwork::PEDAL_DRIVE),
+        EffectKind::Delay => look("Delay", theme::PAINT_PETROL, Motif::Ridges, ui::artwork::PEDAL_DELAY),
+        EffectKind::Reverb => look("Reverb", theme::PAINT_FJORD, Motif::Fjord, ui::artwork::PEDAL_REVERB),
+        EffectKind::Comp => look("Comp", theme::PAINT_MOSS, Motif::Isobars, ui::artwork::PEDAL_COMP),
+        EffectKind::Chorus => look("Chorus", theme::PAINT_SEA, Motif::Swell, ui::artwork::PEDAL_CHORUS),
+        EffectKind::Phaser => look("Phaser", theme::PAINT_VIOLET, Motif::Moons, ui::artwork::PEDAL_PHASER),
+        EffectKind::Flanger => look("Flanger", theme::PAINT_AURORA, Motif::Aurora, ui::artwork::PEDAL_FLANGER),
+        EffectKind::Tremolo => look("Tremolo", theme::PAINT_HEATHER, Motif::Rain, ui::artwork::PEDAL_TREMOLO),
+        EffectKind::Fuzz => look("Fuzz", theme::PAINT_EMBER, Motif::Geyser, ui::artwork::PEDAL_FUZZ),
+        EffectKind::Pitch => look("Pitch", theme::PAINT_ORANGE, Motif::Horizon, ui::artwork::PEDAL_PITCH),
+        EffectKind::Eq => look("EQ", theme::PAINT_BARK, Motif::Columns, ui::artwork::PEDAL_EQ),
+        EffectKind::Wah => look("Wah", theme::PAINT_BRASS, Motif::Foss, ui::artwork::PEDAL_WAH),
     }
 }
 
@@ -709,7 +714,7 @@ impl Pedals<'_> {
             top_left + vec2(MIX_X, 0.0),
             vec2(MIX_WIDTH, 2.0 * LANE_HEIGHT + LANE_GAP),
         );
-        ui::amp::mounted_plate(ui.painter(), plate, Plate::BlackAnodised);
+        ui::artwork::paint_sprite(ui.painter(), plate, ui::artwork::MIX_PLATE);
         for end in &ends[..lanes] {
             ui::coupler(ui.painter(), end.x, plate.left(), end.y);
         }

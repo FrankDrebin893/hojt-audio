@@ -49,6 +49,42 @@ pub const CAB_EDGE: &[u8] = include_bytes!("../../assets/art/amps/cab_edge.png")
 pub const CAB_WOOD: &[u8] = include_bytes!("../../assets/art/amps/cab_wood.png");
 pub const CAB_SNAP: &[u8] = include_bytes!("../../assets/art/amps/cab_snap.png");
 
+/// Photorealistic blank stompbox enclosure sprites for all 13 guitar pedals
+pub const PEDAL_GATE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_gate.png");
+pub const PEDAL_DRIVE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_drive.png");
+pub const PEDAL_DELAY: &[u8] = include_bytes!("../../assets/art/pedals/pedal_delay.png");
+pub const PEDAL_REVERB: &[u8] = include_bytes!("../../assets/art/pedals/pedal_reverb.png");
+pub const PEDAL_COMP: &[u8] = include_bytes!("../../assets/art/pedals/pedal_comp.png");
+pub const PEDAL_CHORUS: &[u8] = include_bytes!("../../assets/art/pedals/pedal_chorus.png");
+pub const PEDAL_PHASER: &[u8] = include_bytes!("../../assets/art/pedals/pedal_phaser.png");
+pub const PEDAL_FLANGER: &[u8] = include_bytes!("../../assets/art/pedals/pedal_flanger.png");
+pub const PEDAL_TREMOLO: &[u8] = include_bytes!("../../assets/art/pedals/pedal_tremolo.png");
+pub const PEDAL_FUZZ: &[u8] = include_bytes!("../../assets/art/pedals/pedal_fuzz.png");
+pub const PEDAL_PITCH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_pitch.png");
+pub const PEDAL_EQ: &[u8] = include_bytes!("../../assets/art/pedals/pedal_eq.png");
+pub const PEDAL_WAH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_wah.png");
+
+/// Photorealistic studio cabinet sprites for all 14 built-in speaker cabs and the file cab
+pub const CAB_1X10_SMALL: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_small.png");
+pub const CAB_1X12_OPEN: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_open.png");
+pub const CAB_2X12_OPEN: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_open.png");
+pub const CAB_4X10_CRISP: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x10_crisp.png");
+pub const CAB_4X12_MID: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x12_mid.png");
+pub const CAB_4X12_TIGHT: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x12_tight.png");
+pub const CAB_1X15_DEEP: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x15_deep.png");
+pub const CAB_1X8_TINY: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x8_tiny.png");
+pub const CAB_2X12_PUNCH: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_punch.png");
+pub const CAB_4X12_HEAVY: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x12_heavy.png");
+pub const CAB_1X12_CLEAR: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_clear.png");
+pub const CAB_1X10_SNAP: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_snap.png");
+pub const CAB_2X12_CHIME: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_chime.png");
+pub const CAB_FULL_RANGE: &[u8] = include_bytes!("../../assets/art/cabs/cab_full_range.png");
+pub const CAB_FILE_CAB: &[u8] = include_bytes!("../../assets/art/cabs/cab_file_cab.png");
+
+/// Photorealistic studio UI plates (center mix plate and top rack strip)
+pub const MIX_PLATE: &[u8] = include_bytes!("../../assets/art/ui/mix_plate.png");
+pub const RACK_STRIP: &[u8] = include_bytes!("../../assets/art/ui/rack_strip.png");
+
 struct Picture {
     width: usize,
     height: usize,

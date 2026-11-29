@@ -516,6 +516,7 @@ const SPEAKER_CABS: [(&str, CabStyle); 14] = [
         "1x10-small",
         CabStyle {
             set_high: true,
+            artwork: Some(artwork::CAB_1X10_SMALL),
             ..cab(
                 Tolex::Smooth,
                 rgb(178, 140, 94),
@@ -527,56 +528,92 @@ const SPEAKER_CABS: [(&str, CabStyle); 14] = [
     ),
     (
         "1x12-open",
-        cab(Tolex::Levant, rgb(232, 222, 196), Grille::Silver, SILVER_CLOTH, Speakers::One12),
+        CabStyle {
+            artwork: Some(artwork::CAB_1X12_OPEN),
+            ..cab(Tolex::Levant, rgb(232, 222, 196), Grille::Silver, SILVER_CLOTH, Speakers::One12)
+        },
     ),
     (
         "2x12-open",
-        cab(Tolex::Levant, rgb(112, 112, 110), Grille::Silver, SILVER_CLOTH, Speakers::Two12),
+        CabStyle {
+            artwork: Some(artwork::CAB_2X12_OPEN),
+            ..cab(Tolex::Levant, rgb(112, 112, 110), Grille::Silver, SILVER_CLOTH, Speakers::Two12)
+        },
     ),
-    ("4x10-crisp", cab(Tolex::Smooth, BLACK, Grille::Silver, SILVER_CLOTH, Speakers::Four10)),
+    (
+        "4x10-crisp",
+        CabStyle {
+            artwork: Some(artwork::CAB_4X10_CRISP),
+            ..cab(Tolex::Smooth, BLACK, Grille::Silver, SILVER_CLOTH, Speakers::Four10)
+        },
+    ),
     (
         "4x12-mid",
         CabStyle {
             piping: Some(WHITE_PIPING),
+            artwork: Some(artwork::CAB_4X12_MID),
             ..cab(Tolex::Levant, BLACK, Grille::Basketweave, BASKETWEAVE, Speakers::Four12)
         },
     ),
-    ("4x12-tight", cab(Tolex::Bronco, BLACK, Grille::Mesh, STEEL_MESH, Speakers::Four12)),
+    (
+        "4x12-tight",
+        CabStyle {
+            artwork: Some(artwork::CAB_4X12_TIGHT),
+            ..cab(Tolex::Bronco, BLACK, Grille::Mesh, STEEL_MESH, Speakers::Four12)
+        },
+    ),
     (
         "1x15-deep",
-        cab(Tolex::Levant, rgb(30, 38, 64), Grille::Felt, rgb(26, 26, 28), Speakers::One15),
+        CabStyle {
+            artwork: Some(artwork::CAB_1X15_DEEP),
+            ..cab(Tolex::Levant, rgb(30, 38, 64), Grille::Felt, rgb(26, 26, 28), Speakers::One15)
+        },
     ),
     // Walnut-brown, a faded brown cloth, the one small speaker high in the box
     (
         "1x8-tiny",
         CabStyle {
             set_high: true,
+            artwork: Some(artwork::CAB_1X8_TINY),
             ..cab(Tolex::Tweed, rgb(120, 84, 56), Grille::Wheat, rgb(150, 120, 86), Speakers::One8)
         },
     ),
     // Dark green bronco with a basketweave cloth
     (
         "2x12-punch",
-        cab(Tolex::Bronco, rgb(30, 58, 44), Grille::Basketweave, BASKETWEAVE, Speakers::Two12),
+        CabStyle {
+            artwork: Some(artwork::CAB_2X12_PUNCH),
+            ..cab(Tolex::Bronco, rgb(30, 58, 44), Grille::Basketweave, BASKETWEAVE, Speakers::Two12)
+        },
     ),
     // Black and smooth with a dark felt, the biggest box
-    ("4x12-heavy", cab(Tolex::Smooth, BLACK, Grille::Felt, rgb(34, 34, 36), Speakers::Four12)),
+    (
+        "4x12-heavy",
+        CabStyle {
+            artwork: Some(artwork::CAB_4X12_HEAVY),
+            ..cab(Tolex::Smooth, BLACK, Grille::Felt, rgb(34, 34, 36), Speakers::Four12)
+        },
+    ),
     // Pale blue and smooth with a salt-and-pepper cloth
     (
         "1x12-clear",
-        cab(
-            Tolex::Smooth,
-            rgb(150, 176, 190),
-            Grille::SaltPepper,
-            rgb(150, 148, 144),
-            Speakers::One12,
-        ),
+        CabStyle {
+            artwork: Some(artwork::CAB_1X12_CLEAR),
+            ..cab(
+                Tolex::Smooth,
+                rgb(150, 176, 190),
+                Grille::SaltPepper,
+                rgb(150, 148, 144),
+                Speakers::One12,
+            )
+        },
     ),
     // Red levant with a salt-and-pepper cloth, the one small speaker high in the box
     (
         "1x10-snap",
         CabStyle {
             set_high: true,
+            artwork: Some(artwork::CAB_1X10_SNAP),
             ..cab(
                 Tolex::Levant,
                 rgb(150, 36, 34),
@@ -589,16 +626,27 @@ const SPEAKER_CABS: [(&str, CabStyle); 14] = [
     // Pale tweed with a silver cloth
     (
         "2x12-chime",
-        cab(Tolex::Tweed, rgb(214, 196, 150), Grille::Silver, SILVER_CLOTH, Speakers::Two12),
+        CabStyle {
+            artwork: Some(artwork::CAB_2X12_CHIME),
+            ..cab(Tolex::Tweed, rgb(214, 196, 150), Grille::Silver, SILVER_CLOTH, Speakers::Two12)
+        },
     ),
     // A grey monitor behind perforated steel
-    ("full-range", cab(Tolex::Smooth, rgb(92, 96, 102), Grille::Mesh, STEEL_MESH, Speakers::One12)),
+    (
+        "full-range",
+        CabStyle {
+            artwork: Some(artwork::CAB_FULL_RANGE),
+            ..cab(Tolex::Smooth, rgb(92, 96, 102), Grille::Mesh, STEEL_MESH, Speakers::One12)
+        },
+    ),
 ];
 
 /// A file from the cabinets folder: a plain studio cabinet in grey felt, the one speaker
 /// behind it only a shadow, for nobody knows what is in it
-const FILE_CAB: CabStyle =
-    cab(Tolex::Smooth, rgb(52, 52, 54), Grille::Felt, rgb(118, 118, 116), Speakers::One12);
+const FILE_CAB: CabStyle = CabStyle {
+    artwork: Some(artwork::CAB_FILE_CAB),
+    ..cab(Tolex::Smooth, rgb(52, 52, 54), Grille::Felt, rgb(118, 118, 116), Speakers::One12)
+};
 
 /// The look of the cabinet that plays when `chosen` is the choice of cabinet and the loader
 /// says `status` of it: what plays instead of a choice that is missing or cannot be used is
