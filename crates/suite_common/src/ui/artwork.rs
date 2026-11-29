@@ -4,7 +4,7 @@
 //! drawn, generated: anything that ends up as an RGBA PNG). A picture is scaled to cover the
 //! top face, cut to its rounded corners and kept as a texture. Nothing else knows how it was made.
 
-use nih_plug_egui::egui::{Color32, ColorImage, Painter, Rect};
+use nih_plug_egui::egui::{Color32, ColorImage, Painter, Rect, TextureHandle, Vec2};
 
 use super::raster::{blit, cached, rounded_box};
 
@@ -22,6 +22,68 @@ pub const BELLS: &[u8] = include_bytes!("../../assets/art/bells.png");
 pub const MINI: &[u8] = include_bytes!("../../assets/art/mini.png");
 /// The artwork of the Guitar Amp's head
 pub const AMP: &[u8] = include_bytes!("../../assets/art/amp.png");
+/// Photorealistic chassis sprites for all 12 amp heads and their OWN cabinets
+pub const HEAD_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/head_clear.png");
+pub const HEAD_ROAR: &[u8] = include_bytes!("../../assets/art/amps/head_roar.png");
+pub const HEAD_THUNDER: &[u8] = include_bytes!("../../assets/art/amps/head_thunder.png");
+pub const HEAD_GLOW: &[u8] = include_bytes!("../../assets/art/amps/head_glow.png");
+pub const HEAD_SONG: &[u8] = include_bytes!("../../assets/art/amps/head_song.png");
+pub const HEAD_RUMBLE: &[u8] = include_bytes!("../../assets/art/amps/head_rumble.png");
+pub const HEAD_CRACK: &[u8] = include_bytes!("../../assets/art/amps/head_crack.png");
+pub const HEAD_SPARK: &[u8] = include_bytes!("../../assets/art/amps/head_spark.png");
+pub const HEAD_SHARP: &[u8] = include_bytes!("../../assets/art/amps/head_sharp.png");
+pub const HEAD_EDGE: &[u8] = include_bytes!("../../assets/art/amps/head_edge.png");
+pub const HEAD_WOOD: &[u8] = include_bytes!("../../assets/art/amps/head_wood.png");
+pub const HEAD_SNAP: &[u8] = include_bytes!("../../assets/art/amps/head_snap.png");
+
+pub const CAB_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/cab_clear.png");
+pub const CAB_ROAR: &[u8] = include_bytes!("../../assets/art/amps/cab_roar.png");
+pub const CAB_THUNDER: &[u8] = include_bytes!("../../assets/art/amps/cab_thunder.png");
+pub const CAB_GLOW: &[u8] = include_bytes!("../../assets/art/amps/cab_glow.png");
+pub const CAB_SONG: &[u8] = include_bytes!("../../assets/art/amps/cab_song.png");
+pub const CAB_RUMBLE: &[u8] = include_bytes!("../../assets/art/amps/cab_rumble.png");
+pub const CAB_CRACK: &[u8] = include_bytes!("../../assets/art/amps/cab_crack.png");
+pub const CAB_SPARK: &[u8] = include_bytes!("../../assets/art/amps/cab_spark.png");
+pub const CAB_SHARP: &[u8] = include_bytes!("../../assets/art/amps/cab_sharp.png");
+pub const CAB_EDGE: &[u8] = include_bytes!("../../assets/art/amps/cab_edge.png");
+pub const CAB_WOOD: &[u8] = include_bytes!("../../assets/art/amps/cab_wood.png");
+pub const CAB_SNAP: &[u8] = include_bytes!("../../assets/art/amps/cab_snap.png");
+
+/// Photorealistic blank stompbox enclosure sprites for all 13 guitar pedals
+pub const PEDAL_GATE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_gate.png");
+pub const PEDAL_DRIVE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_drive.png");
+pub const PEDAL_DELAY: &[u8] = include_bytes!("../../assets/art/pedals/pedal_delay.png");
+pub const PEDAL_REVERB: &[u8] = include_bytes!("../../assets/art/pedals/pedal_reverb.png");
+pub const PEDAL_COMP: &[u8] = include_bytes!("../../assets/art/pedals/pedal_comp.png");
+pub const PEDAL_CHORUS: &[u8] = include_bytes!("../../assets/art/pedals/pedal_chorus.png");
+pub const PEDAL_PHASER: &[u8] = include_bytes!("../../assets/art/pedals/pedal_phaser.png");
+pub const PEDAL_FLANGER: &[u8] = include_bytes!("../../assets/art/pedals/pedal_flanger.png");
+pub const PEDAL_TREMOLO: &[u8] = include_bytes!("../../assets/art/pedals/pedal_tremolo.png");
+pub const PEDAL_FUZZ: &[u8] = include_bytes!("../../assets/art/pedals/pedal_fuzz.png");
+pub const PEDAL_PITCH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_pitch.png");
+pub const PEDAL_EQ: &[u8] = include_bytes!("../../assets/art/pedals/pedal_eq.png");
+pub const PEDAL_WAH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_wah.png");
+
+/// Photorealistic studio cabinet sprites for all 14 built-in speaker cabs and the file cab
+pub const CAB_1X10_SMALL: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_small.png");
+pub const CAB_1X12_OPEN: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_open.png");
+pub const CAB_2X12_OPEN: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_open.png");
+pub const CAB_4X10_CRISP: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x10_crisp.png");
+pub const CAB_4X12_MID: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x12_mid.png");
+pub const CAB_4X12_TIGHT: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x12_tight.png");
+pub const CAB_1X15_DEEP: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x15_deep.png");
+pub const CAB_1X8_TINY: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x8_tiny.png");
+pub const CAB_2X12_PUNCH: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_punch.png");
+pub const CAB_4X12_HEAVY: &[u8] = include_bytes!("../../assets/art/cabs/cab_4x12_heavy.png");
+pub const CAB_1X12_CLEAR: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_clear.png");
+pub const CAB_1X10_SNAP: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_snap.png");
+pub const CAB_2X12_CHIME: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_chime.png");
+pub const CAB_FULL_RANGE: &[u8] = include_bytes!("../../assets/art/cabs/cab_full_range.png");
+pub const CAB_FILE_CAB: &[u8] = include_bytes!("../../assets/art/cabs/cab_file_cab.png");
+
+/// Photorealistic studio UI plates (center mix plate and top rack strip)
+pub const MIX_PLATE: &[u8] = include_bytes!("../../assets/art/ui/mix_plate.png");
+pub const RACK_STRIP: &[u8] = include_bytes!("../../assets/art/ui/rack_strip.png");
 
 struct Picture {
     width: usize,
@@ -156,6 +218,54 @@ pub fn paint_art_wide(painter: &Painter, top: Rect, radius: f32, png_bytes: &'st
         fit_image(png_bytes, w, h, radius * ppp)
     });
     super::raster::blit_wide(painter, &texture, top, 0.0);
+}
+
+fn sprite_texture(ctx: &nih_plug_egui::egui::Context, png_bytes: &'static [u8]) -> TextureHandle {
+    let key = ("sprite", png_bytes.as_ptr() as usize, png_bytes.len());
+    cached(ctx, key, || {
+        let Some(picture) = decode(png_bytes) else {
+            return ColorImage { size: [1, 1], pixels: vec![Color32::TRANSPARENT] };
+        };
+        let mut pixels = Vec::with_capacity(picture.width * picture.height);
+        for p in picture.rgba.as_chunks::<4>().0 {
+            let a = p[3] as f32 / 255.0;
+            let r = (p[0] as f32 * a).round().clamp(0.0, 255.0) as u8;
+            let g = (p[1] as f32 * a).round().clamp(0.0, 255.0) as u8;
+            let b = (p[2] as f32 * a).round().clamp(0.0, 255.0) as u8;
+            pixels.push(Color32::from_rgba_premultiplied(
+                r.min(p[3]),
+                g.min(p[3]),
+                b.min(p[3]),
+                p[3],
+            ));
+        }
+        ColorImage { size: [picture.width, picture.height], pixels }
+    })
+}
+
+/// Blit a pre-rendered RGBA PNG sprite into `rect`, decoding and caching its texture once.
+pub fn paint_sprite(painter: &Painter, rect: Rect, png_bytes: &'static [u8]) {
+    let texture = sprite_texture(painter.ctx(), png_bytes);
+    blit(painter, &texture, rect);
+}
+
+/// Blit a pre-rendered RGBA PNG sprite clipped to `clip_rect` with `offset` and `scale` around `clip_rect`'s centre.
+pub fn paint_sprite_region_shifted(
+    painter: &Painter,
+    rect: Rect,
+    clip_rect: Rect,
+    png_bytes: &'static [u8],
+    offset: Vec2,
+    scale: f32,
+) {
+    let texture = sprite_texture(painter.ctx(), png_bytes);
+    let clipped = painter.with_clip_rect(clip_rect);
+    let center = clip_rect.center();
+    let dest = Rect::from_min_max(
+        center + (rect.min - center) * scale + offset,
+        center + (rect.max - center) * scale + offset,
+    );
+    blit(&clipped, &texture, dest);
 }
 
 #[cfg(test)]

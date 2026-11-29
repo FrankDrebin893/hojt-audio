@@ -115,6 +115,17 @@ pub fn knob_with(
         }
     }
 
+    knob_cap_and_pointer(painter, center, radius, normalized, cap);
+}
+
+/// Draws only the knob cap and its rotating pointer (no scale ticks).
+fn knob_cap_and_pointer(
+    painter: &Painter,
+    center: Pos2,
+    radius: f32,
+    normalized: f32,
+    cap: KnobCap,
+) {
     super::raster::paint_knob(painter, center, radius, cap);
 
     let angle = KNOB_START_ANGLE + KNOB_SWEEP * normalized.clamp(0.0, 1.0);
@@ -126,6 +137,7 @@ pub fn knob_with(
     };
     match cap {
         KnobCap::Fluted => pointer(0.94, SILK),
+        KnobCap::MachinedDark => pointer(0.88, SILK),
         KnobCap::ChickenHead => chicken_wing(painter, center, radius, angle, BAKELITE, SILK),
         KnobCap::CreamChickenHead => {
             chicken_wing(painter, center, radius, angle, super::raster::CREAM_BAKELITE_COLOR, INK)
@@ -585,6 +597,56 @@ pub fn panel_knob<P: Param>(
     response
 }
 
+/// Studio-clean panel knob for photorealistic heads without baked-in labels: 11 subtle arc
+/// micro-dots and a crisp caption above, with hover tooltip value readout.
+#[allow(clippy::too_many_arguments)]
+pub fn panel_knob_studio<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    center: Pos2,
+    radius: f32,
+    label: &str,
+    cap: KnobCap,
+    print: Color32,
+) -> Response {
+    let (response, normalized) = turn_param(ui, setter, param, center, radius);
+    let painter = ui.painter();
+    let dot_color = Color32::from_rgba_unmultiplied(print.r(), print.g(), print.b(), 175);
+    for i in 0..=10 {
+        let angle = KNOB_START_ANGLE + KNOB_SWEEP * (i as f32 / 10.0);
+        let dot_r = if i == 0 || i == 5 || i == 10 { 1.4 } else { 1.0 };
+        painter.circle_filled(polar(center, radius + 6.5, angle), dot_r, dot_color);
+    }
+    knob_cap_and_pointer(painter, center, radius, normalized, cap);
+    spaced_text(
+        painter,
+        panel_caption(center, radius),
+        Align2::CENTER_CENTER,
+        &label.to_uppercase(),
+        display(PANEL_CAPTION_SIZE),
+        print,
+        0.10,
+    );
+    response
+}
+
+/// Bare rotating knob for a pre-rendered faceplate that already carries its own ticks and
+/// captions: draws only the knob cap and its rotating pointer.
+#[allow(clippy::too_many_arguments)]
+pub fn panel_knob_bare<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    center: Pos2,
+    radius: f32,
+    cap: KnobCap,
+) -> Response {
+    let (response, normalized) = turn_param(ui, setter, param, center, radius);
+    knob_cap_and_pointer(ui.painter(), center, radius, normalized, cap);
+    response
+}
+
 /// The middle of the caption of a `panel_knob` of `radius` on `center`: the line other
 /// captions on its panel go on
 pub fn panel_caption(center: Pos2, radius: f32) -> Pos2 {
@@ -868,7 +930,33 @@ pub fn nameplate_opener(
     id_source: &str,
     text_size: f32,
 ) -> bool {
-    let rect = Rect::from_center_size(center, vec2(width, NAMEPLATE_HEIGHT));
+    nameplate_opener_sized(
+        ui,
+        center,
+        width,
+        NAMEPLATE_HEIGHT,
+        plate,
+        print,
+        text,
+        id_source,
+        text_size,
+    )
+}
+
+/// A `nameplate_opener` with an explicit plate `height` and riveted beveled hardware styling
+#[allow(clippy::too_many_arguments)]
+pub fn nameplate_opener_sized(
+    ui: &mut Ui,
+    center: Pos2,
+    width: f32,
+    height: f32,
+    plate: Plate,
+    print: Color32,
+    text: &str,
+    id_source: &str,
+    text_size: f32,
+) -> bool {
+    let rect = Rect::from_center_size(center, vec2(width, height));
     let button = center + vec2(nameplate_opener_reach(width), 0.0);
     let hit = Rect::from_center_size(button, Vec2::splat(STEPPER_BUTTON_RADIUS * 2.0 + 4.0));
     let response = ui
@@ -876,7 +964,23 @@ pub fn nameplate_opener(
         .on_hover_text("Choose from a drawer");
 
     let painter = ui.painter();
+    painter.rect_filled(rect.translate(vec2(0.0, 1.5)), 3.0, Color32::from_black_alpha(120));
     super::raster::paint_plate(painter, rect, 3.0, plate);
+    painter.rect_stroke(
+        rect.shrink(0.5),
+        2.5,
+        Stroke::new(0.9_f32, Color32::from_white_alpha(38)),
+        nih_plug_egui::egui::StrokeKind::Inside,
+    );
+    for corner in [
+        rect.left_top() + vec2(4.0, 4.0),
+        rect.right_top() + vec2(-4.0, 4.0),
+        rect.left_bottom() + vec2(4.0, -4.0),
+        rect.right_bottom() + vec2(-4.0, -4.0),
+    ] {
+        painter.circle_filled(corner, 1.3, Color32::from_black_alpha(150));
+        painter.circle_filled(corner - vec2(0.3, 0.3), 0.7, Color32::from_white_alpha(70));
+    }
     spaced_text(
         painter,
         center + vec2(0.0, 1.0),
@@ -886,7 +990,21 @@ pub fn nameplate_opener(
         print,
         0.2,
     );
-    push_button(painter, button, Engraving::Rise, response.is_pointer_button_down_on());
+    let pill = Rect::from_center_size(button, vec2(16.0, 16.0));
+    let pressed = response.is_pointer_button_down_on();
+    let fill = if pressed { Color32::from_rgb(28, 28, 30) } else { Color32::from_rgb(42, 42, 46) };
+    painter.rect_filled(pill.translate(vec2(0.0, 1.0)), 3.0, Color32::from_black_alpha(110));
+    painter.rect_filled(pill, 3.0, fill);
+    painter.rect_stroke(
+        pill,
+        3.0,
+        Stroke::new(0.8_f32, Color32::from_white_alpha(55)),
+        nih_plug_egui::egui::StrokeKind::Inside,
+    );
+    let c = pill.center();
+    let chevron = [c + vec2(-3.5, 1.5), c + vec2(0.0, -2.0), c + vec2(3.5, 1.5)];
+    painter.line_segment([chevron[0], chevron[1]], Stroke::new(1.5_f32, SILK));
+    painter.line_segment([chevron[1], chevron[2]], Stroke::new(1.5_f32, SILK));
     response.clicked()
 }
 
@@ -1367,6 +1485,7 @@ enum Engraving {
     /// A dot: a button that does one thing, named by the caption beside it
     Dot,
     /// A chevron pointing up: what opens a drawer that rises from below
+    #[allow(dead_code)]
     Rise,
 }
 

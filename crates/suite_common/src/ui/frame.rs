@@ -100,6 +100,8 @@ pub struct MiniStyle {
     pub paint: Color32,
     /// Painted under the controls, in darker tones of the paint and a little cream
     pub motif: Motif,
+    /// Optional pre-rendered photorealistic blank stompbox enclosure PNG sprite
+    pub artwork: Option<&'static [u8]>,
 }
 
 /// Draw the pedal and run `add_controls` on top of it.
@@ -243,7 +245,9 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     // wider or narrower never has a new one made
     raster::paint_box_wide(painter, rect, SLIM_RADIUS, EDGE_HEIGHT, style.paint);
     let top = Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT));
-    if let Some(art) = style.art {
+    if style.art == Some(super::artwork::AMP) {
+        super::artwork::paint_sprite(painter, rect, super::artwork::RACK_STRIP);
+    } else if let Some(art) = style.art {
         super::artwork::paint_art_wide(painter, top, SLIM_RADIUS, art);
     }
     let print = slim_print(top, style);
@@ -333,11 +337,17 @@ pub fn mini_pedal(ui: &Ui, rect: Rect, style: &MiniStyle) -> Rect {
 }
 
 fn titled_box(painter: &Painter, rect: Rect, style: &MiniStyle) -> Rect {
-    let top = painted_box(painter, rect, style.paint, MINI_CORNER_RADIUS);
-    // The print, then the art, go under the screws, the title and the controls
-    super::artwork::paint_art(painter, top, MINI_CORNER_RADIUS, super::artwork::MINI);
-    art::motif(painter, top, style.paint, style.motif);
-    screws(painter, top, MINI_SCREW_INSET, MINI_SCREW_SCALE);
+    let top = if let Some(art) = style.artwork {
+        super::artwork::paint_sprite(painter, rect, art);
+        Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT))
+    } else {
+        let top = painted_box(painter, rect, style.paint, MINI_CORNER_RADIUS);
+        // The print, then the art, go under the screws, the title and the controls
+        super::artwork::paint_art(painter, top, MINI_CORNER_RADIUS, super::artwork::MINI);
+        art::motif(painter, top, style.paint, style.motif);
+        screws(painter, top, MINI_SCREW_INSET, MINI_SCREW_SCALE);
+        top
+    };
     spaced_text(
         painter,
         Pos2::new(top.center().x, top.top() + MINI_TITLE_Y),
