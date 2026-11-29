@@ -6,7 +6,7 @@ argument-hint: [release <version>]
 
 # /page
 
-Keep the plugins' page, https://hojte.net/hojt-audio/dsp/ (`site/dsp/index.html`, published
+Keep the plugins' page, https://hojte.net/hojte-audio/dsp/ (`site/dsp/index.html`, published
 from `main` by `pages.yml`), true to what a player can download. The landing page
 (`site/index.html`) names the two products and links their pages; it changes only when a
 product's one-line description, its count of plugins or its screenshot does. The look all the

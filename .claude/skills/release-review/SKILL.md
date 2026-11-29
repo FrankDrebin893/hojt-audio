@@ -22,7 +22,7 @@ to do with `gh`, and read with REST (`gh api` or the tools); GraphQL is blocked.
 
 1. **Stop early** (one line, nothing else done) if an open issue titled `Pause automation`
    exists. Then find what is due: the `v*` releases (the piano viz's `piano-v*` do not count;
-   `gh api --paginate repos/FrankDrebin893/hojt-audio/releases`; page through the whole collection, also with the tools, before deciding which are due), with the day each was published. A release
+   `gh api --paginate repos/FrankDrebin893/hojte-audio/releases`; page through the whole collection, also with the tools, before deciding which are due), with the day each was published. A release
    is due for the **7-day** review when it is 7 or more days old and the issue "Release
    reviews" has no comment carrying `<!-- release-review: <tag> 7d -->`, and for the **28-day**
    one in the same way with `28d`. If $ARGUMENTS names a tag, that release is due at the age it
@@ -43,14 +43,14 @@ to do with `gh`, and read with REST (`gh api` or the tools); GraphQL is blocked.
        no trend, no ranking and no comparison from it. One number never steers the product; state
        how sure you are (a small project, bots and re-downloads count as downloads)
    - **Problems that followed.** Issues opened since the tag, any label (`gh api --paginate
-     'repos/FrankDrebin893/hojt-audio/issues?state=all&since=<date>&per_page=100'`, pull requests
+     'repos/FrankDrebin893/hojte-audio/issues?state=all&since=<date>&per_page=100'`, pull requests
      filtered out). `since` only narrows what is fetched (it matches updates): keep an issue
      only when its own `created_at` is on or after the release's publication date and not after
      the window's end (publication date plus the review's age): especially `from:user`, bug reports that name the version, and install
      trouble. A download followed by a bug on macOS or Linux counts for more than one on
      Windows: those have never been tried in a DAW by us. Quote each by number
    - **Feedback.** New comments by anyone on the repository since the tag
-     (`repos/FrankDrebin893/hojt-audio/issues/comments?since=<date>`, kept by each comment's own
+     (`repos/FrankDrebin893/hojte-audio/issues/comments?since=<date>`, kept by each comment's own
      `created_at` in the same window), GitHub Discussions (the
      "Feedback" category; read it with a Discussions tool if you have one, otherwise say
      "Discussions not read", never "no feedback"), and the entries added to

@@ -27,10 +27,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The releases of the repository, newest first, as the GitHub API serves them
 pub const RELEASES_URL: &str =
-    "https://api.github.com/repos/FrankDrebin893/hojt-audio/releases?per_page=30";
+    "https://api.github.com/repos/FrankDrebin893/hojte-audio/releases?per_page=30";
 
 /// Where a player downloads the newest release
-pub const DOWNLOAD_URL: &str = "https://hojte.net/hojt-audio/dsp/";
+pub const DOWNLOAD_URL: &str = "https://hojte.net/hojte-audio/dsp/";
 
 /// How long the check waits for the whole answer
 pub const TIMEOUT: Duration = Duration::from_secs(5);

@@ -148,7 +148,7 @@ right-hand hardware deck holds the rotary volume and click knobs and panel keys.
 
 ## Download
 
-Get the latest `win-x64.zip` from the [project website](https://hojte.net/hojt-audio/piano/) or [GitHub Releases](https://github.com/FrankDrebin893/hojt-audio/releases?q=piano-v&expanded=true) (the `piano-v…` ones; the others are the Højte DSP plugins), unzip it and run `PianoMidiVisualizationApp.exe`. It is self-contained, so no .NET install is needed. The app is not code-signed yet, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+Get the latest `win-x64.zip` from the [project website](https://hojte.net/hojte-audio/piano/) or [GitHub Releases](https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&expanded=true) (the `piano-v…` ones; the others are the Højte DSP plugins), unzip it and run `PianoMidiVisualizationApp.exe`. It is self-contained, so no .NET install is needed. The app is not code-signed yet, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
 
 ## Requirements
 

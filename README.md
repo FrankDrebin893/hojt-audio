@@ -5,17 +5,17 @@ Free plugins for your DAW, and a piano practice app. All open source, with no si
 - **Højte DSP**: six plugins for guitar, drums, bass and keys, each drawn as a stompbox. VST3 and
   CLAP, for Windows, macOS and Linux. The rest of this page is about them.
 - **[Højte Piano](piano/)**: a Windows app that plays your MIDI keyboard through a SoundFont or
-  SFZ piano and names the chord you hold ([its page](https://hojte.net/hojt-audio/piano/)).
+  SFZ piano and names the chord you hold ([its page](https://hojte.net/hojte-audio/piano/)).
 
-**[The page, with sound examples and downloads](https://hojte.net/hojt-audio/)** ·
-**[Latest release](https://github.com/FrankDrebin893/hojt-audio/releases/latest)**
+**[The page, with sound examples and downloads](https://hojte.net/hojte-audio/)** ·
+**[Latest release](https://github.com/FrankDrebin893/hojte-audio/releases/latest)**
 
-[![The Guitar Amp](site/img/guitar-amp.png)](https://hojte.net/hojt-audio/dsp/#guitar-amp)
+[![The Guitar Amp](site/img/guitar-amp.png)](https://hojte.net/hojte-audio/dsp/#guitar-amp)
 
 | | | |
 |---|---|---|
-| [![The Drum Synth](site/img/drum-synth.png)](https://hojte.net/hojt-audio/dsp/#drum-synth) | [![The Pitch Shifter](site/img/pitch-shifter.png)](https://hojte.net/hojt-audio/dsp/#pitch-shifter) | [![The Bass Synth](site/img/bass-synth.png)](https://hojte.net/hojt-audio/dsp/#bass-synth) |
-| [![The Shimmer Pad](site/img/shimmer-pad.png)](https://hojte.net/hojt-audio/dsp/#shimmer-pad) | [![The Glass Bells](site/img/glass-bells.png)](https://hojte.net/hojt-audio/dsp/#glass-bells) | |
+| [![The Drum Synth](site/img/drum-synth.png)](https://hojte.net/hojte-audio/dsp/#drum-synth) | [![The Pitch Shifter](site/img/pitch-shifter.png)](https://hojte.net/hojte-audio/dsp/#pitch-shifter) | [![The Bass Synth](site/img/bass-synth.png)](https://hojte.net/hojte-audio/dsp/#bass-synth) |
+| [![The Shimmer Pad](site/img/shimmer-pad.png)](https://hojte.net/hojte-audio/dsp/#shimmer-pad) | [![The Glass Bells](site/img/glass-bells.png)](https://hojte.net/hojte-audio/dsp/#glass-bells) | |
 
 ## The Højte DSP plugins
 
@@ -46,8 +46,8 @@ and a large hall whose tail comes back an octave up.
 
 ## Install
 
-Download the zip for your system from the [page](https://hojte.net/hojt-audio/)
-or the [latest release](https://github.com/FrankDrebin893/hojt-audio/releases/latest), and copy
+Download the zip for your system from the [page](https://hojte.net/hojte-audio/)
+or the [latest release](https://github.com/FrankDrebin893/hojte-audio/releases/latest), and copy
 the `.vst3` or the `.clap` to its folder:
 
 | System | VST3 | CLAP |

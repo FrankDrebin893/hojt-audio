@@ -11,7 +11,7 @@ case "$state" in
     *) echo "state must be idea, spec, building or review" >&2; exit 1 ;;
 esac
 
-repo=FrankDrebin893/hojt-audio
+repo=FrankDrebin893/hojte-audio
 
 old=$(gh issue view "$issue" --repo "$repo" --json labels --jq '[.labels[].name | select(startswith("state:"))] | join(",")')
 gh issue edit "$issue" --repo "$repo" ${old:+--remove-label "$old"} --add-label "state:$state" > /dev/null

@@ -1,6 +1,6 @@
 ---
 name: Højte site
-description: The public page of Højte (hojte.net/hojt-audio/), a dark workbench where the products are laid out under their own paint, printed like the plugins' pedals.
+description: The public page of Højte (hojte.net/hojte-audio/), a dark workbench where the products are laid out under their own paint, printed like the plugins' pedals.
 colors:
   bench: "#121110"
   panel: "#1C1A18"
@@ -236,10 +236,10 @@ Product calls the engineer has made; do not propose them again without new evide
 
 The public page (`site/`, plain HTML and CSS, no build step) is published by GitHub Pages:
 
-- A landing page for both products at the root (https://hojte.net/hojt-audio/)
-- The plugins' page in `site/dsp/` (https://hojte.net/hojt-audio/dsp/; the root sends their old `#anchors` there)
-- The piano viz's page in `site/piano/` (https://hojte.net/hojt-audio/piano/)
-- Resources in `site/resources/` (https://hojte.net/hojt-audio/resources/): free tools for learning to play, a
+- A landing page for both products at the root (https://hojte.net/hojte-audio/)
+- The plugins' page in `site/dsp/` (https://hojte.net/hojte-audio/dsp/; the root sends their old `#anchors` there)
+- The piano viz's page in `site/piano/` (https://hojte.net/hojte-audio/piano/)
+- Resources in `site/resources/` (https://hojte.net/hojte-audio/resources/): free tools for learning to play, a
   folder each (the Guitar and Piano Chord Atlas so far) on the shelf of its `index.html`
 - One look for all: `site/hojt.css`, with the plugins' colours and fonts; the favicon is the whole Højte badge
   (`site/favicon.svg`). Fonts, screenshots (`site/img/`) and sounds (`site/audio/`) stay at the root
