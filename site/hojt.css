@@ -47,6 +47,14 @@
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
+  /* Shape and depth: the roles every component draws from (site-design/DESIGN.md, Tokens) */
+  --radius-s: 3px; /* tape, chips */
+  --radius-m: 6px; /* keys, buttons, screenshots */
+  --radius-l: 14px; /* an enclosure */
+  --container: 1120px;
+  --shadow-key: 0 4px 0 var(--paint, var(--line));
+  --shadow-lift: 0 22px 40px -24px rgba(0, 0, 0, 0.9);
+
   /* The fluid scale: every size of type and space a page uses, each growing from a phone
      (390px wide) to a desktop (1440px) and no further. site-design/DESIGN.md, Typography */
   --step--3: 0.75rem; /* 12px */
@@ -122,7 +130,7 @@ h3 {
 }
 
 .wrap {
-  max-width: 1120px;
+  max-width: var(--container);
   margin: 0 auto;
   padding-left: max(20px, env(safe-area-inset-left, 0px));
   padding-right: max(20px, env(safe-area-inset-right, 0px));
@@ -194,7 +202,7 @@ h3 {
 .tape,
 .facts li {
   padding: 5px 12px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-s);
   background: var(--tape);
   border: 1px solid var(--line);
   color: var(--tape-text);
@@ -245,7 +253,7 @@ h3 {
 .button {
   display: inline-block;
   padding: 12px 22px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--silk);
   color: var(--ink);
   text-decoration: none;
@@ -253,7 +261,7 @@ h3 {
   font-size: var(--step-3);
   line-height: 1;
   letter-spacing: 0.06em;
-  box-shadow: 0 4px 0 var(--paint, var(--line));
+  box-shadow: var(--shadow-key);
   transition: background-color 0.15s;
 }
 .button:hover {

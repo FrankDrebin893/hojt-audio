@@ -133,6 +133,24 @@ in doubt, add more of the product, not more of the chrome.
 - **Mono Is for Facts.** Mono only for things that are data: model numbers, figures, file names,
   the names of clips. Not for marketing chips or sentences.
 
+## Tokens
+
+All of them are custom properties on `:root` in `site/hojt.css`; a page's stylesheet uses them and writes
+no value of its own. Colours are above and the type and space scales under Typography. The rest:
+
+| Token | Value | For |
+|---|---|---|
+| `--radius-s` | 3px | Tape and chips |
+| `--radius-m` | 6px | Keys, buttons, screenshots |
+| `--radius-l` | 14px | An enclosure (a product's panel) |
+| `--container` | 1120px | The widest a page's column gets |
+| `--shadow-key` | 0 4px 0 paint | A cream key on its ridge of paint |
+| `--shadow-lift` | soft, 22px down | An enclosure on the bench |
+| `--ease-out` | cubic-bezier(0.16, 1, 0.3, 1) | Every transition |
+
+Roles: `--bench` page, `--panel` raised surface, `--silk` text, `--silk-dim` second-level text, `--line`
+divider, `--ink` type printed on cream, one `--paint-*` per product.
+
 ## Layout
 
 One column of 1120px at most with a 20px gutter, product sections stacked, each with its paint
