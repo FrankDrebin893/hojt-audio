@@ -201,8 +201,7 @@ impl LampView {
         let dt = if self.anim_at.is_finite() { (now - self.anim_at).max(0.0) } else { 0.0 };
         self.anim_at = now;
         let peak = output.clamp(0.0, 1.0);
-        let was_active =
-            self.anim.level > 0.0 || self.anim.punch > 0.0 || self.anim.thermal > 0.0;
+        let was_active = self.anim.level > 0.0 || self.anim.punch > 0.0 || self.anim.thermal > 0.0;
         if peak > self.anim.level {
             self.anim.level = peak;
         } else if dt > 0.0 {
@@ -228,8 +227,7 @@ impl LampView {
         if self.anim.thermal < 0.005 {
             self.anim.thermal = 0.0;
         }
-        let is_active =
-            self.anim.level > 0.0 || self.anim.punch > 0.0 || self.anim.thermal > 0.0;
+        let is_active = self.anim.level > 0.0 || self.anim.punch > 0.0 || self.anim.thermal > 0.0;
         if is_active {
             self.anim.phase = (self.anim.phase + dt as f32 * 52.0) % std::f32::consts::TAU;
         } else {

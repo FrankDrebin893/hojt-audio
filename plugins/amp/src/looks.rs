@@ -479,7 +479,13 @@ const OWN_CABS: [CabStyle; 12] = [
     CabStyle {
         artwork: Some(artwork::CAB_SPARK),
         baked_own: true,
-        ..cab(Tolex::Tweed, rgb(132, 94, 62), Grille::Basketweave, rgb(178, 150, 104), Speakers::Two12)
+        ..cab(
+            Tolex::Tweed,
+            rgb(132, 94, 62),
+            Grille::Basketweave,
+            rgb(178, 150, 104),
+            Speakers::Two12,
+        )
     },
     // Sharp: four 12" in a closed box, black with one white line, perforated steel, chrome corners
     CabStyle {
@@ -505,7 +511,13 @@ const OWN_CABS: [CabStyle; 12] = [
     CabStyle {
         artwork: Some(artwork::CAB_SNAP),
         baked_own: true,
-        ..cab(Tolex::Smooth, rgb(206, 160, 84), Grille::SaltPepper, rgb(176, 176, 170), Speakers::One12)
+        ..cab(
+            Tolex::Smooth,
+            rgb(206, 160, 84),
+            Grille::SaltPepper,
+            rgb(176, 176, 170),
+            Speakers::One12,
+        )
     },
 ];
 

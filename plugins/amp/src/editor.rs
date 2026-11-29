@@ -11,11 +11,10 @@ use std::sync::{Arc, PoisonError};
 use suite_common::ui::{
     self, chrome_button, drop_panel_with, led_display, led_stepper, led_width,
     nameplate_opener_sized, panel_knob, param_knob, param_switch, print_label, rig_led,
-    signal_lamp, silk_frame,
-    silk_label, stepper, theme, tuner_display, type_into, type_on_tape, Beat, Column, MiniStyle,
-    Motif, Ornament, PedalStyle, Pick, Plate, Row, Step, Typed, BENCH_MARGIN, LED_HEIGHT,
-    SLIM_JACK_X, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT,
-    SLIM_SWITCH,
+    signal_lamp, silk_frame, silk_label, stepper, theme, tuner_display, type_into, type_on_tape,
+    Beat, Column, MiniStyle, Motif, Ornament, PedalStyle, Pick, Plate, Row, Step, Typed,
+    BENCH_MARGIN, LED_HEIGHT, SLIM_JACK_X, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED,
+    SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH,
 };
 
 use crate::board::{Line, STACK_WIDTH};
@@ -332,17 +331,39 @@ const fn look(
 /// The look of the pedal of `kind`
 pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
     match kind {
-        EffectKind::Gate => look("Gate", theme::PAINT_GRANITE, Motif::Sluice, ui::artwork::PEDAL_GATE),
-        EffectKind::Drive => look("Drive", theme::PAINT_OCHRE, Motif::Bonfire, ui::artwork::PEDAL_DRIVE),
-        EffectKind::Delay => look("Delay", theme::PAINT_PETROL, Motif::Ridges, ui::artwork::PEDAL_DELAY),
-        EffectKind::Reverb => look("Reverb", theme::PAINT_FJORD, Motif::Fjord, ui::artwork::PEDAL_REVERB),
-        EffectKind::Comp => look("Comp", theme::PAINT_MOSS, Motif::Isobars, ui::artwork::PEDAL_COMP),
-        EffectKind::Chorus => look("Chorus", theme::PAINT_SEA, Motif::Swell, ui::artwork::PEDAL_CHORUS),
-        EffectKind::Phaser => look("Phaser", theme::PAINT_VIOLET, Motif::Moons, ui::artwork::PEDAL_PHASER),
-        EffectKind::Flanger => look("Flanger", theme::PAINT_AURORA, Motif::Aurora, ui::artwork::PEDAL_FLANGER),
-        EffectKind::Tremolo => look("Tremolo", theme::PAINT_HEATHER, Motif::Rain, ui::artwork::PEDAL_TREMOLO),
-        EffectKind::Fuzz => look("Fuzz", theme::PAINT_EMBER, Motif::Geyser, ui::artwork::PEDAL_FUZZ),
-        EffectKind::Pitch => look("Pitch", theme::PAINT_ORANGE, Motif::Horizon, ui::artwork::PEDAL_PITCH),
+        EffectKind::Gate => {
+            look("Gate", theme::PAINT_GRANITE, Motif::Sluice, ui::artwork::PEDAL_GATE)
+        }
+        EffectKind::Drive => {
+            look("Drive", theme::PAINT_OCHRE, Motif::Bonfire, ui::artwork::PEDAL_DRIVE)
+        }
+        EffectKind::Delay => {
+            look("Delay", theme::PAINT_PETROL, Motif::Ridges, ui::artwork::PEDAL_DELAY)
+        }
+        EffectKind::Reverb => {
+            look("Reverb", theme::PAINT_FJORD, Motif::Fjord, ui::artwork::PEDAL_REVERB)
+        }
+        EffectKind::Comp => {
+            look("Comp", theme::PAINT_MOSS, Motif::Isobars, ui::artwork::PEDAL_COMP)
+        }
+        EffectKind::Chorus => {
+            look("Chorus", theme::PAINT_SEA, Motif::Swell, ui::artwork::PEDAL_CHORUS)
+        }
+        EffectKind::Phaser => {
+            look("Phaser", theme::PAINT_VIOLET, Motif::Moons, ui::artwork::PEDAL_PHASER)
+        }
+        EffectKind::Flanger => {
+            look("Flanger", theme::PAINT_AURORA, Motif::Aurora, ui::artwork::PEDAL_FLANGER)
+        }
+        EffectKind::Tremolo => {
+            look("Tremolo", theme::PAINT_HEATHER, Motif::Rain, ui::artwork::PEDAL_TREMOLO)
+        }
+        EffectKind::Fuzz => {
+            look("Fuzz", theme::PAINT_EMBER, Motif::Geyser, ui::artwork::PEDAL_FUZZ)
+        }
+        EffectKind::Pitch => {
+            look("Pitch", theme::PAINT_ORANGE, Motif::Horizon, ui::artwork::PEDAL_PITCH)
+        }
         EffectKind::Eq => look("EQ", theme::PAINT_BARK, Motif::Columns, ui::artwork::PEDAL_EQ),
         EffectKind::Wah => look("Wah", theme::PAINT_BRASS, Motif::Foss, ui::artwork::PEDAL_WAH),
     }
@@ -776,7 +797,8 @@ impl Pedals<'_> {
                 origin + vec2(layout.plaque_center[0], layout.plaque_center[1]),
                 vec2(140.0, 36.0),
             );
-            let button = faces.grille.center() + vec2(ui::nameplate_opener_reach(NAMEPLATE_WIDTH), 0.0);
+            let button =
+                faces.grille.center() + vec2(ui::nameplate_opener_reach(NAMEPLATE_WIDTH), 0.0);
             let reach_hit = Rect::from_center_size(button, vec2(24.0, 24.0));
             for (tag, area) in [("plaque", plaque), ("reach", reach_hit)] {
                 let r = ui
@@ -809,7 +831,16 @@ impl Pedals<'_> {
             }
             for ((param, label), at) in own_dials.into_iter().zip(DIALS).zip(dials) {
                 if look.head.artwork.is_some() {
-                    ui::panel_knob_studio(ui, setter, param, at, LANE_DIAL_RADIUS, label, look.knobs, print);
+                    ui::panel_knob_studio(
+                        ui,
+                        setter,
+                        param,
+                        at,
+                        LANE_DIAL_RADIUS,
+                        label,
+                        look.knobs,
+                        print,
+                    );
                 } else {
                     panel_knob(ui, setter, param, at, LANE_DIAL_RADIUS, label, look.knobs, print);
                 }
@@ -819,7 +850,8 @@ impl Pedals<'_> {
             print_label(ui.painter(), Pos2::new(jack.x, caption), "In", 11.0, print);
 
             // The lane name tucked bottom-left beside the jack so the patch cable stays clear
-            let lane_name_color = Color32::from_rgba_unmultiplied(print.r(), print.g(), print.b(), 155);
+            let lane_name_color =
+                Color32::from_rgba_unmultiplied(print.r(), print.g(), print.b(), 155);
             print_label(
                 ui.painter(),
                 Pos2::new(corner.x + LANE_JACK_X + 22.0, faces.panel.bottom() - 12.0),
@@ -835,11 +867,7 @@ impl Pedals<'_> {
         let status = if second { CabStatus::Fine } else { self.cab_loader.status() };
         let mut style = *looks::cab_look(amp, &chosen, status);
         style.plate_height = 0.0;
-        let cab_height = if style.artwork.is_some() {
-            184.0
-        } else {
-            LANE_HEIGHT
-        };
+        let cab_height = if style.artwork.is_some() { 184.0 } else { LANE_HEIGHT };
         let cab = Rect::from_min_size(
             origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height),
             vec2(LANE_CAB_WIDTH, cab_height),
@@ -877,8 +905,10 @@ impl Pedals<'_> {
             self.cab_loader.display_name(&chosen, CAB_NAME_CHARS)
         };
         if style.baked_own && shown == "OWN" {
-            let plaque =
-                Rect::from_center_size(Pos2::new(cab.center().x, cab.bottom() - 22.0), vec2(84.0, 22.0));
+            let plaque = Rect::from_center_size(
+                Pos2::new(cab.center().x, cab.bottom() - 22.0),
+                vec2(84.0, 22.0),
+            );
             let button = Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT)
                 + vec2(ui::nameplate_opener_reach(CAB_PLATE_WIDTH), 0.0);
             let reach_hit = Rect::from_center_size(button, vec2(24.0, 24.0));

@@ -15,8 +15,8 @@ use nih_plug_egui::egui::{
 use super::artwork::{paint_sprite, paint_sprite_region_shifted};
 use super::raster::{
     blit, cached, device, diffuse, hash, image, paint_grille, paint_grille_shifted, paint_plate,
-    paint_screw, paint_tolex, rgb, rounded_box, shaded, smoothstep, specular, tilted, Cone,
-    Grille, Pixel, Plate, Rgb, Tolex,
+    paint_screw, paint_tolex, rgb, rounded_box, shaded, smoothstep, specular, tilted, Cone, Grille,
+    Pixel, Plate, Rgb, Tolex,
 };
 use super::theme::CHROME;
 
@@ -293,10 +293,8 @@ pub fn amp_head_live(
                     paint_tube_glow(painter, grille_area, style.grille, glow, activity);
                 }
                 if activity.level > 0.01 {
-                    let jewel_at = pos2(
-                        rect.left() + layout.jewel[0],
-                        rect.top() + layout.jewel[1],
-                    );
+                    let jewel_at =
+                        pos2(rect.left() + layout.jewel[0], rect.top() + layout.jewel[1]);
                     let alpha = (activity.level * 56.0).clamp(0.0, 56.0) as u8;
                     let halo = Color32::from_rgba_unmultiplied(
                         style.jewel.r(),
@@ -366,7 +364,8 @@ pub fn amp_head_live(
         mounted_plate(painter, faces.panel, style.panel);
         paint_recess(painter, faces.panel, PLATE_RADIUS);
         if let Some(stripe) = style.panel_stripe {
-            painter.line_segment(panel_stripe(faces.panel), Stroke::new(PANEL_STRIPE_WIDTH, stripe));
+            painter
+                .line_segment(panel_stripe(faces.panel), Stroke::new(PANEL_STRIPE_WIDTH, stripe));
         }
         if let Some(metal) = style.corners {
             for (corner, flip) in box_corners(body) {
@@ -378,7 +377,12 @@ pub fn amp_head_live(
     paint_jewel(painter, jewel_center, style.jewel, lit);
     if lit && activity.level > 0.01 {
         let alpha = (activity.level * 52.0).clamp(0.0, 52.0) as u8;
-        let halo = Color32::from_rgba_unmultiplied(style.jewel.r(), style.jewel.g(), style.jewel.b(), alpha);
+        let halo = Color32::from_rgba_unmultiplied(
+            style.jewel.r(),
+            style.jewel.g(),
+            style.jewel.b(),
+            alpha,
+        );
         painter.circle_filled(jewel_center, JEWEL_RADIUS * (1.7 + activity.level * 0.6), halo);
     }
     faces
@@ -391,20 +395,32 @@ fn paint_recess(painter: &Painter, rect: Rect, radius: f32) {
     }
     let top_shadow = Stroke::new(1.5_f32, Color32::from_black_alpha(120));
     painter.line_segment(
-        [pos2(rect.left() + radius, rect.top() + 0.5), pos2(rect.right() - radius, rect.top() + 0.5)],
+        [
+            pos2(rect.left() + radius, rect.top() + 0.5),
+            pos2(rect.right() - radius, rect.top() + 0.5),
+        ],
         top_shadow,
     );
     painter.line_segment(
-        [pos2(rect.left() + 0.5, rect.top() + radius), pos2(rect.left() + 0.5, rect.bottom() - radius)],
+        [
+            pos2(rect.left() + 0.5, rect.top() + radius),
+            pos2(rect.left() + 0.5, rect.bottom() - radius),
+        ],
         top_shadow,
     );
     let bottom_lip = Stroke::new(1.0_f32, Color32::from_white_alpha(20));
     painter.line_segment(
-        [pos2(rect.left() + radius, rect.bottom() - 0.5), pos2(rect.right() - radius, rect.bottom() - 0.5)],
+        [
+            pos2(rect.left() + radius, rect.bottom() - 0.5),
+            pos2(rect.right() - radius, rect.bottom() - 0.5),
+        ],
         bottom_lip,
     );
     painter.line_segment(
-        [pos2(rect.right() - 0.5, rect.top() + radius), pos2(rect.right() - 0.5, rect.bottom() - radius)],
+        [
+            pos2(rect.right() - 0.5, rect.top() + radius),
+            pos2(rect.right() - 0.5, rect.bottom() - radius),
+        ],
         bottom_lip,
     );
 }
@@ -422,11 +438,7 @@ fn paint_elliptical_glow_mesh(
     mesh.vertices.reserve(SEGMENTS + 1);
     mesh.indices.reserve(SEGMENTS * 3);
 
-    mesh.vertices.push(Vertex {
-        pos: center,
-        uv: Pos2::ZERO,
-        color: center_color,
-    });
+    mesh.vertices.push(Vertex { pos: center, uv: Pos2::ZERO, color: center_color });
     for i in 0..SEGMENTS {
         let angle = (i as f32 / SEGMENTS as f32) * std::f32::consts::TAU;
         mesh.vertices.push(Vertex {
@@ -517,7 +529,8 @@ fn paint_tube_glow(
     activity: AmpActivity,
 ) {
     let mesh_factor = if grille == Grille::Mesh { 1.0 } else { 0.34 };
-    let warmth = (0.18 + activity.thermal * 0.58 + activity.level * 0.24).clamp(0.0, 1.0) * mesh_factor;
+    let warmth =
+        (0.18 + activity.thermal * 0.58 + activity.level * 0.24).clamp(0.0, 1.0) * mesh_factor;
     if warmth <= 0.01 {
         return;
     }
@@ -534,7 +547,8 @@ fn paint_tube_glow(
             let u = ring as f32 / (RINGS - 1) as f32;
             let r = base_r * (1.85 - u * 1.60);
             let falloff = (u + 1.0 / RINGS as f32).powi(2);
-            let alpha = ((10.0 * warmth * shimmer) * (0.25 + 0.75 * falloff)).clamp(1.0, 12.0) as u8;
+            let alpha =
+                ((10.0 * warmth * shimmer) * (0.25 + 0.75 * falloff)).clamp(1.0, 12.0) as u8;
             clipped.circle_filled(
                 center,
                 r,
@@ -591,12 +605,7 @@ pub fn cabinet(ui: &Ui, rect: Rect, style: &CabStyle) -> CabFaces {
 }
 
 /// Like [`cabinet`], with live audio-reactive speaker cone excursion and grille-net vibration.
-pub fn cabinet_live(
-    ui: &Ui,
-    rect: Rect,
-    style: &CabStyle,
-    activity: AmpActivity,
-) -> CabFaces {
+pub fn cabinet_live(ui: &Ui, rect: Rect, style: &CabStyle, activity: AmpActivity) -> CabFaces {
     let painter = ui.painter();
     let faces = cab_faces(rect, style);
     if let Some(art) = style.artwork {
@@ -740,11 +749,7 @@ pub fn handle_image(size: Vec2, ppp: f32) -> ColorImage {
                 // Subtle top/bottom stitch highlight along the leather strap edges
                 let stitch_band = (v.abs() - 0.64).abs() < 0.10;
                 let stitch_dash = ((p[0] / device(3.5, ppp)).floor() as i32).rem_euclid(2) == 0;
-                let strap_col = if stitch_band && stitch_dash {
-                    [78.0, 68.0, 56.0]
-                } else {
-                    strap
-                };
+                let strap_col = if stitch_band && stitch_dash { [78.0, 68.0, 56.0] } else { strap };
                 let normal = tilted(grain, v * 1.45 + grain);
                 pixel.over(
                     shaded(strap_col, diffuse(normal), specular(normal, 24.0) * 0.36),

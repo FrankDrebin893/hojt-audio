@@ -426,11 +426,8 @@ fn machined_dark(KnobPoint { t, ux, uy, phi, dist, ppp }: KnobPoint) -> Rgb {
         let slope = 0.68 + out.powi(2) * 0.52;
         let normal = tilted(ux * slope + (-uy) * knurl * 0.6, uy * slope + ux * knurl * 0.6);
         let dark_anodised = [22.0, 23.0, 25.0];
-        let color = shaded(
-            dark_anodised,
-            diffuse(normal) + knurl * 0.16,
-            specular(normal, 30.0) * 0.45,
-        );
+        let color =
+            shaded(dark_anodised, diffuse(normal) + knurl * 0.16, specular(normal, 30.0) * 0.45);
         // Subtle chamfered outer rim catch-light
         let rim = smoothstep(0.92, 0.99, t) * 18.0;
         [color[0] + rim, color[1] + rim, color[2] + rim * 1.05]
@@ -442,11 +439,8 @@ fn machined_dark(KnobPoint { t, ux, uy, phi, dist, ppp }: KnobPoint) -> Rgb {
         let rings = value_noise(dist * 2.4 / ppp.max(1.0), 0.5, 23) - 0.5;
         let band = (0.5 + 0.5 * (2.0 * (phi - 2.2)).cos()).powi(5);
         let gunmetal = [44.0, 46.0, 50.0];
-        let mut color = shaded(
-            gunmetal,
-            diffuse(normal) + rings * 0.14,
-            specular(normal, 36.0) * 0.52,
-        );
+        let mut color =
+            shaded(gunmetal, diffuse(normal) + rings * 0.14, specular(normal, 36.0) * 0.52);
         let shine = band * 0.16 * 255.0 * (1.0 - t * 0.6);
         color = [color[0] + shine, color[1] + shine, color[2] + shine * 1.05];
         groove(color, t, 0.72, 0.024, 0.70)

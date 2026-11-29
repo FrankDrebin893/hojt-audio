@@ -227,12 +227,17 @@ fn sprite_texture(ctx: &nih_plug_egui::egui::Context, png_bytes: &'static [u8]) 
             return ColorImage { size: [1, 1], pixels: vec![Color32::TRANSPARENT] };
         };
         let mut pixels = Vec::with_capacity(picture.width * picture.height);
-        for p in picture.rgba.chunks_exact(4) {
+        for p in picture.rgba.as_chunks::<4>().0 {
             let a = p[3] as f32 / 255.0;
             let r = (p[0] as f32 * a).round().clamp(0.0, 255.0) as u8;
             let g = (p[1] as f32 * a).round().clamp(0.0, 255.0) as u8;
             let b = (p[2] as f32 * a).round().clamp(0.0, 255.0) as u8;
-            pixels.push(Color32::from_rgba_premultiplied(r.min(p[3]), g.min(p[3]), b.min(p[3]), p[3]));
+            pixels.push(Color32::from_rgba_premultiplied(
+                r.min(p[3]),
+                g.min(p[3]),
+                b.min(p[3]),
+                p[3],
+            ));
         }
         ColorImage { size: [picture.width, picture.height], pixels }
     })

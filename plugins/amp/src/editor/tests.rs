@@ -2003,7 +2003,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
         let corner = faces.panel.left_top();
         let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
         let jewel = faces.panel.right() - ui::amp::JEWEL_INSET;
-        let row = vec![
+        let row = [
             ("the panel's edge", 0.0, faces.panel.left()),
             ("the jack", jack.x - JACK, jack.x + JACK),
         ];
@@ -2022,7 +2022,10 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
         ]);
         for pair in dial_rooms.windows(2) {
             let ((a, a_at, _), (b, b_at, _)) = (pair[0], pair[1]);
-            assert!(a_at.x + LANE_DIAL_RADIUS + 4.0 < b_at.x - LANE_DIAL_RADIUS, "{a} runs into {b}");
+            assert!(
+                a_at.x + LANE_DIAL_RADIUS + 4.0 < b_at.x - LANE_DIAL_RADIUS,
+                "{a} runs into {b}"
+            );
         }
         in_a_row(&[
             (dial_rooms[5].0, dial_rooms[5].2.left(), dial_rooms[5].2.right()),
@@ -2040,7 +2043,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
 #[test]
 fn test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel() {
     for (amp, _, faces) in heads() {
-        let line = faces.panel.height() - 12.0;
+        let baseline = faces.panel.height() - 12.0;
         let name_x = LANE_JACK_X + 22.0;
         // Across: the lane name tucked beside the jack, inside the panel
         in_a_row(&[
@@ -2049,8 +2052,8 @@ fn test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel() {
             ("the panel's edge", faces.panel.width(), faces.panel.width()),
         ]);
         // Down: below the jack, inside the panel
-        assert!(DIAL_Y + JACK < line - 6.5, "{amp:?}: the name is under the jack");
-        assert!(line + 6.5 < faces.panel.height(), "{amp:?}: the name is off the panel");
+        assert!(DIAL_Y + JACK < baseline - 6.5, "{amp:?}: the name is under the jack");
+        assert!(baseline + 6.5 < faces.panel.height(), "{amp:?}: the name is off the panel");
     }
 }
 
@@ -2065,9 +2068,10 @@ fn test_the_cabinets_are_210_wide_and_the_stack_is_790() {
 fn test_each_cabinet_nameplate_lies_on_its_cabinet_clear_of_the_head_the_plate_and_the_cable() {
     for second in [false, true] {
         let origin = Pos2::new(0.0, if second { LANE_HEIGHT + LANE_GAP } else { 0.0 });
+        let cab_height = 184.0;
         let cab = Rect::from_min_size(
-            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, 0.0),
-            vec2(LANE_CAB_WIDTH, LANE_HEIGHT),
+            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height),
+            vec2(LANE_CAB_WIDTH, cab_height),
         );
         let at = Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT);
         let plate =
@@ -2979,9 +2983,10 @@ fn cabinet_places(params: &GuitarAmpParams) -> [(Rect, Pos2); 2] {
     let two = params.amp2_on.value();
     [0, 1].map(|lane| {
         let origin = Pos2::new(stack, STACK_TOP + lane_top(two, lane));
+        let cab_height = 184.0;
         let cab = Rect::from_min_size(
-            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, 0.0),
-            vec2(LANE_CAB_WIDTH, LANE_HEIGHT),
+            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height),
+            vec2(LANE_CAB_WIDTH, cab_height),
         );
         (cab, Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT))
     })
@@ -3165,8 +3170,14 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
                 Pos2::new(stack, STACK_TOP + lane_top(two, lane)),
                 vec2(LANE_HEAD_WIDTH, LANE_HEIGHT),
             );
-            let faces = ui::head_faces(head, &looks::look(params.amp.value()).head);
-            faces.panel.left_top() + vec2(LANE_JACK_X, DIAL_Y)
+            let amp = if lane == 1 { params.amp2.value() } else { params.amp.value() };
+            let style = &looks::look(amp).head;
+            if let Some(layout) = style.baked_layout {
+                head.left_top() + vec2(layout.jack[0], layout.jack[1])
+            } else {
+                let faces = ui::head_faces(head, style);
+                faces.panel.left_top() + vec2(LANE_JACK_X, DIAL_Y)
+            }
         };
         let nut = |at: Pos2| pixel_at(&image, at) == CHROME_DARK;
         assert!(nut(input(0)), "two {two}: the first head's input jack");

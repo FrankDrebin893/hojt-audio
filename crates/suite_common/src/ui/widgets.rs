@@ -1485,6 +1485,7 @@ enum Engraving {
     /// A dot: a button that does one thing, named by the caption beside it
     Dot,
     /// A chevron pointing up: what opens a drawer that rises from below
+    #[allow(dead_code)]
     Rise,
 }
 
