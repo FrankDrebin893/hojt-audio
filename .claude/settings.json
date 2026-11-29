@@ -30,6 +30,16 @@
             "timeout": 600
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/check.sh\" edit-hook",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "Stop": [

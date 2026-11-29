@@ -128,6 +128,9 @@ started in the background and redirected to a file is waited on once with `until
 `scope` and the one-line modes do not print it (`scripts/test-check-quiet.sh` holds this).
 `check.sh fmt` formats the workspace (`cargo fmt --all`) with the toolchain `ci.yml` pins; unlike `quick`, which only checks,
 it rewrites files, and `quick`'s failure hint points to it. `scripts/test-check-fmt.sh` tests it and is a step of `check.sh` and CI.
+`check.sh edit-hook` is the second PreToolUse hook (`.claude/settings.json`): it refuses a python, `cat >` or `tee` heredoc
+that rewrites a tracked file (exit 2, "use Edit or Write") and lets everything else, and its own errors, through;
+`scripts/test-edit-hook.sh` tests it and is a step of `check.sh` and CI.
 Measured in a cloud session (`time` around the run): `check.sh quick` takes about 35 s on a cold build cache and
 about 1 s warm. A full run takes about 30 minutes or more cold (re-measured from builder runs, 2026-11-24: a worktree's own
 `target/` is cold on its first run) and about 20 minutes when it works warm-ish, with the amp's optimised tests (674 s for

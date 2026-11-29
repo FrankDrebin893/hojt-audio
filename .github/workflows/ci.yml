@@ -151,6 +151,11 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-check-fmt.sh
 
+      # The hook that refuses a heredoc rewrite of a tracked file (scripts/check.sh edit-hook), with stub tool calls
+      - name: Test the edit hook
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-edit-hook.sh
+
   lint:
     name: Format and clippy
     needs: changes
