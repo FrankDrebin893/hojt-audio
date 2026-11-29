@@ -2331,7 +2331,7 @@ mod tests {
             .collect();
         assert_eq!(ids[ids.len() - more..], expected[..]);
         ids.truncate(ids.len() - more);
-        // The looper's bars and click (#450) are the very last, after the slots
+        // The looper's bars and click (#450) come after the slots, and before their More values
         assert_eq!(
             ids[ids.len() - 5..],
             ["looper_bars", "looper_click", "looper_count_in", "looper_level_2", "looper_level_3"]
