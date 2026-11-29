@@ -132,7 +132,7 @@ if grep -q 'CHECK DONE' <<< "$out"; then fail "step prints CHECK DONE: $out"; fi
 # The real branches of the final case use the gate: "", full and quick, and no other mode
 branches="$(awk '/^case "\$\{1:-\}" in/,/^esac/' "$root/scripts/check.sh")"
 [[ "$(grep -cE '^("\"|full|quick)\) gate ' <<< "$branches")" == 3 ]] || fail "the \"\", full and quick branches do not all run through gate"
-if grep -E '^(scope|modes|notes|space|target|deps|hook|step)\)' <<< "$branches" | grep -q 'gate'; then fail "a one-line mode, scope or hook runs through gate"; fi
+if grep -E '^(scope|modes|notes|space|target|deps|hook|edit-hook|step)\)' <<< "$branches" | grep -q 'gate'; then fail "a one-line mode, scope or hook runs through gate"; fi
 # The two places of the builder's rule name the line, so the rule cannot drift from the script
 [[ "$(grep -c 'CHECK DONE' "$root/.claude/skills/next/SKILL.md")" -ge 2 ]] || fail "SKILL.md does not name CHECK DONE in both places"
 grep -q "wait for its \`CHECK DONE\` line" "$root/.claude/skills/next/SKILL.md" || fail "the gates step of SKILL.md does not name CHECK DONE"
