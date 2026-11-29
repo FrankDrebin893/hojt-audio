@@ -951,7 +951,7 @@ pub mod tests {
     }
 
     /// The pedal behind the cabinet at the host's own rates: the clipping is raised in rate
-    /// there, and no voicing aliases more than the limit of the pedal
+    /// there, and no voicing aliases more than the limit of the pedal (under -72 dB, as in front)
     #[test]
     fn test_no_voicing_aliases_behind_the_cabinet_at_the_hosts_rates() {
         for host_rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
@@ -972,7 +972,7 @@ pub mod tests {
                         &crate::test_util::harmonics_of(freq_hz, host_rate),
                     );
                     assert!(
-                        aliasing < -60.0,
+                        aliasing < -72.0,
                         "{voicing:?} at {host_rate} Hz, {freq_hz} Hz: {aliasing:.1} dB"
                     );
                 }
