@@ -392,6 +392,7 @@ full() {
     step bash scripts/test-check-target.sh
     step bash scripts/test-check-notes.sh
     step bash scripts/test-check-quiet.sh
+    step bash scripts/test-wait-check.sh
     step bash scripts/test-edit-hook.sh
     echo "== All of CI's steps pass"
 }
@@ -470,7 +471,8 @@ edit_hook() {
 
 # Runs a gate ($@) and ends with one line on stdout whatever happens, a pass, a failed step or a stop at the disk or
 # target check: `CHECK DONE rc=<exit code>`. A run started in the background and redirected to a file is waited on
-# with `until grep -q 'CHECK DONE' <file>` (.claude/skills/next/SKILL.md, "The builder"). The exit code is unchanged.
+# with `scripts/wait-check.sh <file>` (.claude/skills/next/SKILL.md, "The builder", "Commands in the worktree"). The exit
+# code is unchanged.
 # Only the modes that run a gate use it: `scope` is parsed by other scripts, `hook` reports to the commit hook.
 gate() {
     trap 'echo "CHECK DONE rc=$?"' EXIT

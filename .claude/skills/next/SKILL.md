@@ -199,11 +199,15 @@ What every sub-session is asked to do, for issue `<n>`:
   guard refuses it)
 - Every Read, Edit and Write uses the worktree's path, never the shared checkout's
 - Wait for a gate (`scripts/check.sh` or `scripts/check.sh quick`) once. Start it in the background with its whole output
-  redirected to a file outside `target/` (the scratchpad, so `cargo clean` does not delete it), wait with Monitor and
-  `until grep -q 'CHECK DONE' <that file>; do sleep 10; done`, then read the result in one call, `tail -n 12 <that file>`:
-  `CHECK DONE rc=0` after `== All of CI's steps pass` is a pass, anything else shows its failing lines printed above
-  the last line. One Monitor per gate; a second only after its 30 minute expiry. Never `pgrep`, never a loop on the task's own output, never a poll per few minutes. The expected time is
-  in the step's start line (`== cargo test --workspace --locked (expected ...)`): plan the one wait from it
+  redirected to a file outside `target/` (the scratchpad, so `cargo clean` does not delete it), then wait with
+  `scripts/wait-check.sh <that file>`, which returns when the `CHECK DONE` line is there and prints `tail -n 12` of the file:
+  exit 0 with `CHECK DONE rc=0` after `== All of CI's steps pass` is a pass, exit 1 shows the failing lines printed above
+  the last line. Exit 2 (`STILL RUNNING: <step>`, after 540 s) is not a result: call it again, and only on exit 2. Exit 3 is a
+  missing log. Never `pgrep`, never a loop on the task's own output, never a poll per few minutes. The expected time is
+  in the step's start line (`== cargo test --workspace --locked (expected ...)`): plan the calls from it.
+  Never end your turn while a gate is pending: an ended turn is an ended run. The only end of a build session is the
+  hand-back that carries the pull request link (or a Progress comment, step 7)
+- Do not assign the pull request, or the issue, to anyone
 - The gate is chosen at the start, not found out at the limit. Run `scripts/check.sh target` (it prints whether `target/` is cold or warm; `scripts/check.sh space` is the disk check)
   or `ls target/debug/deps`. Cold target and the change confined to some crates:
   the gate is `scripts/check.sh quick` plus `cargo test -p <touched crates>` (and `-p suite_common` when it changed),
