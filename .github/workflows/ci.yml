@@ -151,6 +151,11 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-check-fmt.sh
 
+      # The wait for a gate (scripts/wait-check.sh): exit 0, 1, 2 and 3, with stub logs
+      - name: Test the gate wait
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-wait-check.sh
+
       # The hook that refuses a heredoc rewrite of a tracked file (scripts/check.sh edit-hook), with stub tool calls
       - name: Test the edit hook
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'

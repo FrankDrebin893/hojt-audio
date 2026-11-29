@@ -65,7 +65,7 @@ use mods::tremolo::{self, TremoloSettings};
 use pitch::{PitchSettings, LATENCY_MS, SEMITONES};
 use reverb::{ReverbSettings, DECAY_MAX_S, DECAY_MIN_S};
 use second::SecondSettings;
-use slots::{SlotParams, StoredChain};
+use slots::{SlotMoreParams, SlotParams, StoredChain};
 use suite_common::dsp::NoteValue;
 use wah::{WahMode, WahSettings};
 
@@ -503,6 +503,41 @@ pub struct GuitarAmpParams {
     pub looper_level_2: FloatParam,
     #[id = "looper_level_3"]
     pub looper_level_3: FloatParam,
+
+    // The More side of each slot (#480): `slot<n>_m1` to `slot<n>_m3`, appended after every
+    // other parameter so no id moves. Used by a kind that has a More list, none yet
+    #[nested(id_prefix = "slot1", group = "Slot 1")]
+    pub more1: SlotMoreParams,
+    #[nested(id_prefix = "slot2", group = "Slot 2")]
+    pub more2: SlotMoreParams,
+    #[nested(id_prefix = "slot3", group = "Slot 3")]
+    pub more3: SlotMoreParams,
+    #[nested(id_prefix = "slot4", group = "Slot 4")]
+    pub more4: SlotMoreParams,
+    #[nested(id_prefix = "slot5", group = "Slot 5")]
+    pub more5: SlotMoreParams,
+    #[nested(id_prefix = "slot6", group = "Slot 6")]
+    pub more6: SlotMoreParams,
+    #[nested(id_prefix = "slot7", group = "Slot 7")]
+    pub more7: SlotMoreParams,
+    #[nested(id_prefix = "slot8", group = "Slot 8")]
+    pub more8: SlotMoreParams,
+    #[nested(id_prefix = "slot9", group = "Slot 9")]
+    pub more9: SlotMoreParams,
+    #[nested(id_prefix = "slot10", group = "Slot 10")]
+    pub more10: SlotMoreParams,
+    #[nested(id_prefix = "slot11", group = "Slot 11")]
+    pub more11: SlotMoreParams,
+    #[nested(id_prefix = "slot12", group = "Slot 12")]
+    pub more12: SlotMoreParams,
+    #[nested(id_prefix = "slot13", group = "Slot 13")]
+    pub more13: SlotMoreParams,
+    #[nested(id_prefix = "slot14", group = "Slot 14")]
+    pub more14: SlotMoreParams,
+    #[nested(id_prefix = "slot15", group = "Slot 15")]
+    pub more15: SlotMoreParams,
+    #[nested(id_prefix = "slot16", group = "Slot 16")]
+    pub more16: SlotMoreParams,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -784,6 +819,22 @@ impl Default for GuitarAmpParams {
             looper_count_in: EnumParam::new("Looper Count-in", looper::CountIn::Off),
             looper_level_2: looper_level_param("Looper Level 2"),
             looper_level_3: looper_level_param("Looper Level 3"),
+            more1: SlotMoreParams::new(1),
+            more2: SlotMoreParams::new(2),
+            more3: SlotMoreParams::new(3),
+            more4: SlotMoreParams::new(4),
+            more5: SlotMoreParams::new(5),
+            more6: SlotMoreParams::new(6),
+            more7: SlotMoreParams::new(7),
+            more8: SlotMoreParams::new(8),
+            more9: SlotMoreParams::new(9),
+            more10: SlotMoreParams::new(10),
+            more11: SlotMoreParams::new(11),
+            more12: SlotMoreParams::new(12),
+            more13: SlotMoreParams::new(13),
+            more14: SlotMoreParams::new(14),
+            more15: SlotMoreParams::new(15),
+            more16: SlotMoreParams::new(16),
         }
     }
 }
@@ -2273,7 +2324,14 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The looper's bars and click (#450) are the very last, after the slots
+        // The slots' More values (#480) are the very last of all: slot1_m1 to slot16_m3
+        let more = slots::MAX_SLOTS * slots::MORE_KNOBS;
+        let expected: Vec<String> = (1..=slots::MAX_SLOTS)
+            .flat_map(|slot| (1..=slots::MORE_KNOBS).map(move |m| format!("slot{slot}_m{m}")))
+            .collect();
+        assert_eq!(ids[ids.len() - more..], expected[..]);
+        ids.truncate(ids.len() - more);
+        // The looper's bars and click (#450) come after the slots, and before their More values
         assert_eq!(
             ids[ids.len() - 5..],
             ["looper_bars", "looper_click", "looper_count_in", "looper_level_2", "looper_level_3"]

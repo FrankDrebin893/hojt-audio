@@ -499,7 +499,10 @@ fn test_the_chain_model_allocates_nothing() {
             let kind = EffectKind::ALL[n % EffectKind::ALL.len()];
             if let Some(block) = chain.blocks().get(n % 5).copied() {
                 chain.remove(block.slot);
-                stored.memory().remember(block.kind, SlotValues { on: true, knobs: [0.5; KNOBS] });
+                stored.memory().remember(
+                    block.kind,
+                    SlotValues { on: true, knobs: [0.5; KNOBS], ..SlotValues::DEFAULT },
+                );
             }
             let _ = chain.add(kind, zone, n % 4);
             let _ = chain.add_amp();

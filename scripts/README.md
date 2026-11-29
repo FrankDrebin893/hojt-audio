@@ -124,7 +124,10 @@ mode (`== cargo test --workspace --locked (expected about 11 min warm, about 30 
 numbers are constants at the top of `check.sh`.
 `check.sh` and `check.sh quick` always end with one last line on stdout, `CHECK DONE rc=<exit code>` (`rc=0` a pass,
 `rc=1` a failed step or a stop at the disk or target check; the exit code itself is unchanged), quiet or verbose, so a run
-started in the background and redirected to a file is waited on once with `until grep -q 'CHECK DONE' <file>`. `hook`,
+started in the background and redirected to a file is waited on with `scripts/wait-check.sh <file> [seconds]`: it polls
+for the line, prints the last 12 lines and exits 0 on `rc=0`, 1 on any other rc, 2 when it is still running after the limit
+(default 540 s, under the Bash tool's 10 minutes; it prints `STILL RUNNING: <step>` and is called again), 3 when the file
+does not exist (`scripts/test-wait-check.sh` tests it, a step of `check.sh` and CI). `hook`,
 `scope` and the one-line modes do not print it (`scripts/test-check-quiet.sh` holds this).
 `check.sh fmt` formats the workspace (`cargo fmt --all`) with the toolchain `ci.yml` pins; unlike `quick`, which only checks,
 it rewrites files, and `quick`'s failure hint points to it. `scripts/test-check-fmt.sh` tests it and is a step of `check.sh` and CI.
