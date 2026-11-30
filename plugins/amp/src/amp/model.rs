@@ -415,7 +415,7 @@ const HEAVY_CAB: CabModel = CabModel {
     ir_ms: 10.0,
 };
 
-/// One 12" speaker in an open back, voiced for clear notes: a lean low end (6 dB down at
+/// One 12" speaker in an open back, voiced for clear notes: a lean low end (7.5 dB down at
 /// 120 Hz), the low mids, where a chord turns to mud, held back, the pick's edge around
 /// 2.2 kHz well forward and a top that stays open to 8 kHz. Wiry and bright, for a
 /// single-coil bridge pickup played clean

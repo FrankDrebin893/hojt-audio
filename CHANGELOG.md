@@ -21,8 +21,7 @@ GitHub release.
 - Glow, Song, Crack and Spark have a small retune: a touch more top end and air, most on Crack and Song, and slightly
   leaner low mids on Song, Crack and Spark. The Gain
   dial clips as before, and each is as loud as before, within 1 LU
-- The built-in cabinets are a little tighter: less box between 200 and 450 Hz on most of them, and less boom under
-  150 Hz. 1X15 DEEP and FULL RANGE are as they were. Each is as loud as before, within 1 LU. The amps' own
+- The built-in cabinets are a little tighter: less box between 200 and 450 Hz, and less boom under 150 Hz, on most of them. 1X15 DEEP and FULL RANGE are as they were. Each is as loud as before, within 1 LU. The amps' own
   cabinets are unchanged
 - Rumble, Sharp and Edge are tighter under the preamp (a steeper low cut in front of the clipping) and have a small
   retune with a touch more top end. Rumble has a little less under 100 Hz
