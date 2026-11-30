@@ -55,6 +55,21 @@ fn response_db(amp: Amp, freq_hz: f32) -> f32 {
 }
 
 #[test]
+fn test_wood_and_snap_keep_two_notes_apart_across_the_gain_dial() {
+    // The clean topology's preamp is a straight line at the reference level, so two held
+    // notes come out as two notes. Wood's power stage stays under its knee all the way up;
+    // Snap's, from a lower knee, starts to round off above Gain 5
+    for gain in [0.0, 0.3, 0.5, 0.8, 1.0] {
+        let snap_limit = if gain > 0.5 { -55.0 } else { -100.0 };
+        for (amp, limit) in [(Amp::Wood, -100.0), (Amp::Snap, snap_limit)] {
+            let settings = AmpSettings { gate_on: false, ..with_amp(amp, gain) };
+            let blur = blur_db(&settings, REFERENCE_DI_DB);
+            assert!(blur < limit, "{amp:?} at Gain {gain}: {blur:.1} dB");
+        }
+    }
+}
+
+#[test]
 fn test_wood_has_the_response_of_an_acoustic_guitar() {
     // With the dials at their centres: the strings' top, which a magnetic pickup loses, is
     // well over the mids from 3 kHz to 8 kHz and still there at 10 kHz, the body is a
