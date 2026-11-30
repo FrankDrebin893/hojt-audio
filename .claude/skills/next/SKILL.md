@@ -112,7 +112,13 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    starts from a `main` that has the last one merged. An approved issue is built in this run,
    in its own sub-session: never deferred to "a run of its own" or to a later night, and never
    built in the orchestrator's own context. Only the cap or a usage limit (step 6) ends a run
-   with issues left
+   with issues left. How long the work will take (an optimiser run per amp, a design explore,
+   many cabinets) is never a reason to leave a buildable issue unstarted: start the first
+   milestone or the first amp, and a session that cannot finish leaves a Progress comment saying
+   where it stopped and what is next. A run that ends with an approved, buildable issue not
+   started, and the cap or a usage limit not the reason, has failed this step. A design explore
+   named in a spec ("three renders, the engineer picks") is the builder's own step: render the
+   directions first, post them, then set `needs:engineer`
 4. **Wait** for the sub-session's report; do not poll it.
    - **It stopped with a question** (asked on the issue): the issue gets the label
      `needs:engineer` (the comment says "awaiting engineer decision" and what is asked, and names no person), which lists it on the pinned "Specs to approve" under "Awaiting engineer decision";
