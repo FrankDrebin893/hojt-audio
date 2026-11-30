@@ -690,10 +690,8 @@ fn draw_ortho_cable(painter: &Painter, points: &[Pos2]) {
         shadow,
         Stroke::new(7.0_f32, Color32::from_black_alpha(150)),
     ));
-    painter.add(nih_plug_egui::egui::Shape::line(
-        points.to_vec(),
-        Stroke::new(4.2_f32, theme::CABLE),
-    ));
+    painter
+        .add(nih_plug_egui::egui::Shape::line(points.to_vec(), Stroke::new(4.2_f32, theme::CABLE)));
     let sheen: Vec<Pos2> = points.iter().map(|&p| p + vec2(0.0, -1.0)).collect();
     painter.add(nih_plug_egui::egui::Shape::line(
         sheen,

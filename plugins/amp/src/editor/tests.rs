@@ -2253,8 +2253,18 @@ fn test_a_line_too_long_for_the_minimum_zoom_scrolls_and_shorter_ones_do_not() {
     assert!((scrolls.furthest() - (long - 1500.0 / MIN_ZOOM)).abs() < 0.01);
     assert!(scrolls.furthest() > 0.0);
     // The default-width line scrolls only below minimum zoom * WINDOW_WIDTH
-    assert_eq!(fit((WINDOW_WIDTH as f32 * MIN_ZOOM).ceil(), (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(), WINDOW_WIDTH as f32).furthest(), 0.0);
-    assert!(fit(1200.0, (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(), WINDOW_WIDTH as f32).furthest() > 0.0);
+    assert_eq!(
+        fit(
+            (WINDOW_WIDTH as f32 * MIN_ZOOM).ceil(),
+            (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(),
+            WINDOW_WIDTH as f32
+        )
+        .furthest(),
+        0.0
+    );
+    assert!(
+        fit(1200.0, (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(), WINDOW_WIDTH as f32).furthest() > 0.0
+    );
     // The strip is what the window shows, never less than its controls need
     assert!(scrolls.strip_width() >= STRIP_MIN_WIDTH);
     // The window's smallest size shows a whole strip

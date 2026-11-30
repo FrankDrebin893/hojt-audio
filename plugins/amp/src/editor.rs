@@ -11,10 +11,10 @@ use std::sync::{Arc, PoisonError};
 use suite_common::ui::{
     self, chrome_button, drop_panel_with, led_display, led_stepper, led_width,
     nameplate_opener_sized, panel_knob, param_knob, param_switch, print_label, rig_led,
-    signal_lamp, silk_label, stepper, theme, tuner_display, type_into, type_on_tape,
-    Beat, Column, MiniStyle, Motif, Ornament, PedalStyle, Pick, Plate, Row, Step, Typed,
-    BENCH_MARGIN, LED_HEIGHT, SLIM_JACK_X, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED,
-    SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH,
+    signal_lamp, silk_label, stepper, theme, tuner_display, type_into, type_on_tape, Beat, Column,
+    MiniStyle, Motif, Ornament, PedalStyle, Pick, Plate, Row, Step, Typed, BENCH_MARGIN,
+    LED_HEIGHT, SLIM_JACK_X, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH,
+    SLIM_STRIP_HEIGHT, SLIM_SWITCH,
 };
 
 use crate::board::Line;
@@ -73,8 +73,7 @@ pub(crate) const AMP_PAIR_GAP: f32 = 48.0;
 pub(crate) const SHELF_HEIGHT: f32 = 20.0;
 pub(crate) const MIX_BAR_WIDTH: f32 = 1180.0;
 pub(crate) const MIX_BAR_HEIGHT: f32 = 124.0;
-pub(crate) const PEDAL_TOP: f32 =
-    STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT + 92.0;
+pub(crate) const PEDAL_TOP: f32 = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT + 92.0;
 pub(crate) const PEDAL_HEIGHT: f32 = 310.0;
 pub(crate) const PEDAL_WIDTH: f32 = 180.0;
 
@@ -754,7 +753,8 @@ impl Pedals<'_> {
         painter.rect_filled(shelf.translate(vec2(0.0, 12.0)), 4.0, Color32::from_black_alpha(170));
         // Dark-steel wall brackets under left & right ends of the walnut shelf
         for bx in [shelf.left() + 64.0, shelf.right() - 78.0] {
-            let bracket = Rect::from_min_size(Pos2::new(bx, shelf.bottom() - 1.0), vec2(14.0, 26.0));
+            let bracket =
+                Rect::from_min_size(Pos2::new(bx, shelf.bottom() - 1.0), vec2(14.0, 26.0));
             painter.rect_filled(bracket, 2.0, Color32::from_rgb(32, 34, 38));
             painter.rect_stroke(
                 bracket,
@@ -846,8 +846,8 @@ impl Pedals<'_> {
                 origin + vec2(layout.plaque_center[0] * sx, layout.plaque_center[1] * sy),
                 vec2(140.0 * sx, 36.0 * sy),
             );
-            let button = faces.grille.center()
-                + vec2(ui::nameplate_opener_reach(NAMEPLATE_WIDTH) * sx, 0.0);
+            let button =
+                faces.grille.center() + vec2(ui::nameplate_opener_reach(NAMEPLATE_WIDTH) * sx, 0.0);
             let reach_hit = Rect::from_center_size(button, vec2(28.0, 28.0));
             for (tag, area) in [("plaque", plaque), ("reach", reach_hit)] {
                 let r = ui
