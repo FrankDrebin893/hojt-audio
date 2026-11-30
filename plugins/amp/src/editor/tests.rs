@@ -2691,13 +2691,12 @@ fn test_the_amps_show_a_plus_while_the_engine_has_room_for_another() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (mut harness, _) = bank_harness(&params, &setter);
-    let line = Line::of_chain(&params.chain.get());
-    let stack = line.places_for_test()[5];
-    let over_amp = Pos2::new(stack + 200.0, STACK_TOP + 100.0);
+    let center_x = WINDOW_WIDTH as f32 / 2.0;
+    let over_amp = Pos2::new(center_x, STACK_TOP + 100.0);
     hover(&mut harness, over_amp);
     harness.snapshot("bank_hover_amp");
     // Its plus, near the stack's foot
-    let plus = Pos2::new(stack + STACK_WIDTH / 2.0 - 80.0, STACK_TOP + STACK_HEIGHT - 18.0);
+    let plus = Pos2::new(center_x - 80.0, STACK_TOP + STACK_HEIGHT - 18.0);
     click(&mut harness, plus);
     assert_eq!(params.chain.get().amps(), 2);
     // Two of two: the pointer over the amps offers nothing
@@ -2946,14 +2945,16 @@ fn test_the_no_audio_lamp_and_the_update_line_have_room_on_the_strip() {
 /// nameplate's middle
 #[cfg(target_os = "linux")]
 fn cabinet_places(params: &GuitarAmpParams) -> [(Rect, Pos2); 2] {
-    let stack = Line::of_chain(&params.chain.get()).stack_for_test();
     let two = params.amp2_on.value();
+    let center_x = WINDOW_WIDTH as f32 / 2.0;
+    let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+    let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
+    let start_x = center_x - total_w / 2.0;
     [0, 1].map(|lane| {
-        let origin = Pos2::new(stack, STACK_TOP + lane_top(two, lane));
-        let cab_height = 184.0;
+        let origin = Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), STACK_TOP);
         let cab = Rect::from_min_size(
-            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height),
-            vec2(LANE_CAB_WIDTH, cab_height),
+            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - LANE_CAB_HEIGHT),
+            vec2(LANE_CAB_WIDTH, LANE_CAB_HEIGHT),
         );
         (cab, Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT))
     })
@@ -2984,11 +2985,14 @@ fn double_click(harness: &mut Harness, at: Pos2) {
 /// Where each lane's head stands in the line at the full size
 #[cfg(target_os = "linux")]
 fn head_places(params: &GuitarAmpParams) -> [Rect; 2] {
-    let stack = Line::of_chain(&params.chain.get()).stack_for_test();
     let two = params.amp2_on.value();
+    let center_x = WINDOW_WIDTH as f32 / 2.0;
+    let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+    let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
+    let start_x = center_x - total_w / 2.0;
     [0, 1].map(|lane| {
         Rect::from_min_size(
-            Pos2::new(stack, STACK_TOP + lane_top(two, lane)),
+            Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), STACK_TOP),
             vec2(LANE_HEAD_WIDTH, LANE_HEIGHT),
         )
     })
@@ -3120,21 +3124,19 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
             [image.width() as usize, image.height() as usize],
             image.as_raw(),
         );
-        let stack = Line::of_chain(&params.chain.get()).stack_for_test();
-        let input = |lane: usize| {
-            let head = Rect::from_min_size(
-                Pos2::new(stack, STACK_TOP + lane_top(two, lane)),
-                vec2(LANE_HEAD_WIDTH, LANE_HEIGHT),
-            );
-            let amp = if lane == 1 { params.amp2.value() } else { params.amp.value() };
+        let heads = head_places(&params);
+        let input_for = |p: &GuitarAmpParams, h: Rect, lane: usize| {
+            let amp = if lane == 1 { p.amp2.value() } else { p.amp.value() };
             let style = &looks::look(amp).head;
             if let Some(layout) = style.baked_layout {
-                head.left_top() + vec2(layout.jack[0], layout.jack[1])
+                let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+                h.left_top() + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
             } else {
-                let faces = ui::head_faces(head, style);
+                let faces = ui::head_faces(h, style);
                 faces.panel.left_top() + vec2(LANE_JACK_X, DIAL_Y)
             }
         };
+        let input = |lane: usize| input_for(&params, heads[lane], lane);
         let nut = |at: Pos2| pixel_at(&image, at) == CHROME_DARK;
         assert!(nut(input(0)), "two {two}: the first head's input jack");
         // The cable that comes in from the pedals ends at the last jack in view
@@ -3147,15 +3149,22 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
             assert!(nut(input(1)), "the second head's input jack");
         } else {
             // Where the second head's jack stands with two amps is empty: no nut, no cable
-            let empty = Pos2::new(
-                input(0).x,
-                STACK_TOP + lane_top(true, 1) + (input(0).y - STACK_TOP - lane_top(false, 0)),
-            );
+            let two_params = GuitarAmpParams {
+                amp2_on: BoolParam::new("Amp 2", true),
+                ..GuitarAmpParams::default()
+            };
+            let empty = input_for(&two_params, head_places(&two_params)[1], 1);
             assert!(!nut(empty), "no second jack with one amp at {empty:?}");
             assert_ne!(pixel_at(&image, empty), CABLE);
         }
         // The plate's output jack, in both
-        let out = Pos2::new(stack + MIX_X + MIX_WIDTH / 2.0 + MIX_JACK_DX, STACK_TOP + MIX_JACK_Y);
+        let center_x = WINDOW_WIDTH as f32 / 2.0;
+        let bar_top = STACK_TOP + LANE_HEIGHT - 2.0 + SHELF_HEIGHT;
+        let mix_bar = Rect::from_min_size(
+            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
+            vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
+        );
+        let out = Pos2::new(mix_bar.right() - 48.0, mix_bar.center().y + 10.0);
         assert!(nut(out), "two {two}: the output jack");
     }
 }
@@ -3171,12 +3180,14 @@ fn test_the_blend_fader_is_there_with_two_amps_and_gone_with_one() {
         let host = RecordHost::default();
         let setter = ParamSetter::new(&host);
         let (mut harness, _) = bank_harness(&params, &setter);
-        let stack = Line::of_chain(&params.chain.get()).stack_for_test();
-        let slot = Pos2::new(
-            stack + MIX_X + MIX_WIDTH / 2.0 + FADER_DX,
-            STACK_TOP + FADER_TOP + 3.0 * FADER_LENGTH / 4.0,
+        let center_x = WINDOW_WIDTH as f32 / 2.0;
+        let bar_top = STACK_TOP + LANE_HEIGHT - 2.0 + SHELF_HEIGHT;
+        let mix_bar = Rect::from_min_size(
+            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
+            vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        drag(&mut harness, slot, slot + vec2(0.0, -8.0));
+        let slot = Pos2::new(mix_bar.left() + 318.0, mix_bar.center().y);
+        drag(&mut harness, slot, slot + vec2(20.0, 0.0));
         let sets = host.sets.lock().unwrap().clone();
         let blend = sets.iter().any(|(param, _)| *param == params.amp_blend.as_ptr());
         assert_eq!(blend, two, "two {two}: {sets:?}");
@@ -3193,10 +3204,12 @@ fn test_with_one_amp_only_the_first_lane_answers_and_stands_in_the_middle() {
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
     let [first, _] = head_places(&params);
-    assert!(first.top() > STACK_TOP + 100.0, "{first:?}");
-    // Under the first lane, where the second head stands with two amps: nothing opens
-    let stack = Line::of_chain(&params.chain.get()).stack_for_test();
-    let second_home = Pos2::new(stack + 30.0, STACK_TOP + STACK_HEIGHT - 20.0);
+    let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+    assert!((first.left() + pair_w / 2.0 - WINDOW_WIDTH as f32 / 2.0).abs() < 1.0, "{first:?}");
+    // Where the second head stands with two amps: nothing opens
+    let two_params =
+        GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", true), ..GuitarAmpParams::default() };
+    let second_home = head_places(&two_params)[1].center();
     double_click(&mut harness, second_home);
     assert_eq!(drawer_lane(&view), None);
     let faces = ui::head_faces(first, &looks::look(params.amp.value()).head);
