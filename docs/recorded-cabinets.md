@@ -13,7 +13,7 @@ cabinets beside the built-in ones, or a hybrid) is recorded here once they have 
 The plugins are GPLv3 or later. A response may ship under CC0 or public domain, or under a licence that asks only for
 a credit. Out: personal or non-commercial use only, no redistribution, share-alike, or no licence stated.
 
-This screen shortlists **CC0 only**. A real-cabinet recording under CC BY 4.0 was found too, but there are CC0
+This screen shortlists **CC0 only**. Two real-cabinet recordings under CC BY 4.0 were found too, but there are CC0
 candidates, so no credit line is needed to go on. To widen it, say so on the issue.
 
 ## Shortlist
@@ -28,15 +28,16 @@ site's short form. Cabinets, speakers and microphones are not named here (ADR 00
 
 | Id | Page | Cabinet | Format | Length | Size on the page |
 |----|------|---------|--------|--------|------------------|
-| A1 | https://freesound.org/s/618897/ | A (two speakers mixed) | 48 kHz, 24 bit, mono | 1.275 s | 179.4 KB |
-| A2 | https://freesound.org/s/618896/ | A | 48 kHz, 24 bit, mono | 1.275 s | 179.4 KB |
-| A3 | https://freesound.org/s/616705/ | A | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
-| A4 | https://freesound.org/s/616704/ | A | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
-| A5 | https://freesound.org/s/616703/ | A (another microphone) | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
-| A6 | https://freesound.org/s/616702/ | A | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
+| A1 | https://freesound.org/s/618897/ | A, its two kinds of speaker mixed | 48 kHz, 24 bit, mono | 1.275 s | 179.4 KB |
+| A2 | https://freesound.org/s/618896/ | A, speaker kind 1 | 48 kHz, 24 bit, mono | 1.275 s | 179.4 KB |
+| A3 | https://freesound.org/s/616705/ | A, speaker kind 2 | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
+| A4 | https://freesound.org/s/616704/ | A, speaker kind 2 | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
+| A5 | https://freesound.org/s/616703/ | A, speaker kind 2, another microphone | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
+| A6 | https://freesound.org/s/616702/ | A, speaker kind 2 | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
 | B1 | https://freesound.org/s/507167/ | B | 96 kHz, 24 bit, mono | 0.500 s | 141.3 KB |
 
-So there are seven files but only two cabinets.
+So there are seven files but only two cabinets. A is a cabinet of four speakers of two kinds; what B holds, its page does
+not say.
 
 ## Screened out, or not readable
 
@@ -51,8 +52,15 @@ So there are seven files but only two cabinets.
 | A community library described in a forum post as public domain | Not readable (a TLS error and a 403); a forum sentence is not a licence |
 | One artifact archive (musical-artifacts.com) | Not readable (403) |
 
-The search of the shortlist's site reports 18 CC0 results but showed only 3 in the page that could be read; the two
-packs it names were read in full. One uploader has 77 CC0 sounds, of which only B1 was opened, so there may be more.
+To check the screen again:
+
+- The CC0 search of the shortlist's site, https://freesound.org/search/?q=guitar+cabinet+impulse+response&f=license%3A%22Creative+Commons+0%22,
+  reports 18 results but showed only 3 in the page that could be read. The two packs those results belong to (the one
+  A1 to A6 are in, and the modelled one with its eleven sounds) were read in full. B1's uploader has 77 CC0 sounds, of
+  which only B1 was opened, so there may be more.
+- The community library's forum post: https://www.kvraudio.com/forum/viewtopic.php?t=529289. The archive:
+  https://musical-artifacts.com/artifacts?formats=wav&tags=guitar,impulse+response.
+- The two code repositories are not linked: their addresses hold a person's account name.
 
 ## What is out of reach, and what to bring
 
@@ -64,7 +72,13 @@ folder is gitignored). Check each page still shows "Creative Commons 0" when dow
 
 No new code is needed: the bench plays any WAV through the player's-cabinet path (`--ir`, the same loading and
 levelling the plugin uses: mono, resampled, trimmed, cut to 40 ms). For each file, through Clear and through Thunder,
-beside the tuned built-in cabinet it would sit next to through the same amp:
+beside the tuned built-in cabinets it would sit next to through the same amp: `4x12-mid`, `4x12-tight` and
+`4x12-heavy` for A1 to A6, and those three and `2x12-open` for B1, whose size is not known. The band response in the fit
+report is measured against the same ones.
+
+The two dry guitar recordings the commands read, `bench/di/di_clean.wav` and `di_metal.wav`, are gitignored: they are on
+the machine the amps were tuned on. On another, any dry mono 48 kHz recording of clean and of high-gain playing does.
+
 
 ```bash
 cargo build -p amp --bin amp_bench --profile optimised
@@ -115,4 +129,4 @@ For CC0 files nothing is required. This line would still say what is recorded:
 > Some of the Guitar Amp's cabinets are recorded impulse responses released into the public domain under CC0 1.0.
 
 A CC BY 4.0 file would also need its author's name, the title, the source, the licence's link and a note that it was
-shortened and levelled.
+shortened and levelled, in `NOTICE.md` and in the plugin's about text, as the spec recommends.
