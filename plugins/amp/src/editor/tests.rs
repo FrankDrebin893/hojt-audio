@@ -1537,7 +1537,9 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
     }
     // The strip is slim, and the line starts under it, a bench margin away from its box
     assert_eq!(STRIP_HEIGHT, 82.0);
-    assert!(STACK_TOP >= BENCH_MARGIN + STRIP_HEIGHT + BENCH_MARGIN);
+    const {
+        assert!(STACK_TOP >= BENCH_MARGIN + STRIP_HEIGHT + BENCH_MARGIN);
+    }
     // The plates open under the box, never over the strip's controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
     // The controls end where the print begins
@@ -1984,7 +1986,9 @@ const PILOT: f32 = 10.0;
 
 #[test]
 fn test_the_lanes_fill_the_stack_and_stand_on_the_floor_with_the_pedals() {
-    assert!(STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT < PEDAL_TOP);
+    const {
+        assert!(STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT < PEDAL_TOP);
+    }
     assert_eq!(PEDAL_TOP + PEDAL_HEIGHT + 36.0, WINDOW_HEIGHT as f32);
     // Head and cabinet stand side-by-side on the walnut shelf, clear of each other
     let cab_left = LANE_HEAD_WIDTH + LANE_CAB_GAP;
@@ -2056,8 +2060,12 @@ fn test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel() {
 
 #[test]
 fn test_the_cabinets_are_210_wide_and_the_stack_is_790() {
-    assert!(LANE_HEAD_WIDTH > PEDAL_WIDTH);
-    assert!(LANE_HEIGHT > PEDAL_HEIGHT);
+    const {
+        assert!(LANE_HEAD_WIDTH > PEDAL_WIDTH);
+    }
+    const {
+        assert!(LANE_HEIGHT > PEDAL_HEIGHT);
+    }
     assert_eq!(LANE_CAB_WIDTH, 294.0);
     assert_eq!(MIX_BAR_WIDTH, 1180.0);
     assert_eq!(WINDOW_WIDTH, 2760);
@@ -2088,8 +2096,12 @@ fn test_each_cabinet_nameplate_lies_on_its_cabinet_clear_of_the_head_the_plate_a
 
 #[test]
 fn test_the_plate_holds_the_fader_and_what_the_cabinets_share_in_order() {
-    assert!(MIX_BAR_WIDTH >= 1180.0);
-    assert!(MIX_BAR_HEIGHT >= 120.0);
+    const {
+        assert!(MIX_BAR_WIDTH >= 1180.0);
+    }
+    const {
+        assert!(MIX_BAR_HEIGHT >= 120.0);
+    }
     // Horizontal Mix Bar sections in Dual mode:
     // Amps (28..148) | Blend (200..522) | Mic+Res (556..762) | MicType (790..936) | Cabs+Out (994..1132)
     in_a_row(&[
