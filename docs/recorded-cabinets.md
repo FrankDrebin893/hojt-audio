@@ -120,8 +120,11 @@ The alternative is designed cabinets only, which ends milestone B at this screen
 As the spec recommends: new built-in cabinets with new ids at the end of `SPEAKERS`, under names of our own, never in
 place of an existing one; the files as data in `assets/`, decoded into the same `CabIr` as the designed ones; the
 amps' own cabinets stay synthetic. It needs a spec and an approval of its own, and an ADR, and these change with it:
-the lines that call the amp, its cabinets among it, our own designs: the one on the built-in cabinets in
-`plugins/amp/notes/cabinets.md`, the opening of `plugins/amp/CLAUDE.md`, and ADR 0004's title.
+every line that calls the amp or its cabinets our own design. Find them with
+`git grep -n -i "own design\|designs of"`; on 2026-11-30 the ones that would stop being true are on the public page
+(`site/dsp/index.html`, which changes with the release), in `plugins/README.md`, `plugins/amp/CLAUDE.md`,
+`plugins/amp/notes/cabinets.md`, `plugins/amp/tests/rules.rs` (its doc comment and failure message) and ADR 0004's
+title. `README.md` speaks of the amps, which stay our own.
 
 ### NOTICE.md draft
 
