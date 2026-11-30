@@ -36,8 +36,8 @@ site's short form. Cabinets, speakers and microphones are not named here (ADR 00
 | A6 | https://freesound.org/s/616702/ | A, speaker kind 2 | 48 kHz, 24 bit, mono | 1.196 s | 168.3 KB |
 | B1 | https://freesound.org/s/507167/ | B | 96 kHz, 24 bit, mono | 0.500 s | 141.3 KB |
 
-So there are seven files but only two cabinets. A is a cabinet of four speakers of two kinds; what B holds, its page does
-not say.
+So there are seven files but only two cabinets. A is a cabinet of four speakers (the count is read off its model's name, which
+the uploader gives) of two kinds; what B holds, its page does not say.
 
 ## Screened out, or not readable
 
@@ -60,6 +60,8 @@ To check the screen again:
   which only B1 was opened, so there may be more.
 - The community library's forum post: https://www.kvraudio.com/forum/viewtopic.php?t=529289. The archive:
   https://musical-artifacts.com/artifacts?formats=wav&tags=guitar,impulse+response.
+- No download step in CI was tried for the two sources that could not be read: neither is on the shortlist, and a
+  forum sentence or an unread archive adds no candidate until its licence can be read.
 - The two code repositories are not linked: their addresses hold a person's account name.
 
 ## What is out of reach, and what to bring
@@ -78,7 +80,6 @@ report is measured against the same ones.
 
 The two dry guitar recordings the commands read, `bench/di/di_clean.wav` and `di_metal.wav`, are gitignored: they are on
 the machine the amps were tuned on. On another, any dry mono 48 kHz recording of clean and of high-gain playing does.
-
 
 ```bash
 cargo build -p amp --bin amp_bench --profile optimised
@@ -119,8 +120,8 @@ The alternative is designed cabinets only, which ends milestone B at this screen
 As the spec recommends: new built-in cabinets with new ids at the end of `SPEAKERS`, under names of our own, never in
 place of an existing one; the files as data in `assets/`, decoded into the same `CabIr` as the designed ones; the
 amps' own cabinets stay synthetic. It needs a spec and an approval of its own, and an ADR, and these change with it:
-the sentence in `plugins/amp/notes/cabinets.md` and the `SPEAKERS` doc that calls the built-in cabinets our own
-designs, and ADR 0004's.
+the lines that call the amp, its cabinets among it, our own designs: the one on the built-in cabinets in
+`plugins/amp/notes/cabinets.md`, the opening of `plugins/amp/CLAUDE.md`, and ADR 0004's title.
 
 ### NOTICE.md draft
 
