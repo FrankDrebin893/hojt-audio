@@ -43,3 +43,8 @@ python tools/amp_opt/optimize.py run --amp thunder --cases bench/cases_thunder.j
 ```
 
 Outputs `best_overrides.txt`, `report.md`, and loudness-matched `01_reference.wav` / `02_before.wav` / `03_after.wav` in `bench/runs/`.
+
+## A built-in cabinet
+
+`--speaker <id>` (with `diagnose`, or `run --mode cab`) plays that built-in cabinet in place of the amp's own, as
+the plugin does, and `run` tunes its constants. See `plugins/amp/notes/cabinets.md` for how far to trust a result.

@@ -1,6 +1,6 @@
 //! Offline rendering and model-override helpers for benchmarking and tuning amp DSP.
 
-use crate::amp::model::{Amp, AmpModel, MAX_STAGES};
+use crate::amp::model::{speaker_index, Amp, AmpModel, MAX_STAGES, SPEAKERS};
 use crate::amp::poweramp::PowerAmp;
 use crate::amp::preamp::Preamp;
 use crate::amp::tonestack::{ToneCurve, ToneStack};
@@ -49,6 +49,17 @@ impl Default for RenderConfig {
 /// Finds an amp by its display name (case-insensitive).
 pub fn parse_amp_name(name: &str) -> Option<Amp> {
     Amp::ALL.iter().copied().find(|amp| amp.model().name.eq_ignore_ascii_case(name))
+}
+
+/// Puts the built-in cabinet with this id in place of the amp's own, as the chain does
+/// for the cabinet choice `speaker:<id>`. Overrides applied after this tune that cabinet
+pub fn use_speaker(model: &mut AmpModel, id: &str) -> Result<(), String> {
+    let index = speaker_index(id).ok_or_else(|| {
+        let known: Vec<&str> = SPEAKERS.iter().map(|speaker| speaker.id).collect();
+        format!("unknown speaker '{id}' (one of: {})", known.join(", "))
+    })?;
+    model.cab = SPEAKERS[index].cab;
+    Ok(())
 }
 
 fn fmt_opt(value: Option<f32>) -> String {

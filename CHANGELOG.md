@@ -21,8 +21,11 @@ GitHub release.
 - Glow, Song, Crack and Spark have a small retune: a touch more top end and air, most on Crack and Song, and slightly
   leaner low mids on Song, Crack and Spark. The Gain
   dial clips as before, and each is as loud as before, within 1 LU
+- The built-in cabinets are a little tighter: less box between 200 and 450 Hz, and less boom under 150 Hz, on most of them. 1X15 DEEP and FULL RANGE are as they were. Each is as loud as before, within 1 LU. The amps' own
+  cabinets are unchanged
 - Rumble, Sharp and Edge are tighter under the preamp (a steeper low cut in front of the clipping) and have a small
-  retune with a touch more top end. Rumble has a little less under 100 Hz. Each is as loud as before, within 1 LU
+  retune with a touch more top end. Rumble has a little less under 100 Hz
+  and Edge a little more. Each is as loud as before, within 1 LU
 - Wood and Snap keep the notes of a chord further apart. For two held notes at the level a guitar is recorded at,
   their preamps add next to nothing between them: Wood stays that way at every Gain, Snap up to Gain 5, above which
   its power stage starts to round off, still much less than before. Wood's tone controls now sit in front of its

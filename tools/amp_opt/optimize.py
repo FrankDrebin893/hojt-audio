@@ -49,6 +49,7 @@ def run_amp_bench(
     *,
     ir_path: Path | None = None,
     cab_off: bool = False,
+    speaker: str | None = None,
     overrides_path: Path | None = None,
     in_gain_db: float = 0.0,
     gain: float = 0.5,
@@ -85,14 +86,19 @@ def run_amp_bench(
         cmd.append("--cab-off")
     elif ir_path is not None:
         cmd.extend(["--ir", str(ir_path)])
+    if speaker is not None:
+        cmd.extend(["--speaker", speaker])
     if overrides_path is not None:
         cmd.extend(["--overrides", str(overrides_path)])
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
 
 
-def dump_model(exe: Path, amp_name: str) -> dict[str, str]:
+def dump_model(exe: Path, amp_name: str, speaker: str | None = None) -> dict[str, str]:
+    cmd = [str(exe), "--amp", amp_name, "--dump-model"]
+    if speaker is not None:
+        cmd.extend(["--speaker", speaker])
     res = subprocess.run(
-        [str(exe), "--amp", amp_name, "--dump-model"],
+        cmd,
         check=True,
         capture_output=True,
         text=True,
@@ -253,7 +259,8 @@ def cmd_diagnose(args: argparse.Namespace) -> None:
     ov_path = Path(args.overrides) if args.overrides else None
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    out_dir = REPO_ROOT / "bench" / "runs" / f"{ts}_diagnose_{args.amp.lower()}"
+    tag = f"_{args.speaker}" if args.speaker else ""
+    out_dir = REPO_ROOT / "bench" / "runs" / f"{ts}_diagnose_{args.amp.lower()}{tag}"
     out_dir.mkdir(parents=True, exist_ok=True)
     raw_cand = out_dir / "_raw_candidate.wav"
 
@@ -264,6 +271,7 @@ def cmd_diagnose(args: argparse.Namespace) -> None:
         raw_cand,
         ir_path=ir_path,
         cab_off=args.cab_off,
+        speaker=args.speaker,
         overrides_path=ov_path,
         in_gain_db=args.in_gain_db,
         gain=args.gain,
@@ -292,12 +300,14 @@ def cmd_diagnose(args: argparse.Namespace) -> None:
 
 
 def cmd_run(args: argparse.Namespace) -> None:
+    if args.speaker and args.mode != "cab":
+        raise ValueError("--speaker tunes a built-in cabinet: use it with --mode cab")
     exe = find_or_build_bench()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     if not cases:
         raise ValueError("cases JSON must contain at least one case")
 
-    base_kv = dump_model(exe, args.amp)
+    base_kv = dump_model(exe, args.amp, args.speaker)
     base_prefix = ""
     base_ov_path = Path(args.base_overrides) if args.base_overrides else None
     if base_ov_path is not None:
@@ -314,7 +324,9 @@ def cmd_run(args: argparse.Namespace) -> None:
     loaded_refs: list[tuple[np.ndarray, int]] = [read_mono_wav(c["ref"]) for c in cases]
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    out_dir = REPO_ROOT / "bench" / "runs" / f"{ts}_opt_{args.amp.lower()}"
+    # Runs of several speakers through one amp may start in the same second
+    tag = f"_{args.speaker}" if args.speaker else ""
+    out_dir = REPO_ROOT / "bench" / "runs" / f"{ts}_opt_{args.amp.lower()}{tag}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -334,6 +346,7 @@ def cmd_run(args: argparse.Namespace) -> None:
                     tmp_wav,
                     ir_path=ir_p,
                     cab_off=bool(case.get("cab_off", False)),
+                    speaker=args.speaker,
                     overrides_path=ov_file,
                     in_gain_db=float(case.get("in_gain_db", 0.0)),
                     gain=float(case.get("gain", 0.5)),
@@ -403,6 +416,7 @@ def cmd_run(args: argparse.Namespace) -> None:
             kwargs = dict(
                 ir_path=ir_p,
                 cab_off=bool(case.get("cab_off", False)),
+                speaker=args.speaker,
                 in_gain_db=float(case.get("in_gain_db", 0.0)),
                 gain=float(case.get("gain", 0.5)),
                 bass=float(case.get("bass", 0.5)),
@@ -450,6 +464,7 @@ def build_parser() -> argparse.ArgumentParser:
     diag.add_argument("--ref", required=True)
     diag.add_argument("--ir")
     diag.add_argument("--cab-off", action="store_true")
+    diag.add_argument("--speaker", help="Play this built-in cabinet (its id) instead of the amp's own")
     diag.add_argument("--overrides")
     diag.add_argument("--in-gain-db", type=float, default=0.0)
     diag.add_argument("--gain", type=float, default=0.5)
@@ -462,6 +477,7 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="Run CMA-ES optimization across a JSON list of cases")
     run.add_argument("--amp", required=True)
     run.add_argument("--cases", required=True, help="Path to JSON array of case dicts")
+    run.add_argument("--speaker", help="Tune this built-in cabinet (its id); needs --mode cab")
     run.add_argument("--mode", choices=["head", "cab", "all"], default="head")
     run.add_argument("--voice", choices=["default", "clean", "crunch"], default="default")
     run.add_argument("--base-overrides", help="Optional fixed base overrides file")

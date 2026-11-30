@@ -5941,6 +5941,29 @@ fn through_speaker(amp: Amp, gain: f32, speaker: usize, input: &[f32], rate: f32
     run_blocks(&mut chain, &with_amp(amp, gain), input, BLOCK)
 }
 
+#[test]
+fn test_the_bench_plays_a_built_in_cabinet_as_the_chain_does() {
+    // What the tuning bench renders with --speaker is the chain's own sound through that
+    // cabinet, to the bit, so a cabinet tuned on the bench is the cabinet a player hears
+    let input = &guitar_di(SAMPLE_RATE)[..24_000];
+    let settings = AmpSettings { gate_on: false, ..with_amp(Amp::Clear, 0.5) };
+    let dials = crate::bench::RenderConfig::default();
+    for (index, speaker) in SPEAKERS.iter().enumerate() {
+        let mut model = *Amp::Clear.model();
+        crate::bench::use_speaker(&mut model, speaker.id).unwrap();
+        let bench = crate::bench::render_buffer(input, SAMPLE_RATE, &model, &dials).unwrap();
+        let mut chain = new_chain(SAMPLE_RATE);
+        chain.cab_stage().offer_speaker(index, SAMPLE_RATE);
+        let heard = run_blocks(&mut chain, &settings, input, BLOCK);
+        let apart = bench.iter().zip(&heard).position(|(a, b)| a.to_bits() != b.to_bits());
+        assert_eq!(apart, None, "{}: apart from sample {apart:?}", speaker.id);
+    }
+    let mut model = *Amp::Clear.model();
+    let error = crate::bench::use_speaker(&mut model, "9x9-nothing").unwrap_err();
+    assert!(error.contains("unknown speaker"), "{error}");
+    assert!(model.cab == Amp::Clear.model().cab);
+}
+
 /// Prints how far apart the built-in cabinets are: the level of each octave band of a
 /// guitar through Clear (clean) and Thunder (high gain) and each cabinet, against the
 /// whole, and for each pair the largest and the average difference across the bands:

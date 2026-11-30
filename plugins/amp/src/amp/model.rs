@@ -249,7 +249,7 @@ pub const FULL_RANGE_ID: &str = "full-range";
 /// and an early top. Small and old-fashioned, for blues and a cutting lead
 const SMALL_CAB: CabModel = CabModel {
     resonance_hz: 150.0,
-    resonance_q: 0.8,
+    resonance_q: 0.7,
     body: [700.0, 0.9, 5.0],
     dip: [1500.0, 1.2, -3.0],
     bite: [2500.0, 1.0, 4.0],
@@ -266,9 +266,9 @@ const SMALL_CAB: CabModel = CabModel {
 /// and a glassy top that reaches high. Clean and airy
 const OPEN_ONE_CAB: CabModel = CabModel {
     resonance_hz: 90.0,
-    resonance_q: 0.7,
-    body: [200.0, 0.8, -1.5],
-    dip: [650.0, 1.0, -1.5],
+    resonance_q: 0.62,
+    body: [200.0, 0.8, -2.5],
+    dip: [650.0, 1.0, -2.25],
     bite: [3600.0, 0.6, 5.0],
     rolloff_hz: 6600.0,
     air_ratio: 1.15,
@@ -283,9 +283,9 @@ const OPEN_ONE_CAB: CabModel = CabModel {
 /// chime lower down than one 12". Full and sweet
 const OPEN_TWO_CAB: CabModel = CabModel {
     resonance_hz: 95.0,
-    resonance_q: 1.4,
-    body: [250.0, 0.8, 3.0],
-    dip: [600.0, 1.0, -2.0],
+    resonance_q: 1.23,
+    body: [250.0, 0.8, 2.0],
+    dip: [600.0, 1.0, -2.75],
     bite: [2200.0, 1.0, 5.0],
     rolloff_hz: 5200.0,
     air_ratio: 1.5,
@@ -300,9 +300,9 @@ const OPEN_TWO_CAB: CabModel = CabModel {
 /// Sparkle for clean playing, snap for funk
 const CRISP_CAB: CabModel = CabModel {
     resonance_hz: 120.0,
-    resonance_q: 1.0,
-    body: [180.0, 1.0, 0.0],
-    dip: [480.0, 0.8, -9.0],
+    resonance_q: 0.88,
+    body: [180.0, 1.0, -1.0],
+    dip: [480.0, 0.8, -9.75],
     bite: [3000.0, 0.8, 8.0],
     rolloff_hz: 6200.0,
     air_ratio: 1.2,
@@ -317,8 +317,8 @@ const CRISP_CAB: CabModel = CabModel {
 /// a honk around 1.6 kHz with the top rolled off early. Classic rock
 const MID_CAB: CabModel = CabModel {
     resonance_hz: 100.0,
-    resonance_q: 1.5,
-    body: [300.0, 0.8, 3.0],
+    resonance_q: 1.32,
+    body: [300.0, 0.8, 2.0],
     dip: [700.0, 1.2, -2.0],
     bite: [1600.0, 1.0, 8.0],
     rolloff_hz: 4000.0,
@@ -334,8 +334,8 @@ const MID_CAB: CabModel = CabModel {
 /// and a sharp edge at 3.3 kHz. For a lot of gain
 const TIGHT_CAB: CabModel = CabModel {
     resonance_hz: 120.0,
-    resonance_q: 1.45,
-    body: [180.0, 0.8, 3.0],
+    resonance_q: 1.28,
+    body: [180.0, 0.8, 2.0],
     dip: [800.0, 1.0, -6.0],
     bite: [3300.0, 1.0, 7.0],
     rolloff_hz: 5200.0,
@@ -368,7 +368,7 @@ const DEEP_CAB: CabModel = CabModel {
 /// top that stops early. Tiny and lo-fi, for a radio-like lead
 const TINY_CAB: CabModel = CabModel {
     resonance_hz: 220.0,
-    resonance_q: 0.7,
+    resonance_q: 0.62,
     body: [900.0, 0.9, 5.0],
     dip: [2000.0, 1.2, -4.0],
     bite: [3000.0, 1.0, 2.0],
@@ -385,8 +385,8 @@ const TINY_CAB: CabModel = CabModel {
 /// mids scooped out and a bright sizzle at 3.7 kHz. Punchy and cutting
 const PUNCH_CAB: CabModel = CabModel {
     resonance_hz: 105.0,
-    resonance_q: 1.5,
-    body: [350.0, 0.8, 7.0],
+    resonance_q: 1.32,
+    body: [350.0, 0.8, 6.0],
     dip: [1800.0, 1.0, -6.0],
     bite: [3700.0, 0.8, 6.0],
     rolloff_hz: 6200.0,
@@ -402,9 +402,9 @@ const PUNCH_CAB: CabModel = CabModel {
 /// dark top. Heavy and wide
 const HEAVY_CAB: CabModel = CabModel {
     resonance_hz: 80.0,
-    resonance_q: 1.2,
-    body: [150.0, 0.8, 6.0],
-    dip: [600.0, 1.0, -2.0],
+    resonance_q: 1.06,
+    body: [150.0, 0.8, 5.0],
+    dip: [600.0, 1.0, -2.75],
     bite: [1300.0, 1.0, 6.0],
     rolloff_hz: 3000.0,
     air_ratio: 1.8,
@@ -415,14 +415,14 @@ const HEAVY_CAB: CabModel = CabModel {
     ir_ms: 10.0,
 };
 
-/// One 12" speaker in an open back, voiced for clear notes: a lean low end (6 dB down at
+/// One 12" speaker in an open back, voiced for clear notes: a lean low end (7.5 dB down at
 /// 120 Hz), the low mids, where a chord turns to mud, held back, the pick's edge around
 /// 2.2 kHz well forward and a top that stays open to 8 kHz. Wiry and bright, for a
 /// single-coil bridge pickup played clean
 const CLEAR_CAB: CabModel = CabModel {
     resonance_hz: 130.0,
-    resonance_q: 0.8,
-    body: [300.0, 0.7, -2.0],
+    resonance_q: 0.7,
+    body: [300.0, 0.7, -3.0],
     dip: [800.0, 1.0, -1.0],
     bite: [2200.0, 0.6, 7.5],
     rolloff_hz: 7800.0,
@@ -440,7 +440,7 @@ const CLEAR_CAB: CabModel = CabModel {
 const SNAP_CAB: CabModel = CabModel {
     resonance_hz: 160.0,
     resonance_q: 0.75,
-    body: [400.0, 0.8, -2.0],
+    body: [400.0, 0.8, -3.0],
     dip: [800.0, 1.2, -1.0],
     bite: [1300.0, 0.9, 7.0],
     rolloff_hz: 5500.0,
@@ -457,9 +457,9 @@ const SNAP_CAB: CabModel = CabModel {
 /// and wide, for clean chords that ring
 const CHIME_CAB: CabModel = CabModel {
     resonance_hz: 88.0,
-    resonance_q: 1.1,
-    body: [150.0, 0.8, 2.0],
-    dip: [380.0, 1.0, -4.5],
+    resonance_q: 0.97,
+    body: [150.0, 0.8, 1.0],
+    dip: [380.0, 1.0, -5.25],
     bite: [3800.0, 0.8, 6.0],
     rolloff_hz: 7600.0,
     air_ratio: 1.15,
@@ -642,7 +642,7 @@ const SHARP_CAB: CabModel = CabModel {
 };
 
 /// Edge's own: two 12" speakers in a closed box, a looser low end than Sharp's, the mids
-/// left in and a hard bite at 2.4 kHz with the top let through
+/// left in and a hard bite at 2.5 kHz with the top let through
 const EDGE_CAB: CabModel = CabModel {
     resonance_hz: 95.3,
     resonance_q: 1.23,
