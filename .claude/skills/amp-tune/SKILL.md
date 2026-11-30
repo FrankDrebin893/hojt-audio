@@ -46,4 +46,11 @@ reference renders instead of relying solely on synthetic sine-wave metrics.
    - Never add real maker/trademark names or per-amp `match amp` branches; verify with:
      `cargo test -p amp --test rules`
    - Rebuild `amp_bench --profile optimised` and run `diagnose` with no `--overrides` to verify baked output.
+   - Every constant you change must affect the sound. A filter still at 0 dB after baking keeps its old frequency
+     and Q, and a field the amp's topology does not read keeps its old value.
+   - Compare local reports before and after with `--test-threads=1`, and read the whole diff before saying what differs.
+   - Check each claim in the changelog line and the description against the final before/after report rows of every amp
+     or cabinet it covers, including rows that move the opposite way.
+   - Search `plugins/amp/` (comments, `CLAUDE.md`, `notes/`) and `CHANGELOG.md` for each changed value and band, and
+     update every stale mention.
    - Present the loudness-matched A/B folder in `bench/runs/` (`01_reference.wav` vs `02_baseline.wav`) for ear sign-off. If the ear catches a flaw parameter tuning cannot fix (e.g., chord mud from IMD, loose lows, missing sustain), inspect the envelope/band residuals and add a targeted structural DSP primitive before re-running.

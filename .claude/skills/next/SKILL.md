@@ -150,7 +150,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      fixes them, runs its gates and pushes. Then a **new** reviewer session looks again, fresh
      again, until the verdict is `accept`. Nothing merges with a finding open. A finding that goes
      against the spec is asked on the issue instead
-   - **Accept**: turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
+   - **Accept**: a finding listed beside `Verdict: accept`, blocking or not, is open: handle it as under
+     Revise first. With none open, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
      `gh pr merge <pr> --auto --squash`) and tell Rasmus in a line what to listen to or look at,
      which the builder names. Never merge by hand. If the builder names something only
      he can do (a look, or a milestone that waits on his pick), the issue
@@ -270,7 +271,8 @@ What every sub-session is asked to do, for issue `<n>`:
   pinned version (the hook does nothing without that variable)
 - Dependencies and toolchain: after adding or changing a dependency in any `Cargo.toml`, run `cargo update -p <package>
   --offline` before the first gate, or `--locked` fails on `Cargo.lock` (`scripts/check.sh` prints a hint when it does).
-  Format with `scripts/check.sh fmt`; any other direct `cargo clippy` or `cargo build` runs as `cargo +<version> ...`, `<version>`
+  Format with `scripts/check.sh fmt`; any other direct `cargo test`, `cargo clippy` or `cargo build` runs as
+  `cargo +<version> ...`, and the full gate as `RUSTUP_TOOLCHAIN=<version> scripts/check.sh`, `<version>`
   being the pin of `ci.yml`, read with `grep -o 'rust-toolchain@[0-9][0-9.]*' .github/workflows/ci.yml | head -1 | cut -d@ -f2`;
   never write the number into a skill
 - `cargo test` takes one filter before `--`; several go after it (`cargo test -p amp --lib -- a b c`)
