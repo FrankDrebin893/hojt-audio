@@ -356,7 +356,7 @@ impl Preamp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::amp::model::Amp;
+    use crate::amp::model::{Amp, AmpTopology};
     use crate::test_util::{fit_partials, harmonics_of, peak, rms, sine, to_db};
 
     const SAMPLE_RATE: f32 = 192_000.0;
@@ -386,7 +386,10 @@ mod tests {
         for amp in Amp::ALL {
             let (low, centre, full) =
                 (distortion(amp, 0.0), distortion(amp, 0.5), distortion(amp, 1.0));
-            if amp != Amp::Clear {
+            // The clean topology's stages are straight lines at this level, at any Gain
+            if amp.model().topology == AmpTopology::CleanAcoustic {
+                assert!(centre < -40.0, "{amp:?}: {centre:.1} dB at gain 5");
+            } else {
                 assert!(
                     centre > low,
                     "{:?}: {:.1} dB at gain 0, {:.1} dB at gain 5",
