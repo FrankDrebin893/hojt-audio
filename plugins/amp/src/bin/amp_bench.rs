@@ -1,6 +1,6 @@
 use amp::bench::{
-    apply_overrides, dump_model, parse_amp_name, read_mono_wav, render_buffer, write_mono_wav,
-    RenderConfig,
+    apply_overrides, dump_model, parse_amp_name, read_mono_wav, render_buffer, use_speaker,
+    write_mono_wav, RenderConfig,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -11,6 +11,7 @@ fn print_usage() {
          Options:\n\
          \x20 --ir <cab.wav>          Use external cabinet IR\n\
          \x20 --cab-off               Bypass cabinet section\n\
+         \x20 --speaker <id>          Play a built-in cabinet instead of the amp's own\n\
          \x20 --overrides <file.txt>  Apply key=value AmpModel overrides\n\
          \x20 --in-gain-db <f32>      Input trim in dB (default 0.0)\n\
          \x20 --gain <f32>            Gain dial 0..1 (default 0.5)\n\
@@ -38,6 +39,7 @@ fn run() -> Result<(), String> {
     let mut di_path: Option<PathBuf> = None;
     let mut out_path: Option<PathBuf> = None;
     let mut overrides_path: Option<PathBuf> = None;
+    let mut speaker: Option<String> = None;
     let mut cfg = RenderConfig::default();
 
     while let Some(arg) = args.next() {
@@ -52,6 +54,7 @@ fn run() -> Result<(), String> {
             "--out" => out_path = Some(PathBuf::from(next_arg(&mut args, "--out")?)),
             "--ir" => cfg.ir_path = Some(PathBuf::from(next_arg(&mut args, "--ir")?)),
             "--cab-off" => cfg.cab_off = true,
+            "--speaker" => speaker = Some(next_arg(&mut args, "--speaker")?),
             "--overrides" => {
                 overrides_path = Some(PathBuf::from(next_arg(&mut args, "--overrides")?));
             }
@@ -69,6 +72,12 @@ fn run() -> Result<(), String> {
     let amp_name = amp_name.ok_or_else(|| "missing --amp <name>".to_owned())?;
     let amp = parse_amp_name(&amp_name).ok_or_else(|| format!("unknown amp '{amp_name}'"))?;
     let mut model = *amp.model();
+    if let Some(id) = &speaker {
+        if cfg.cab_off || cfg.ir_path.is_some() {
+            return Err("--speaker cannot be combined with --cab-off or --ir".to_owned());
+        }
+        use_speaker(&mut model, id)?;
+    }
 
     if let Some(path) = &overrides_path {
         let text = std::fs::read_to_string(path)

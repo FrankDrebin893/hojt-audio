@@ -10,7 +10,7 @@ with its own cabinet: Clear (clean, glassy), Roar (mid-forward crunch), Thunder 
 gain), Glow (warm edge of breakup, between Clear and Roar), Song (a smooth, compressed singing
 lead), Rumble (a big, loose, dark amp with the low end let through), and, from #263, Crack (thick,
 warm, slightly woolly mid-gain), Spark (its bright, chimey cousin), Sharp (crisp, tight modern high
-gain with a bite at 3 kHz and deep sag) and Edge (dense, hot-rodded high gain, looser low end),
+gain with a bite at 3.6 kHz and deep sag) and Edge (dense, hot-rodded high gain, looser low end),
 Wood (#400: an electric guitar made to sound acoustic, its "cabinet" the body of a guitar open to
 9 kHz, nothing clipping at the reference level up to Gain 7.5; `wood_report` and
 `chain/tests/acoustic.rs`) and Snap (#413: clean with a snap, bright, tight and quick, whose power
