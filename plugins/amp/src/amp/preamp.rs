@@ -356,7 +356,7 @@ impl Preamp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::amp::model::Amp;
+    use crate::amp::model::{Amp, AmpTopology};
     use crate::test_util::{fit_partials, harmonics_of, peak, rms, sine, to_db};
 
     const SAMPLE_RATE: f32 = 192_000.0;
@@ -386,7 +386,13 @@ mod tests {
         for amp in Amp::ALL {
             let (low, centre, full) =
                 (distortion(amp, 0.0), distortion(amp, 0.5), distortion(amp, 1.0));
-            if amp != Amp::Clear {
+            // The clean topology's stages hardly bend at any Gain, even for this tone, which
+            // is hotter than the reference level
+            if amp.model().topology == AmpTopology::CleanAcoustic {
+                for (dial, held) in [(0, low), (5, centre), (10, full)] {
+                    assert!(held < -40.0, "{amp:?}: {held:.1} dB at gain {dial}");
+                }
+            } else {
                 assert!(
                     centre > low,
                     "{:?}: {:.1} dB at gain 0, {:.1} dB at gain 5",

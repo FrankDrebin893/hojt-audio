@@ -9,5 +9,7 @@ nul
 *.new.png
 *.diff.png
 *.old.png
-/bench/
+# The tuning audio and its runs stay on the machine; the case files are kept
+/bench/*
+!/bench/cases/
 __pycache__/

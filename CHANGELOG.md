@@ -18,6 +18,11 @@ GitHub release.
 
 ### Guitar Amp
 
+- Wood and Snap keep the notes of a chord further apart. For two held notes at the level a guitar is recorded at,
+  their preamps add next to nothing between them: Wood stays that way at every Gain, Snap up to Gain 5, above which
+  its power stage starts to round off, still much less than before. Wood's tone controls now sit in front of its
+  preamp, as Clear's do. Their tone moved a little: Snap is a touch brighter with less around 200 Hz, Wood's low
+  mids are slightly leaner. Both are as loud as before, within half a LU
 - The Drive pedal has a voicing, a host parameter "Drive Voicing" with three positions: Soft (the pedal as it was, and
   the default, so no preset or project sounds different), Hard (a sharper knee and a firmer ceiling) and Asymmetric (the
   two halves of the wave clip at different levels, for even harmonics). Each is as loud as Soft. It has no control in
