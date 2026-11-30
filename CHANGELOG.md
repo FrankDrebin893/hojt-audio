@@ -18,6 +18,8 @@ GitHub release.
 
 ### Guitar Amp
 
+- Glow, Song, Crack and Spark have a small retune: a touch more top end and air, most on Crack and Song. The Gain
+  dial clips as before, and each is as loud as before, within 1 LU
 - Wood and Snap keep the notes of a chord further apart. For two held notes at the level a guitar is recorded at,
   their preamps add next to nothing between them: Wood stays that way at every Gain, Snap up to Gain 5, above which
   its power stage starts to round off, still much less than before. Wood's tone controls now sit in front of its
