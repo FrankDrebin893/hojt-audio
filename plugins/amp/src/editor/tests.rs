@@ -2390,7 +2390,7 @@ fn gap_plus(chain: &Chain, zone: crate::order::Zone, place: usize) -> Pos2 {
 
 /// How far the board is moved right to stand in the middle of a window `WINDOW_WIDTH` wide:
 /// a line narrower than the window is centred in it (`board::board`)
-#[cfg(target_os = "linux")]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests draw, and run on Linux alone
 fn board_offset(chain: &Chain) -> f32 {
     let line = Line::of_chain(chain);
     let fit = Fit::of(vec2(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32), line.width());
