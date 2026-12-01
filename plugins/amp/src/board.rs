@@ -693,7 +693,7 @@ fn draw_ortho_cable(painter: &Painter, points: &[Pos2]) {
     ));
 }
 
-/// Inter-tier orthogonal cables routed cleanly behind the Mix Console Bar and walnut shelf.
+/// Inter-tier orthogonal cables routed cleanly in two lanes behind the Mix Console Bar.
 fn rear_cables(
     painter: &Painter,
     board_window: Pos2,
@@ -704,6 +704,8 @@ fn rear_cables(
     let plug_y = board_window.y + PEDAL_TOP + PLUG_Y;
     let board_top = board_window.y + PEDAL_TOP - 28.0;
     let ch_y = ((jacks.mix_bar.bottom() + board_top) * 0.5).round();
+    let in_ch_y = ch_y - 7.0;
+    let out_ch_y = ch_y + 9.0;
 
     let before = shown.pieces[shown.stack - 1];
     let pre_x = board_window.x + lefts[before.key()] + before.width();
@@ -715,8 +717,8 @@ fn rear_cables(
         &[
             Pos2::new(pre_x, plug_y),
             Pos2::new(rise_x, plug_y),
-            Pos2::new(rise_x, ch_y),
-            Pos2::new(turn1_x, ch_y),
+            Pos2::new(rise_x, in_ch_y),
+            Pos2::new(turn1_x, in_ch_y),
             Pos2::new(turn1_x, jacks.inputs[0].y),
             Pos2::new(jacks.inputs[0].x - 86.0, jacks.inputs[0].y),
         ],
@@ -724,14 +726,19 @@ fn rear_cables(
 
     if jacks.lanes > 1 {
         let turn2_x = jacks.inputs[1].x - 116.0;
+        let split = Pos2::new(rise_x, in_ch_y);
         draw_ortho_cable(
             painter,
             &[
-                Pos2::new(turn2_x, ch_y),
+                split,
+                Pos2::new(turn2_x, in_ch_y),
                 Pos2::new(turn2_x, jacks.inputs[1].y),
                 Pos2::new(jacks.inputs[1].x - 86.0, jacks.inputs[1].y),
             ],
         );
+        // Metallic splitter junction showing the parallel Y-split into Amp 1 and Amp 2
+        painter.circle_filled(split, 5.5, theme::CHROME_DARK);
+        painter.circle_filled(split, 3.5, theme::CHROME);
     }
 
     if let Some(&after) = shown.pieces.get(shown.stack + 1) {
@@ -741,8 +748,8 @@ fn rear_cables(
             painter,
             &[
                 jacks.output,
-                Pos2::new(jacks.output.x, ch_y),
-                Pos2::new(drop_x, ch_y),
+                Pos2::new(jacks.output.x, out_ch_y),
+                Pos2::new(drop_x, out_ch_y),
                 Pos2::new(drop_x, plug_y),
                 Pos2::new(post_x, plug_y),
             ],

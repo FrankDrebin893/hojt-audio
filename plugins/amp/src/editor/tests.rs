@@ -3206,7 +3206,7 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
         }
         // The plate's output jack, in both
         let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT - 2.0 + SHELF_HEIGHT;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
@@ -3228,7 +3228,7 @@ fn test_the_blend_fader_is_there_with_two_amps_and_gone_with_one() {
         let setter = ParamSetter::new(&host);
         let (mut harness, _) = bank_harness(&params, &setter);
         let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT - 2.0 + SHELF_HEIGHT;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
