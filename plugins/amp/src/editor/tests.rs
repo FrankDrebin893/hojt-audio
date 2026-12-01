@@ -52,6 +52,18 @@ fn loop_shows(state: LoopState, length: u32, position: u32, capacity: u32) {
     test_looper().show_track(2, LoopState::Empty, false);
 }
 
+// The More lists the windows of this test draw: the plugin's own unless a test lists a kind that
+// has none yet, to draw the whole of the pattern (`with_more_lists`)
+#[cfg(target_os = "linux")]
+thread_local! {
+    static MORE: std::cell::Cell<more::MoreLists> = const { std::cell::Cell::new(more::SHIPPED) };
+}
+
+#[cfg(target_os = "linux")]
+fn test_more() -> more::MoreLists {
+    MORE.with(std::cell::Cell::get)
+}
+
 /// A view as the window has it after it opened: nothing open, the bank the params name
 fn fresh_view(params: &GuitarAmpParams, lamp_reading: &LampReading) -> View {
     View {
@@ -66,6 +78,7 @@ fn fresh_view(params: &GuitarAmpParams, lamp_reading: &LampReading) -> View {
         effects: None,
         drawer: None,
         midi_map: MidiMap::default(),
+        views: more::Views::default(),
     }
 }
 
@@ -163,6 +176,7 @@ fn harness_at_size<'a>(
             audio_host,
             update: &UpdateCheck::resting(params.update.clone()),
             audio: audio.as_ref(),
+            more: test_more(),
         };
         draw(ctx, setter, params, &mut view.borrow_mut(), &shared);
     })
@@ -222,6 +236,7 @@ fn test_the_window_keeps_each_widget_on_one_layer() {
                 audio_host: None,
                 update: &update,
                 audio: None,
+                more: more::SHIPPED,
             };
             window(ctx, &state, &setter, &params, &mut view.borrow_mut(), &shared);
         }
@@ -4247,4 +4262,324 @@ fn test_a_knob_waiting_for_a_controller_looks_as_it_did() {
             .contains(&suite_common::ui::learn::address(params.out_level.as_ptr())));
     })
     .snapshot("learn_waiting");
+}
+
+// The More side of a pedal (#480). No shipped pedal has a More list yet, so these tests give a
+// kind one (`list_drive_and_comp`) and draw the whole of the pattern with it: the icon, the plate
+// with its knobs, the miniature
+
+/// Puts the lists of a Drive (three controls) and a Comp (two) in the windows of this test, and
+/// takes them out again when it is dropped
+#[cfg(target_os = "linux")]
+struct ListedKinds;
+
+#[cfg(target_os = "linux")]
+impl Drop for ListedKinds {
+    fn drop(&mut self) {
+        MORE.with(|lists| lists.set(more::SHIPPED));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn list_drive_and_comp() -> ListedKinds {
+    fn count(kind: EffectKind) -> usize {
+        match kind {
+            EffectKind::Drive => 3,
+            EffectKind::Comp => 2,
+            _ => 0,
+        }
+    }
+    fn caption(kind: EffectKind, index: usize) -> &'static str {
+        match (kind, index) {
+            (EffectKind::Drive, 0) => "Voicing",
+            (EffectKind::Drive, 1) => "Cut",
+            (EffectKind::Drive, 2) => "Edge",
+            (EffectKind::Comp, 0) => "Attack",
+            (EffectKind::Comp, 1) => "Ratio",
+            _ => "More",
+        }
+    }
+    MORE.with(|lists| lists.set(more::MoreLists { count, caption }));
+    ListedKinds
+}
+
+/// The window of a zoom: the size at which the line is drawn at that zoom
+#[cfg(target_os = "linux")]
+fn window_at_zoom(zoom: f32) -> (u32, u32) {
+    ((STRIP_MIN_WIDTH * zoom) as u32 + 1, (WINDOW_HEIGHT as f32 * zoom) as u32 + 1)
+}
+
+/// A Drive and a Comp, and then a second of each: of each kind one stands on a slot of its
+/// own and the other on its pedal's own parameters, which have no More parameters yet. Returns
+/// the chain and the slots of the two that stand on a slot of their own
+#[cfg(target_os = "linux")]
+fn two_of_each() -> (Chain, u8, u8) {
+    use EffectKind::*;
+    let chain = chain_of(&[Drive, Drive, Comp, Comp], &[]);
+    let slot_of = |kind| {
+        chain
+            .blocks()
+            .iter()
+            .find(|&&block| block.kind == kind && !Chain::is_home(block))
+            .unwrap()
+            .slot
+    };
+    let slots = (slot_of(Drive), slot_of(Comp));
+    (chain, slots.0, slots.1)
+}
+
+/// Where the pedal on `slot` has its top centre, in the window's points at the zoom it is
+/// drawn at, from where its icon is drawn (None when it has no icon)
+#[cfg(target_os = "linux")]
+fn pedal_top(harness: &Harness, slot: u8) -> Option<Pos2> {
+    let icon = harness.ctx.read_response(Id::new(("more-icon", slot)))?;
+    Some(screen(harness, icon.rect.center() - more::MORE_ICON))
+}
+
+/// A point of the rig's layer in the window's points
+#[cfg(target_os = "linux")]
+fn screen(harness: &Harness, at: Pos2) -> Pos2 {
+    harness.ctx.layer_transform_to_global(ui::rig_layer()).map_or(at, |to_window| to_window * at)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_no_more_list_has_no_icon() {
+    let params = GuitarAmpParams::default();
+    params.chain.put(sixteen_blocks());
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
+    let chain = params.chain.get();
+    assert_eq!(chain.blocks().len(), 16);
+    for block in chain.blocks() {
+        assert!(pedal_top(&harness, block.slot).is_none(), "{:?} shows an icon", block.kind);
+        assert!(harness.ctx.read_response(Id::new(("more-plate", block.slot))).is_none());
+    }
+}
+
+// With a list the icon is on the pedal, but not on the one that stands on its own parameters
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_a_more_list_has_the_icon() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, ..) = two_of_each();
+    let blocks = chain.blocks().to_vec();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
+    for block in blocks {
+        let wanted = !Chain::is_home(block);
+        assert_eq!(pedal_top(&harness, block.slot).is_some(), wanted, "{block:?}");
+    }
+}
+
+// The icon's hit area is inside its pedal and wide enough at the zooms the window may have
+#[test]
+fn test_the_more_icons_hit_area_stays_inside_the_pedal_at_minimum_zoom() {
+    let pedal = Rect::from_min_size(Pos2::ZERO, vec2(PEDAL_WIDTH, PEDAL_HEIGHT));
+    let top = pedal.center_top();
+    let hit = more::icon_hit(top);
+    assert!(pedal.contains_rect(hit), "{hit:?} is not inside {pedal:?}");
+    for zoom in [0.5, MIN_ZOOM, 1.0] {
+        let pixels = hit.width() * zoom;
+        assert!(pixels >= 21.0 && hit.height() * zoom >= 21.0, "{pixels} pixels at {zoom}");
+    }
+    // Clear of the footswitch beside it, and under the plate
+    assert!(hit.right() <= top.x - SWITCH, "the hit area reaches the footswitch");
+    assert!(hit.top() >= more::plate_rect(top).bottom(), "the hit area is under the plate");
+    // The plate is inside the face and over no part of the switch's row
+    assert!(pedal.contains_rect(more::plate_rect(top)));
+    assert!(more::plate_rect(top).bottom() <= top.y + PEDAL_SWITCH.y - SWITCH);
+    // Under the tapes of a trio's upper knobs, which reach 140
+    assert!(more::plate_rect(top).top() >= top.y + TRIO_KNOBS[0].y + more::MORE_TAPE_REACH);
+}
+
+// Every knob of a plate has the room of its scale and its tape on the plate, whatever it holds
+#[test]
+fn test_the_knobs_of_the_plate_stand_on_it() {
+    let plate = more::plate_rect(Pos2::ZERO);
+    let reach = more::MORE_KNOB_RADIUS + TICKS;
+    for count in 1..=crate::slots::MORE_KNOBS {
+        let places = more::knob_places(count);
+        assert_eq!(places.len(), count);
+        for (index, place) in places.iter().enumerate() {
+            let scale = Rect::from_center_size(Pos2::ZERO + *place, Vec2::splat(2.0 * reach));
+            assert!(plate.contains_rect(scale), "{count} knobs: the scale of knob {index}");
+            assert!(
+                place.y + more::MORE_TAPE_REACH <= plate.bottom(),
+                "the tape runs off the plate"
+            );
+            if index > 0 {
+                assert!(place.x - places[index - 1].x >= 2.0 * reach - 8.0, "{count}: too close");
+            }
+        }
+    }
+}
+
+// Every pedal opens on its face, and a pedal's view does not outlive its place in the chain
+#[test]
+fn test_the_views_open_on_the_face_and_end_with_the_block() {
+    use EffectKind::*;
+    let none = more::Views::default();
+    assert!((0..crate::slots::MAX_SLOTS as u8).all(|slot| none.of(slot) == more::PedalView::Face));
+    let chain = chain_of(&[Drive, Drive], &[Comp]);
+    let slots: Vec<u8> = chain.blocks().iter().map(|block| block.slot).collect();
+    let turned = none.turned(slots[1]);
+    assert_eq!(turned.of(slots[1]), more::PedalView::More);
+    assert_eq!(turned.of(slots[0]), more::PedalView::Face);
+    assert_eq!(turned.turned(slots[1]), none, "a second click turns it back");
+    assert_eq!(turned.kept_for(&chain), turned);
+    let mut shorter = chain;
+    shorter.remove(slots[1]);
+    assert_eq!(
+        turned.kept_for(&shorter),
+        none,
+        "a pedal taken out opens on its face when it returns"
+    );
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_more_icon_raises_the_plate_and_takes_it_down_again() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, comp) = two_of_each();
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    assert_eq!(view.borrow().views, more::Views::default(), "the window opens on every face");
+    let icon = |harness: &Harness, slot| {
+        let rect = harness.ctx.read_response(Id::new(("more-icon", slot))).unwrap().rect;
+        screen(harness, rect.center())
+    };
+    let plate = |harness: &Harness, slot| {
+        harness.ctx.read_response(Id::new(("more-plate", slot))).is_some()
+    };
+    assert!(!plate(&harness, drive));
+
+    let at = icon(&harness, drive);
+    click(&mut harness, at);
+    assert_eq!(view.borrow().views.of(drive), more::PedalView::More);
+    assert_eq!(view.borrow().views.of(comp), more::PedalView::Face, "only that pedal turns");
+    assert!(plate(&harness, drive), "the plate is drawn in the frame the click asked for");
+    assert!(!plate(&harness, comp));
+
+    // The plate's knobs answer; the face's knob under it does not
+    let top = pedal_top(&harness, drive).unwrap();
+    let level = params.slot(drive as usize).k3.as_ptr();
+    let voicing = params.more_of_slot(drive as usize).m1.as_ptr();
+    let touched = |ptr: ParamPtr| host.set.lock().unwrap().iter().any(|&(set, _)| set == ptr);
+    let [first, ..] = more::knob_places(3)[..] else { unreachable!() };
+    drag(&mut harness, top + first, top + first + vec2(0.0, -30.0));
+    assert!(touched(voicing), "the More knob did not turn");
+    drag(&mut harness, top + TRIO_KNOBS[2], top + TRIO_KNOBS[2] + vec2(0.0, -30.0));
+    assert!(!touched(level), "the Level knob answered under the plate");
+
+    let at = icon(&harness, drive);
+    click(&mut harness, at);
+    assert_eq!(view.borrow().views.of(drive), more::PedalView::Face);
+    assert!(!plate(&harness, drive));
+    drag(&mut harness, top + TRIO_KNOBS[2], top + TRIO_KNOBS[2] + vec2(0.0, -30.0));
+    assert!(touched(level), "the Level knob is back with the plate down");
+}
+
+// A pedal taken out while it shows its More side opens on its face when it returns
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_window_forgets_the_view_of_a_pedal_that_left_the_line() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive);
+    harness.run_ok();
+    assert_eq!(view.borrow().views.of(drive), more::PedalView::More);
+    let mut shorter = chain;
+    shorter.remove(drive);
+    params.chain.put(shorter);
+    harness.run_ok();
+    assert_eq!(view.borrow().views, more::Views::default());
+}
+
+// The pedals on their faces, two of them with the icon: the icon is the only addition
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_a_more_list_looks_as_it_did_on_its_face() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    params.chain.put(two_of_each().0);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    line_harness(width, height, &params, &setter, 0.0).0.snapshot("more_face");
+}
+
+// The same with the Drive's More side showing: the plate over the lower face, the knobs above
+// it and the footswitch in sight, the Comp beside it on its face
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_a_more_list_looks_as_it_did_on_its_more_view() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, comp) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive).turned(comp);
+    harness.run_ok();
+    harness.snapshot("more_view");
+}
+
+// The line at the least zoom the window has, with a More side showing: the plate still reads
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_line_at_minimum_zoom_looks_as_it_did_with_a_more_view_open() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive);
+    harness.run_ok();
+    harness.snapshot("more_view_min_zoom");
+}
+
+// The effects bank's card shows the face, with the icon where the kind has a list, unlit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_miniature_with_a_more_list_looks_as_it_did() {
+    let size = vec2(PEDAL_WIDTH, PEDAL_HEIGHT);
+    let mut harness = pedal_harness(340, 200, move |ctx| {
+        nih_plug_egui::egui::CentralPanel::default().show(ctx, |ui| {
+            for (index, (kind, more)) in
+                [(EffectKind::Drive, 3), (EffectKind::Comp, 2), (EffectKind::Delay, 0)]
+                    .into_iter()
+                    .enumerate()
+            {
+                let at = Pos2::new(20.0 + 100.0 * index as f32, 20.0);
+                ui::miniature(
+                    ui,
+                    Rect::from_min_size(at, size * 0.5),
+                    size,
+                    ("mini", index),
+                    |ui, face| {
+                        paint_miniature_listed(ui, face, kind, index == 0, more);
+                    },
+                );
+            }
+        });
+    });
+    harness.run_ok();
+    harness.snapshot("more_miniature");
 }

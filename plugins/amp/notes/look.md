@@ -288,3 +288,12 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   preset display: the note name in dots at the left, a needle of 17 lamps, flat to the left
   and sharp to the right, the tall middle lamp lit alone within 2 cents. All in the display's
   amber; no numbers or other colours. The editor repaints continuously only while the tuner is on
+
+## A pedal's More side (#480)
+
+- A kind with a More list (`EffectKind::more_count` > 0, none yet) wears an icon of three dots at the foot of its face, left of the footswitch; a kind without one has no icon, so no face changes by this pattern alone. A click on it raises a plate over the lower face (`editor/more.rs`): the pedal's own paint taken toward black, the More knobs on it, the upper knobs, the LED and the footswitch left in sight. The icon lights and takes it down
+- The plate is drawn after the face and takes every click and drag over it, so the face's knobs under it answer nothing; it is under the tapes of a trio's upper knobs (`MORE_PLATE_TOP`)
+- Which view shows is `PedalView { Face, More }`, held by the window per slot (`View::views`, `Views`), never stored and never a parameter: every pedal opens on its face, and a pedal taken out loses its view. A click asks for a repaint in the frame that draws the change (ADR 0006)
+- A pedal on its own slot (`Src::Own`) shows no icon until its own issue gives it More parameters (`Pedals::more_layer`); a block on a slot of its own reads `slot<n>_m1..m3`
+- The icon's hit area is `MORE_ICON_HIT` (48) square, inside the pedal and about 21 pixels at `MIN_ZOOM`. The effects bank's miniature shows the face with the icon, unlit, never the plate (`paint_miniature_listed`)
+- The tests draw the pattern for a kind that has no list yet with `Shared::more` (`MoreLists`), a thread-local in `editor/tests.rs`

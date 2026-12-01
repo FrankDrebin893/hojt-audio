@@ -378,6 +378,19 @@ pub(crate) fn is_slim(kind: EffectKind) -> bool {
 /// size: the knobs' captions and value tapes, the Delay's Sync, the Wah's rocker and Auto
 /// button (the rocker's slot is drawn bare). `rect` is the pedal's full size; `lit` is its LED
 pub(crate) fn paint_miniature(ui: &Ui, rect: Rect, kind: EffectKind, lit: bool) -> Rect {
+    paint_miniature_listed(ui, rect, kind, lit, kind.more_count())
+}
+
+/// `paint_miniature` for a pedal whose More list has `more` controls: the face as it is, with
+/// the More icon at its foot when `more` is not 0, unlit (the miniature shows the face, never
+/// the plate)
+pub(crate) fn paint_miniature_listed(
+    ui: &Ui,
+    rect: Rect,
+    kind: EffectKind,
+    lit: bool,
+    more: usize,
+) -> Rect {
     let face = ui::mini_pedal(ui, rect, &kind_look(kind));
     let (painter, top) = (ui.painter(), face.center_top());
     let (radius, led) = match kind {
@@ -419,6 +432,9 @@ pub(crate) fn paint_miniature(ui: &Ui, rect: Rect, kind: EffectKind, lit: bool) 
     rig_led(painter, top + led, lit);
     let switch = if is_slim(kind) { SLIM_SWITCH } else { PEDAL_SWITCH };
     ui::paint_small_footswitch(painter, top + switch);
+    if more > 0 {
+        more::paint_icon(painter, top + more::MORE_ICON, kind_look(kind).paint, false, false);
+    }
     face
 }
 
@@ -438,6 +454,9 @@ pub(crate) struct Pedals<'a> {
     heads: std::cell::Cell<[Rect; 2]>,
     /// The same for the cabinets, which the cabinet drawer's click outside spares
     cabs: std::cell::Cell<[Rect; 2]>,
+    /// The pedals' More lists, and which of them show their More side (`View::views`)
+    more: more::MoreLists,
+    views: std::cell::Cell<more::Views>,
 }
 
 impl Pedals<'_> {
@@ -570,7 +589,9 @@ impl Pedals<'_> {
         } else {
             Src::Slot(self.params.slot(block.slot as usize), block.slot)
         };
-        self.plain_pedal(ui, src, block.kind, rect)
+        let face = self.plain_pedal(ui, src, block.kind, rect);
+        self.more_layer(ui, src, block, face);
+        face
     }
 
     /// The chain as it stands
@@ -1051,6 +1072,9 @@ pub(crate) struct View {
     drawer: Option<drawer::Drawer>,
     /// Which MIDI controller moves which knob, and where learn stands (#479)
     midi_map: MidiMap,
+    /// Which pedals show their More side (#480): held for the session, never stored, and every
+    /// pedal opens on its face
+    views: more::Views,
 }
 
 /// A plate open under the strip: configuration is a plate that opens from an icon or a display,
@@ -1408,6 +1432,7 @@ pub fn create(
             effects: None,
             drawer: None,
             midi_map: MidiMap::default(),
+            views: more::Views::default(),
         },
         move |egui_ctx, view| {
             ui::install(egui_ctx);
@@ -1432,6 +1457,8 @@ pub fn create(
             let bank = user_presets::bank_of(&opened_params);
             view.bank = Bank::read(&opened_params, user_presets::bank_dir(&bank).as_deref());
             view.close_plate(standalone::host());
+            // Every pedal opens on its face
+            view.views = more::Views::default();
             // Beats counted while the window was closed are not news
             view.beat.seen = opened_beats.read().0;
             // A cabinet file that was missing or unusable may have been put right since:
@@ -1482,6 +1509,7 @@ pub fn create(
                 audio_host: standalone::host(),
                 update: &update,
                 audio: audio.as_ref(),
+                more: more::SHIPPED,
             };
             window(egui_ctx, window_state.as_ref(), setter, &params, view, &shared);
         },
@@ -1533,6 +1561,9 @@ struct Shared<'a> {
     update: &'a UpdateCheck,
     /// Set where the standalone program's audio is the dummy backend: the lamp on the strip
     audio: Option<&'a ui::AudioNotice>,
+    /// The pedals' More lists: `more::SHIPPED`, except in a test that draws the pattern for a kind
+    /// that has none yet
+    more: more::MoreLists,
 }
 
 /// The whole window, once the fonts are in: what the plugin shows and its snapshot tests draw
@@ -1750,6 +1781,8 @@ fn draw(
             drawer_ask: std::cell::Cell::new(None),
             heads: std::cell::Cell::new([Rect::NOTHING; 2]),
             cabs: std::cell::Cell::new([Rect::NOTHING; 2]),
+            more: shared.more,
+            views: std::cell::Cell::new(view.views),
         };
 
         // The line, scrolled sideways where the window shows only part of it. The wheel scrolls it
@@ -1783,6 +1816,8 @@ fn draw(
             view.scroll,
             now,
         );
+        // A pedal taken out of the line takes its More view with it
+        view.views = pedals.views.get().kept_for(&params.chain.get());
         // Opening the bank closes the plate that was open, and the drawer
         if view.effects.as_ref().is_some_and(|bank| bank.fresh) {
             view.close_plate(host);
@@ -1856,6 +1891,7 @@ mod learn;
 mod looper;
 mod metronome;
 mod mix;
+mod more;
 mod preset_display;
 mod settings;
 
