@@ -7134,6 +7134,47 @@ fn test_an_effect_on_a_slot_plays_as_the_pedal_does_to_the_bit() {
     }
 }
 
+/// The Drive's voicing (#481) read from a slot's More 1 plays as the pedal's own `drive_voicing`
+/// does, to the bit, on each side of the amp, for each of the three positions; and the three
+/// differ from each other, so the test is not comparing silence
+#[test]
+fn test_a_slot_drives_voicing_plays_as_the_pedals_own_to_the_bit_on_each_side() {
+    use crate::drive::DriveVoicing;
+    let params = crate::GuitarAmpParams::default();
+    let input = power_chords(SAMPLE_RATE, 1.0);
+    let mut heard = Vec::new();
+    for (position, voicing) in
+        [(0.0, DriveVoicing::Soft), (0.5, DriveVoicing::Hard), (1.0, DriveVoicing::Asymmetric)]
+    {
+        let block = params.block_settings_from(
+            EffectKind::Drive,
+            true,
+            [0.8; 5],
+            [position, 0.0, 0.0],
+            None,
+        );
+        assert!(
+            matches!(block, BlockSettings::Drive(DriveSettings { voicing: v, .. }) if v == voicing)
+        );
+        for zone in zones_of(EffectKind::Drive) {
+            let slot = on_the_spare_slot(line_of(EffectKind::Drive, zone, false), block);
+            let own = on_its_own(
+                AmpSettings { layout: line_of(EffectKind::Drive, zone, true), ..slot_base() },
+                block,
+            );
+            let (from_slot, from_own) =
+                (run_stereo(&slot, &input, SAMPLE_RATE), run_stereo(&own, &input, SAMPLE_RATE));
+            assert!(from_slot == from_own, "{voicing:?} {zone:?}: not the pedal's sound");
+            heard.push((zone, from_own));
+        }
+    }
+    let per = heard.len() / 3;
+    for zone in 0..per {
+        assert!(heard[zone].1 != heard[per + zone].1, "Hard plays as Soft");
+        assert!(heard[per + zone].1 != heard[2 * per + zone].1, "Asymmetric plays as Hard");
+    }
+}
+
 #[test]
 fn test_an_effect_on_a_slot_is_heard_when_on_and_leaves_the_amp_alone_when_off() {
     let input = power_chords(SAMPLE_RATE, 1.0);

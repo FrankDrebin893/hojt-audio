@@ -1373,4 +1373,18 @@ pub(crate) mod tests {
         assert!(read.matches(&other));
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// A Drive on a slot of its own keeps its voicing (More 1) in a saved preset's line, and the
+    /// More values of a kind that uses none are dropped as its unused knobs are (#481)
+    #[test]
+    fn test_a_slot_drives_voicing_survives_a_saved_preset_line() {
+        use crate::slots::{EffectKind, SlotValues};
+        let drive = Block { slot: 12, kind: EffectKind::Drive };
+        let values = SlotValues { on: true, more: [0.5, 1.0, 1.0], ..SlotValues::DEFAULT };
+        let kept = tidy(drive, values);
+        assert_eq!(kept.more, [0.5, 0.0, 0.0]);
+        assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
+        let delay = Block { slot: 12, kind: EffectKind::Delay };
+        assert_eq!(tidy(delay, values).more, [0.0; 3]);
+    }
 }

@@ -40,22 +40,69 @@ pub(crate) const MORE_TAPE_REACH: f32 = 67.0;
 const MORE_KNOB_PITCH: f32 = 52.0;
 pub(crate) const MORE_KNOB_RADIUS: f32 = 15.0;
 
-/// What a pedal's More list is: how many of a slot's `MORE_KNOBS` a kind uses, and what each is
-/// called. The window is given `SHIPPED`; a test gives it a list for a kind that has none yet,
-/// to draw the whole of the pattern before the first pedal uses it
+/// What a pedal's More list is: how many of a slot's `MORE_KNOBS` a kind uses, what each is
+/// called, and which of them are not a knob but a row of positions (`steps`: their labels, none
+/// for a knob). The window is given `SHIPPED`; a test gives it a list for a kind that has none,
+/// to draw the whole of the pattern
 #[derive(Clone, Copy)]
 pub(crate) struct MoreLists {
     pub count: fn(EffectKind) -> usize,
     pub caption: fn(EffectKind, usize) -> &'static str,
+    pub steps: fn(EffectKind, usize) -> &'static [&'static str],
 }
 
 /// The lists the plugin ships: each kind's own (`EffectKind::more_count`). Each pedal's issue
-/// names the knobs of its list here
+/// names the controls of its list here: the Drive's one is its voicing (#481)
 pub(crate) const SHIPPED: MoreLists =
-    MoreLists { count: EffectKind::more_count, caption: shipped_caption };
+    MoreLists { count: EffectKind::more_count, caption: shipped_caption, steps: shipped_steps };
 
-fn shipped_caption(_: EffectKind, _: usize) -> &'static str {
-    "More"
+fn shipped_caption(kind: EffectKind, _: usize) -> &'static str {
+    match kind {
+        EffectKind::Drive => "Voicing",
+        _ => "More",
+    }
+}
+
+/// The Drive's voicing: the positions in the order of `DriveVoicing`, whose normalized values
+/// (0, 0.5 and 1.0) are what a position holds on the pedal's own parameter and in a slot's More 1
+fn shipped_steps(kind: EffectKind, _: usize) -> &'static [&'static str] {
+    match kind {
+        EffectKind::Drive => &["Soft", "Hard", "Asym"],
+        _ => &[],
+    }
+}
+
+/// The title of a row of positions, from the plate's top; the lamps, the buttons and the labels
+/// follow it down the plate, which the row fills (a list with one is made of that one alone)
+const MORE_STEPS_TITLE_Y: f32 = 160.0;
+const MORE_STEPS_LAMP_Y: f32 = 181.0;
+const MORE_STEPS_BUTTON_Y: f32 = 203.0;
+const MORE_STEPS_LABEL_Y: f32 = 227.0;
+/// How far apart the positions of a row stand, and how many fit the plate
+const MORE_STEPS_PITCH: f32 = 52.0;
+pub(crate) const MORE_STEPS_MAX: usize = 3;
+
+/// Where the `count` positions of a row stand, about the plate's middle
+pub(crate) fn step_places(count: usize) -> Vec<f32> {
+    let first = -MORE_STEPS_PITCH * (count as f32 - 1.0) / 2.0;
+    (0..count).map(|index| first + MORE_STEPS_PITCH * index as f32).collect()
+}
+
+/// Where the button of position `index` in a row of `count` stands, from the pedal's top centre
+pub(crate) fn step_button(index: usize, count: usize) -> Vec2 {
+    vec2(step_places(count)[index], MORE_STEPS_BUTTON_Y)
+}
+
+/// The position a normalized value holds in a row of `count`: the nearest. A row's positions
+/// are evenly spread over 0.0 to 1.0, so that the pedal's own stepped parameter and a slot's
+/// More value hold a position as the same number
+pub(crate) fn step_of(normalized: f32, count: usize) -> usize {
+    (normalized.clamp(0.0, 1.0) * (count - 1) as f32).round() as usize
+}
+
+/// The normalized value of position `step` in a row of `count`
+pub(crate) fn step_value(step: usize, count: usize) -> f32 {
+    step as f32 / (count - 1) as f32
 }
 
 /// The views the window shows of its pedals, by slot: a bit for each slot that shows its More side.
@@ -154,15 +201,26 @@ fn paint_plate(painter: &Painter, plate: Rect, paint: Color32) {
 }
 
 impl Pedals<'_> {
-    /// The More side of the block on a slot of its own: the icon, and while the pedal shows its More
-    /// side the plate with its knobs. Drawn after the face, which it covers in part. A block
-    /// whose kind has no list gets nothing. `face` is the pedal's top face
+    /// The More side of a block: the icon, and while the pedal shows its More side the plate with
+    /// its controls. Drawn after the face, which it covers in part. A block whose kind has no
+    /// list gets nothing. `face` is the pedal's top face
     ///
-    /// A pedal on its own slot (`Src::Own`) has no More parameters until its own issue gives it
-    /// some: its list is empty here whatever the kind says
+    /// The controls are the parameters of `GuitarAmpParams::more_params_of`: the slot's More
+    /// values, or on a pedal's own slot the pedal's own (the Drive's voicing). A knob is drawn
+    /// for a slot's value only; a pedal's own is a row of positions
     pub(super) fn more_layer(&self, ui: &mut Ui, src: Src, block: Block, face: Rect) {
-        let count = (self.more.count)(block.kind).min(MORE_KNOBS);
-        let Src::Slot(..) = src else { return };
+        // A slot has all its More values, whatever the kind says it uses (a test lists more);
+        // a pedal's own has the ones `pedal_more` names
+        let controls: Vec<ParamPtr> = match src {
+            Src::Slot(..) => self
+                .params
+                .more_of_slot(block.slot as usize)
+                .knobs()
+                .map(|knob| knob.as_ptr())
+                .to_vec(),
+            Src::Own => self.params.more_params_of(block),
+        };
+        let count = (self.more.count)(block.kind).min(MORE_KNOBS).min(controls.len());
         if count == 0 {
             return;
         }
@@ -179,15 +237,21 @@ impl Pedals<'_> {
             paint_plate(ui.painter(), plate, paint);
             let knobs = self.params.more_of_slot(slot as usize).knobs();
             for (index, offset) in knob_places(count).into_iter().enumerate() {
-                param_knob(
-                    ui,
-                    self.setter,
-                    knobs[index],
-                    top + offset,
-                    MORE_KNOB_RADIUS,
-                    (self.more.caption)(block.kind, index),
-                    None,
-                );
+                let caption = (self.more.caption)(block.kind, index);
+                let steps = (self.more.steps)(block.kind, index);
+                if !steps.is_empty() {
+                    self.paint_steps(ui, block, top, caption, steps, controls[index]);
+                } else if let Src::Slot(..) = src {
+                    param_knob(
+                        ui,
+                        self.setter,
+                        knobs[index],
+                        top + offset,
+                        MORE_KNOB_RADIUS,
+                        caption,
+                        None,
+                    );
+                }
             }
         }
 
@@ -202,6 +266,35 @@ impl Pedals<'_> {
             self.views.set(self.views.get().turned(slot));
             // The window paints only when asked (ADR 0006): this frame drew the old view
             ui.ctx().request_repaint();
+        }
+    }
+
+    /// A More control that is a row of positions, in the Delay's Sync idiom: under the title a
+    /// lamp, a push button and the label of each position, the chosen one lit. A click on a
+    /// position sets `control` to its normalized value (`step_value`), the pedal's own parameter
+    /// or a slot's More value alike. The row fills the plate, so a list that has one has it alone
+    fn paint_steps(
+        &self,
+        ui: &mut Ui,
+        block: Block,
+        top: Pos2,
+        title: &str,
+        steps: &[&str],
+        control: ParamPtr,
+    ) {
+        debug_assert!(steps.len() <= MORE_STEPS_MAX, "a row of {} does not fit", steps.len());
+        // SAFETY: the pointer is of a parameter of `GuitarAmpParams`, which outlives the editor
+        let held = unsafe { control.unmodulated_normalized_value() };
+        let chosen = step_of(held, steps.len());
+        silk_label(ui.painter(), top + vec2(0.0, MORE_STEPS_TITLE_Y), title, LAMP_CAPTION_SIZE);
+        for (index, (label, x)) in steps.iter().zip(step_places(steps.len())).enumerate() {
+            rig_led(ui.painter(), top + vec2(x, MORE_STEPS_LAMP_Y), index == chosen);
+            let at = top + step_button(index, steps.len());
+            if chrome_button(ui, at, &format!("more-step-{}-{index}", block.slot)).clicked() {
+                let edit = presets::Edit::raw(control, step_value(index, steps.len()));
+                presets::set_together(self.setter, &[edit]);
+            }
+            silk_label(ui.painter(), top + vec2(x, MORE_STEPS_LABEL_Y), label, LAMP_CAPTION_SIZE);
         }
     }
 }

@@ -779,6 +779,16 @@ impl PersistentField<'_, Vec<String>> for LegacyOrder {
     }
 }
 
+// The parameters of a pedal's More side that are the pedal's own (#481): the Drive's voicing, as
+// its normalized positions 0, 0.5 and 1.0 that a slot's `slot<n>_m1` holds as 0.0, 0.5 and 1.0.
+// Every kind that has `more:` in the table names them here, in the order of its More list
+fn pedal_more(params: &GuitarAmpParams, kind: EffectKind) -> Vec<ParamPtr> {
+    match kind {
+        EffectKind::Drive => vec![params.drive_voicing.as_ptr()],
+        _ => Vec::new(),
+    }
+}
+
 // The parameters a pedal has had since before there was a chain, as its switch and its knobs
 // Not called until the window edits the chain (#272), which does it through `Live`
 #[cfg_attr(not(test), allow(dead_code))]
@@ -891,14 +901,19 @@ impl GuitarAmpParams {
         ]
     }
 
+    /// The parameters of the More values of a block, only as many as its kind uses: its pedal's
+    /// own (`pedal_more`) when it stands on their slot (`Chain::is_home`), else its slot's
+    pub(crate) fn more_params_of(&self, block: Block) -> Vec<ParamPtr> {
+        self.params_of(block).2
+    }
+
     // The switch, the knobs and the More values a block's values are in: its pedal's own
     // parameters when it stands on their slot (`Chain::is_home`), else its slot's. Only as many
-    // knobs and More values as its kind uses (a pedal's own More parameters are named by the
-    // issue of each pedal that has a More list, none yet)
+    // knobs and More values as its kind uses
     fn params_of(&self, block: Block) -> (ParamPtr, Vec<ParamPtr>, Vec<ParamPtr>) {
         let (on, mut knobs, mut more) = if Chain::is_home(block) {
             let (on, knobs) = pedal_params(self, block.kind);
-            (on, knobs, Vec::new())
+            (on, knobs, pedal_more(self, block.kind))
         } else {
             let slot = self.slot(block.slot as usize);
             let more = self.more_of_slot(block.slot as usize);
@@ -1559,15 +1574,14 @@ mod tests {
         }
     }
 
-    /// No kind has a More list yet (#480, milestone 1): a block plays the same whatever its More
-    /// values are, so a duplicate with More values set plays as the pedal's own, to the bit, and a
-    /// chain with every More value at its default is the chain from before. The first kind that
-    /// reads a More value changes `more:` in the table and this test with it
+    /// A kind without a More list plays the same whatever its More values are, so a duplicate with
+    /// More values set plays as the pedal's own, to the bit, and a chain with every More value
+    /// at its default is the chain from before. The Drive's voicing (#481) is the one list so far
     #[test]
     fn test_more_values_play_as_the_default_for_every_kind_that_has_no_more_list() {
         let params = GuitarAmpParams::default();
         for kind in EffectKind::ALL {
-            assert_eq!(kind.more_count(), 0, "{kind:?}");
+            assert_eq!(kind.more_count(), usize::from(kind == EffectKind::Drive), "{kind:?}");
             assert!(kind.more_count() <= MORE_KNOBS);
             for step in 0..=8usize {
                 let mut knobs = [0.0; KNOBS];
@@ -1576,13 +1590,50 @@ mod tests {
                 }
                 for on in [false, true] {
                     let base = params.block_settings_from(kind, on, knobs, [0.0; MORE_KNOBS], None);
-                    for more in [[1.0; MORE_KNOBS], [0.25, 0.5, 0.75], [0.0, 1.0, 0.0]] {
+                    // What the kind does not use changes nothing: the Drive's second and third
+                    for more in [[0.0, 1.0, 1.0], [0.0, 0.25, 0.75]] {
                         let told = params.block_settings_from(kind, on, knobs, more, None);
                         assert_eq!(told, base, "{kind:?} step {step} more {more:?}");
+                    }
+                    if kind.more_count() == 0 {
+                        for more in [[1.0; MORE_KNOBS], [0.25, 0.5, 0.75], [0.0, 1.0, 0.0]] {
+                            let told = params.block_settings_from(kind, on, knobs, more, None);
+                            assert_eq!(told, base, "{kind:?} step {step} more {more:?}");
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// A slot's Drive reads its voicing from More 1: 0.0 is Soft, so a slot from before plays as
+    /// it did, and the three positions are the pedal's own parameter's normalized values, so a
+    /// voicing that moves between a slot and the pedal (as `Memory` moves it) is heard as it was
+    #[test]
+    fn test_a_slot_drive_reads_its_voicing_from_more_1_as_the_pedals_own_parameter() {
+        use crate::drive::DriveVoicing;
+        let params = GuitarAmpParams::default();
+        let voicing_of = |position: f32| match params.block_settings_from(
+            EffectKind::Drive,
+            true,
+            [0.5; KNOBS],
+            [position, 0.0, 0.0],
+            None,
+        ) {
+            BlockSettings::Drive(drive) => drive.voicing,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(voicing_of(0.0), DriveVoicing::Soft);
+        assert_eq!(voicing_of(0.5), DriveVoicing::Hard);
+        assert_eq!(voicing_of(1.0), DriveVoicing::Asymmetric);
+        for voicing in [DriveVoicing::Soft, DriveVoicing::Hard, DriveVoicing::Asymmetric] {
+            let normalized = params.drive_voicing.preview_normalized(voicing);
+            assert_eq!(voicing_of(normalized), voicing);
+        }
+        // Between two positions it falls to the nearer
+        assert_eq!(voicing_of(0.2), DriveVoicing::Soft);
+        assert_eq!(voicing_of(0.3), DriveVoicing::Hard);
+        assert_eq!(voicing_of(0.8), DriveVoicing::Asymmetric);
     }
 
     /// The More parameters are `slot<n>_m1` to `slot<n>_m3`, every slot, 0.0 to 1.0 and 0.0 by
@@ -1609,7 +1660,7 @@ mod tests {
                 assert_eq!(params.values_of(block(kind, slot)).more, [0.0; MORE_KNOBS]);
             }
             let (_, _, own) = params.params_of(block(kind, kind.home().unwrap_or(0) as u8));
-            assert!(kind.home().is_none() || own.is_empty());
+            assert!(kind.home().is_none() || own.len() == kind.more_count());
         }
     }
 
@@ -1643,6 +1694,47 @@ mod tests {
         let old = StoredChain::new();
         PersistentField::set(&old, vec!["mem:delay:1:0.2,0.9,0,0.5,0.25".to_string()]);
         assert_eq!(old.memory().recall(EffectKind::Delay), Some(before));
+    }
+
+    /// The Drive's voicing travels with the block (#481): written to a pedal on its own slot it is
+    /// the pedal's `drive_voicing`, written to a duplicate it is that slot's More 1, at the same
+    /// normalized value, so taking a Drive out of one place and putting it into the other (what
+    /// `Memory` and the dial memory do) keeps it. A project from before has none and reads Soft
+    #[test]
+    fn test_the_drives_voicing_is_written_to_the_pedal_and_to_a_slot_alike() {
+        use crate::drive::DriveVoicing;
+        let params = GuitarAmpParams::default();
+        let host = crate::user_presets::tests::Host::default();
+        let setter = nih_plug::prelude::ParamSetter::new(&host);
+        let live = Live { params: &params, setter: &setter };
+        let home = block(EffectKind::Drive, EffectKind::Drive.home().unwrap() as u8);
+        let duplicate = block(EffectKind::Drive, SPARE as u8);
+        for (position, voicing) in
+            [(0.0, DriveVoicing::Soft), (0.5, DriveVoicing::Hard), (1.0, DriveVoicing::Asymmetric)]
+        {
+            let values = SlotValues { more: [position, 0.0, 0.0], ..SlotValues::DEFAULT };
+            for (target, ptr) in [
+                (home, params.drive_voicing.as_ptr()),
+                (duplicate, params.more_of_slot(SPARE).m1.as_ptr()),
+            ] {
+                host.set.lock().unwrap().clear();
+                live.write(target, values);
+                let set = host.set.lock().unwrap().clone();
+                assert!(set.contains(&(ptr, position)), "{target:?} {voicing:?}: {set:?}");
+            }
+            assert_eq!(params.drive_voicing.preview_plain(position), voicing);
+        }
+        // Both read back what the other holds
+        assert_eq!(live.read(home).more, [0.0; MORE_KNOBS]);
+        assert_eq!(live.read(duplicate).more, [0.0; MORE_KNOBS]);
+        // The memory of a Drive taken out keeps its voicing, and a project from before reads Soft
+        let chain = StoredChain::new();
+        let held = SlotValues { more: [0.5, 0.0, 0.0], ..SlotValues::DEFAULT };
+        chain.memory().remember(EffectKind::Drive, held);
+        assert_eq!(chain.memory().recall(EffectKind::Drive), Some(held));
+        let old = StoredChain::new();
+        PersistentField::set(&old, vec!["mem:drive:1:0.2,0.9,0,0.5,0.25".to_string()]);
+        assert_eq!(old.memory().recall(EffectKind::Drive).unwrap().more, [0.0; MORE_KNOBS]);
     }
 
     /// With Sync on the time is the note's at the song's tempo, as for the pedal

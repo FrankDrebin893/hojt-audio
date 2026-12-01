@@ -24,7 +24,7 @@
 use crate::chain::{AmpSettings, Dials};
 use crate::comp::{Comp, CompSettings};
 use crate::delay::{DelayEffect, DelaySettings};
-use crate::drive::{DriveEffect, DriveSettings, DriveVoicing};
+use crate::drive::{DriveEffect, DriveSettings};
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::eq::{Eq, EqSettings};
 use crate::fuzz::{Fuzz, FuzzSettings};
@@ -368,15 +368,17 @@ effects! {
         pedal: Some(Pedal::Fuzz), effect: Fuzz, settings: FuzzSettings, home: |s, _| s.fuzz
     },
     Drive {
-        id: "drive", knobs: 3, more: 0,
-        slot: |p, on, [k1, k2, k3, ..], _, _| DriveSettings {
+        id: "drive", knobs: 3, more: 1,
+        slot: |p, on, [k1, k2, k3, ..], [m1, ..], _| DriveSettings {
             on,
             drive: p.drive_gain.preview_plain(k1),
             tone: p.drive_tone.preview_plain(k2),
             level: p.drive_level.preview_plain(k3),
-            // The voicing is the first thing on the Drive's More side (#481, the wiring waits
-            // for #480): a drive on a slot plays Soft until then
-            voicing: DriveVoicing::Soft,
+            // The voicing is the first thing on the Drive's More side (#481): a stepped
+            // value mapped from its 0..1 position by the kind, 0.0 being Soft, so a slot from
+            // before plays as it did. The positions are the pedal's own parameter's normalized
+            // values (0, 0.5, 1), so a value that moves between the two is heard as it was set
+            voicing: p.drive_voicing.preview_plain(m1),
         },
         pedal: Some(Pedal::Drive), effect: DriveEffect, settings: DriveSettings,
         home: |s, d| DriveSettings {
@@ -533,8 +535,8 @@ mod tests {
         for (kind, id, knobs) in ids {
             assert_eq!((id_of(kind), knobs_of(kind)), (id, knobs), "{kind:?}");
             assert!(knobs <= KNOBS);
-            // No kind has a More side yet (#480, milestone 1)
-            assert_eq!(more_of(kind), 0, "{kind:?}");
+            // Only the Drive has a More side so far (#481): the voicing
+            assert_eq!(more_of(kind), usize::from(kind == EffectKind::Drive), "{kind:?}");
             assert!(more_of(kind) <= MORE_KNOBS);
         }
         for pedal in Pedal::ALL {
