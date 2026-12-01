@@ -1,7 +1,7 @@
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{
     emath::TSTransform, vec2, Color32, Context, CursorIcon, Id, LayerId, Order, Pos2, Rect, Sense,
-    Stroke, StrokeKind, Ui, UiBuilder, Vec2, ViewportCommand,
+    Ui, UiBuilder, Vec2, ViewportCommand,
 };
 use nih_plug_egui::resizable_window::ResizableWindow;
 use nih_plug_egui::{create_egui_editor, EguiState};
@@ -70,7 +70,7 @@ pub(crate) const LANE_CAB_WIDTH: f32 = 294.0;
 pub(crate) const LANE_CAB_HEIGHT: f32 = 294.0;
 pub(crate) const LANE_CAB_GAP: f32 = 16.0;
 pub(crate) const AMP_PAIR_GAP: f32 = 48.0;
-pub(crate) const SHELF_HEIGHT: f32 = 20.0;
+pub(crate) const SHELF_HEIGHT: f32 = 12.0;
 pub(crate) const MIX_BAR_WIDTH: f32 = 1180.0;
 pub(crate) const MIX_BAR_HEIGHT: f32 = 124.0;
 pub(crate) const PEDAL_TOP: f32 = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT + 92.0;
@@ -764,44 +764,9 @@ impl Pedals<'_> {
             self.cabs.set([self.cabs.get()[0], Rect::NOTHING]);
         }
 
-        // Beveled oiled-walnut studio shelf under the amp(s) & cabinet(s)
-        let shelf_w = total_w + 68.0;
-        let shelf = Rect::from_min_size(
-            Pos2::new(center_x - shelf_w / 2.0, top_y + LANE_HEIGHT - 2.0),
-            vec2(shelf_w, SHELF_HEIGHT),
-        );
-        let painter = ui.painter();
-        painter.rect_filled(shelf.translate(vec2(0.0, 12.0)), 4.0, Color32::from_black_alpha(170));
-        // Dark-steel wall brackets under left & right ends of the walnut shelf
-        for bx in [shelf.left() + 64.0, shelf.right() - 78.0] {
-            let bracket =
-                Rect::from_min_size(Pos2::new(bx, shelf.bottom() - 1.0), vec2(14.0, 26.0));
-            painter.rect_filled(bracket, 2.0, Color32::from_rgb(32, 34, 38));
-            painter.rect_stroke(
-                bracket,
-                2.0,
-                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 18)),
-                StrokeKind::Inside,
-            );
-        }
-        painter.rect_filled(shelf, 4.0, Color32::from_rgb(76, 45, 26));
-        painter.rect_filled(
-            Rect::from_min_size(shelf.min, vec2(shelf.width(), 5.0)),
-            2.0,
-            Color32::from_rgb(106, 66, 39),
-        );
-        painter.line_segment(
-            [shelf.left_top() + vec2(2.0, 1.0), shelf.right_top() + vec2(-2.0, 1.0)],
-            Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 224, 185, 68)),
-        );
-        painter.line_segment(
-            [shelf.left_bottom(), shelf.right_bottom()],
-            Stroke::new(2.0_f32, Color32::from_rgb(24, 13, 7)),
-        );
-
-        // Horizontal Mix & Cabinet Console Bar mounted flush under the walnut shelf
+        // Horizontal Mix & Cabinet Console Bar mounted below the amp(s) & cabinet(s)
         let mix_bar = Rect::from_min_size(
-            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, shelf.bottom()),
+            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, top_y + LANE_HEIGHT + SHELF_HEIGHT),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
         let output = self.mix_plate(ui, mix_bar);
@@ -1578,10 +1543,8 @@ fn draw(
     let fit = Fit::of(ctx.screen_rect().size(), line_width);
     ctx.set_transform_layer(ui::rig_layer(), TSTransform::from_scaling(fit.zoom));
     ui::rig(ctx, |ui, window| {
-        // Full-width smoked-oak wooden slat studio wall + oiled-walnut floor backdrop
+        // Calm dark studio wall + floorboard backdrop
         ui::artwork::paint_sprite(ui.painter(), ui.max_rect(), ui::artwork::STUDIO_WALL);
-        let top_band = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), 140.0));
-        ui.painter().rect_filled(top_band, 0.0, Color32::from_black_alpha(48));
         // The update runs with every frame of the window whether it is painted
         // or not, so this costs two atomic reads per frame, and a repaint only
         // when a lamp changes
