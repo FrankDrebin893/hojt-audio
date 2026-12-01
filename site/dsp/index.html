@@ -93,14 +93,20 @@
           <li>Add and take out effects on the line itself: move the pointer into a gap and click the
             plus, and a bank of effects rises from the bottom of the window. A preset keeps the
             whole chain</li>
-          <li>A looper: record a phrase, close the loop and play over it, overdub more, mute it or
-            clear it. It is not saved with a project</li>
+          <li>A looper with three tracks that play together: record a phrase, close the loop and play over it,
+            overdub more, mute or clear each track. Record a set number of bars, with a count-in if you want
+            one. It is not saved with a project</li>
+          <li>Pick an amp or a cabinet from a drawer of small pictures: double-click the amp's head or the
+            cabinet</li>
+          <li>A MIDI footcontroller can change presets in the standalone, and its pedals and switches can turn
+            the amp's knobs and pedals (press MIDI learn on the Settings plate), in the standalone and in
+            hosts that send MIDI to an effect</li>
           <li>A wah with a tall rocker: slide it from heel to toe by hand, or map an expression
             pedal to it in your DAW. In Auto the playing sweeps it, a harder pick opening it further</li>
           <li>Fourteen built-in cabinets to play any amp through. Hear the cabinet through one of five
             microphones, or play through your own cabinet impulse responses: drop WAV files in
             <code>Documents/Hojt Audio/Cabinets</code></li>
-          <li>Thirty-nine factory presets in banks, and your own: Save names a preset and keeps
+          <li>Forty-one factory presets in banks, and your own: Save names a preset and keeps
             it in <code>Documents/Hojt Audio/Presets</code></li>
           <li>A tuner, a metronome for practice, and meters for the level going in and coming out</li>
           <li>As a program of its own, an Audio button picks the interface, the buffer and the
@@ -145,7 +151,7 @@
         <tr><td>Tuner</td><td class="v">on / off</td><td>Silent tuning, 48 Hz to 1420 Hz against A = 440 Hz</td></tr>
         <tr><td>Input</td><td class="v">-24 to +24 dB</td><td>Brings the guitar to the level the amps expect</td></tr>
         <tr><td>Amp</td><td class="v">Clear / Roar / Thunder / Glow / Song / Rumble / Crack / Spark / Sharp / Edge / Wood / Snap</td><td>The amp and its cabinet</td></tr>
-        <tr><td>Amp 2, Amp 2 Model, its six dials</td><td class="v">on / off, 0.0 to 10.0</td><td>A second amp through its own cabinet. Off, the sound is the first amp alone</td></tr>
+        <tr><td>Amp 2, Amp 2 Model, its six dials</td><td class="v">on / off, 0.0 to 10.0</td><td>A second amp through its own cabinet. Off, the sound is the first amp alone, and the window shows only that amp. The Amps icon at the top switches it</td></tr>
         <tr><td>Amp Blend</td><td class="v">0.0 to 10.0</td><td>0 is the first amp alone, 10 the second alone</td></tr>
         <tr><td>Gain, Bass, Mid, Treble, Presence, Master</td><td class="v">0.0 to 10.0</td><td>The amp's six dials</td></tr>
         <tr><td>Output</td><td class="v">-30 to +6 dB</td><td>Output level. A lamp shows when it clips; meters show the level going in and coming out</td></tr>
@@ -155,6 +161,7 @@
         <tr><td>Pitch: Semitones, Blend, Tracking</td><td class="v">-12 to +12 st, 0 to 100 %, 2 to 50 ms</td><td>Shifts the guitar for drop tunings or a harmony. Adds a few milliseconds of latency while it is on</td></tr>
         <tr><td>Wah, Wah Pedal, Wah Bite, Wah Mode, Wah Sens</td><td class="v">on / off, 0.0 to 10.0, 0.0 to 10.0, Pedal / Auto, 0.0 to 10.0</td><td>A resonant filter in front of the amp. The rocker sweeps from 350 Hz (heel, woofy) to 2.2 kHz (toe, thin and vocal); Bite narrows the peak. In Auto the playing opens it from where the rocker rests, as far as Sens says. In Reaper, to use an expression pedal: click Param on the plugin, choose Wah Pedal, pick Link from MIDI or OSC, move the pedal, and it sweeps the rocker</td></tr>
         <tr><td>Drive: Gain, Tone, Level</td><td class="v">0.0 to 10.0</td><td>Overdrive in front of the amp</td></tr>
+        <tr><td>Drive Voicing</td><td class="v">Soft / Hard / Asymmetric</td><td>How the Drive pedal clips: as it always did, a sharper knee and firmer ceiling, or the two halves of the wave clipped at different levels. Open the dots on the pedal to pick it</td></tr>
         <tr><td>Phaser, Chorus, Flanger, Tremolo: Rate, Depth</td><td class="v">0.05 to 12 Hz, 0 to 100 %</td><td>Modulation, in front of the amp or behind the cabinet</td></tr>
         <tr><td>Cab: Mic, Resonance</td><td class="v">0.0 to 10.0</td><td>Darker to brighter microphone position; less or more low thump. Steps through your own cabinet files</td></tr>
         <tr><td>Mic type</td><td class="v">Dynamic / Ribbon / Condenser / Close / Air</td><td>Which microphone hears the cabinet: as designed, warm and dark, open on top, dark and close, or bright and thin</td></tr>
