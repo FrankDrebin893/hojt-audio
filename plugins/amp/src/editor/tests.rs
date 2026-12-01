@@ -406,7 +406,7 @@ fn test_the_twelve_pedals_in_a_large_window_look_as_they_did() {
     line_harness(3840, 640, &params, &setter, 0.0).0.snapshot("line_large");
 }
 
-// Sixteen blocks in the window that shows them whole at the least zoom (4329 points at 0.5): the
+// Sixteen blocks in the window that shows them whole at the least zoom (whatever `Line::width` says, at the least zoom): the
 // second of each kind, eight of them, on the parameters of their slots
 #[test]
 #[cfg(target_os = "linux")]
@@ -485,13 +485,18 @@ fn test_the_wheel_scrolls_a_line_that_does_not_fit_and_stops_at_its_ends() {
     let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
     let over_the_line = Pos2::new(300.0, 200.0);
     wheel(&mut harness, over_the_line, vec2(0.0, -100.0));
-    // 100 points of wheel at 0.5 is 200 points of the layer
-    assert!((view.borrow().scroll - 200.0).abs() < 0.01, "{}", view.borrow().scroll);
+    // 100 points of wheel at the least zoom are 100 / MIN_ZOOM points of the layer
+    let step = 100.0 / MIN_ZOOM;
+    assert!((view.borrow().scroll - step).abs() < 0.01, "{}", view.borrow().scroll);
     wheel(&mut harness, over_the_line, vec2(-40.0, 0.0));
-    assert!((view.borrow().scroll - 280.0).abs() < 0.01);
+    assert!((view.borrow().scroll - (step + 40.0 / MIN_ZOOM)).abs() < 0.01);
     wheel(&mut harness, over_the_line, vec2(0.0, 1000.0));
     assert_eq!(view.borrow().scroll, 0.0);
-    let furthest = Fit::of(vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32), 4329.0).furthest();
+    let furthest = Fit::of(
+        vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32),
+        Line::of_chain(&sixteen_blocks()).width(),
+    )
+    .furthest();
     wheel(&mut harness, over_the_line, vec2(0.0, -100_000.0));
     assert_eq!(view.borrow().scroll, furthest);
     // Over the strip the wheel is left alone
@@ -514,7 +519,11 @@ fn test_the_scroll_bar_takes_the_line_where_it_is_pressed_and_dragged() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
-    let furthest = Fit::of(vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32), 4329.0).furthest();
+    let furthest = Fit::of(
+        vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32),
+        Line::of_chain(&sixteen_blocks()).width(),
+    )
+    .furthest();
     let bar_y = WINDOW_HEIGHT as f32 * MIN_ZOOM - 2.0;
     // Pressed at the groove's far end: the line is at its end
     click(&mut harness, Pos2::new(MIN_WIDTH as f32 - 25.0, bar_y));
@@ -2376,7 +2385,16 @@ fn gap_plus(chain: &Chain, zone: crate::order::Zone, place: usize) -> Pos2 {
         .into_iter()
         .find(|gap| gap.zone == zone && gap.place == place)
         .unwrap();
-    Pos2::new(gap.x, PEDAL_TOP + ui::PLUG_Y)
+    Pos2::new(gap.x + board_offset(chain), PEDAL_TOP + ui::PLUG_Y)
+}
+
+/// How far the board is moved right to stand in the middle of a window `WINDOW_WIDTH` wide:
+/// a line narrower than the window is centred in it (`board::board`)
+#[cfg(target_os = "linux")]
+fn board_offset(chain: &Chain) -> f32 {
+    let line = Line::of_chain(chain);
+    let fit = Fit::of(vec2(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32), line.width());
+    ((fit.visible - line.width()) / 2.0).max(0.0)
 }
 
 #[cfg(target_os = "linux")]
@@ -2425,7 +2443,7 @@ fn test_a_block_under_the_pointer_shows_its_cross() {
     let (mut harness, _) = bank_harness(&params, &setter);
     let line = Line::of_chain(&params.chain.get());
     // The comp, second of the pieces in front of the amps
-    let comp = line.places_for_test()[2];
+    let comp = line.places_for_test()[2] + board_offset(&params.chain.get());
     hover(&mut harness, Pos2::new(comp + PEDAL_WIDTH / 2.0, PEDAL_TOP + 120.0));
     harness.snapshot("bank_hover_block");
 }
@@ -2442,7 +2460,7 @@ fn test_the_cross_takes_a_block_out_and_undo_puts_it_back() {
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
     let line = Line::of_chain(&params.chain.get());
-    let comp = line.places_for_test()[2];
+    let comp = line.places_for_test()[2] + board_offset(&params.chain.get());
     let corner = Pos2::new(comp + PEDAL_WIDTH - 24.0, PEDAL_TOP + 24.0);
     hover(&mut harness, Pos2::new(comp + PEDAL_WIDTH / 2.0, PEDAL_TOP + 120.0));
     click(&mut harness, corner);
@@ -2744,7 +2762,13 @@ fn test_an_empty_chain_invites_the_first_effect() {
     let slots: Vec<_> = line.gaps().into_iter().filter(|gap| gap.slot).collect();
     assert_eq!(slots.len(), 2);
     // The plus of the first
-    click(&mut harness, Pos2::new(slots[0].x, PEDAL_TOP + PEDAL_HEIGHT / 2.0 - 40.0));
+    click(
+        &mut harness,
+        Pos2::new(
+            slots[0].x + board_offset(&params.chain.get()),
+            PEDAL_TOP + PEDAL_HEIGHT / 2.0 - 40.0,
+        ),
+    );
     assert_eq!(view.borrow().effects.as_ref().map(|sheet| sheet.from), Some((Zone::Front, 0)));
     view.borrow_mut().effects.as_mut().unwrap().fresh = false;
     harness.run_ok();
@@ -3020,7 +3044,7 @@ fn test_a_double_click_on_the_grille_opens_the_amp_drawer_for_that_lane_and_one_
     let [first, second] = head_places(&params);
     let faces = ui::head_faces(first, &looks::look(params.amp.value()).head);
     // On a dial: nothing opens
-    let dial = faces.panel.left_top() + vec2(LANE_DIAL_FIRST_X, DIAL_Y);
+    let dial = first_dial(first, params.amp.value());
     double_click(&mut harness, dial);
     assert_eq!(drawer_lane(&view), None);
     // On the grille, clear of the nameplate: the first lane's
@@ -3099,6 +3123,14 @@ fn test_a_click_on_the_amps_icon_switches_the_second_amp_both_ways() {
     }
 }
 
+/// Where the first dial of a head stands, as its baked face lays it out
+#[cfg(target_os = "linux")]
+fn first_dial(head: Rect, amp: Amp) -> Pos2 {
+    let layout = looks::look(amp).head.baked_layout.expect("every head is baked");
+    let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+    head.left_top() + vec2(layout.knob_x[0] * sx, layout.knob_y * sy)
+}
+
 /// The colour of the window's pixel at a point (full size)
 #[cfg(target_os = "linux")]
 fn pixel_at(image: &nih_plug_egui::egui::ColorImage, at: Pos2) -> Color32 {
@@ -3112,7 +3144,7 @@ fn pixel_at(image: &nih_plug_egui::egui::ColorImage, at: Pos2) -> Color32 {
 #[test]
 #[cfg(target_os = "linux")]
 fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
-    use suite_common::ui::theme::{CABLE, CHROME_DARK};
+    use suite_common::ui::theme::{CABLE, CHROME};
     for two in [false, true] {
         let params =
             GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", two), ..GuitarAmpParams::default() };
@@ -3137,7 +3169,7 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
             }
         };
         let input = |lane: usize| input_for(&params, heads[lane], lane);
-        let nut = |at: Pos2| pixel_at(&image, at) == CHROME_DARK;
+        let nut = |at: Pos2| pixel_at(&image, at) == CHROME;
         assert!(nut(input(0)), "two {two}: the first head's input jack");
         // The cable that comes in from the pedals ends at the last jack in view
         let last = input(usize::from(two));
@@ -3209,7 +3241,8 @@ fn test_with_one_amp_only_the_first_lane_answers_and_stands_in_the_middle() {
     // Where the second head stands with two amps: nothing opens
     let two_params =
         GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", true), ..GuitarAmpParams::default() };
-    let second_home = head_places(&two_params)[1].center();
+    // (its right part: with one amp the first pair's cabinet stands under its middle)
+    let second_home = head_places(&two_params)[1].right_center() - vec2(40.0, 0.0);
     double_click(&mut harness, second_home);
     assert_eq!(drawer_lane(&view), None);
     let faces = ui::head_faces(first, &looks::look(params.amp.value()).head);
