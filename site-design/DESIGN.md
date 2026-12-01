@@ -1,15 +1,15 @@
 ---
 name: Højte site
-description: The public page of Højte (hojte.net/hojt-audio/), a dark workbench where the products are laid out under their own paint, printed like the plugins' pedals.
+description: The public page of Højte (hojte.net/hojte-audio/), a white page in black type where the products are laid out as renders, each marked with its own paint.
 colors:
-  bench: "#121110"
-  panel: "#1C1A18"
-  tape: "#141210"
-  tape-text: "#F4EFE4"
-  silk: "#EADFC8"
-  silk-dim: "#B9AF9B"
-  ink: "#2A2622"
-  line: "#3A3530"
+  bench: "#FFFFFF"
+  panel: "#F2F2F0"
+  tape: "#111111"
+  tape-text: "#FFFFFF"
+  silk: "#111111"
+  silk-dim: "#6B6B68"
+  ink: "#FFFFFF"
+  line: "#E2E2DE"
   brand-orange: "#E2581E"
   paint-orange: "#DE561E"
   paint-teal: "#1D8282"
@@ -25,7 +25,7 @@ typography:
     use: "Headings, the top bar, buttons"
   model:
     fontFamily: "Bowlby One SC"
-    use: "Product names on their cream label, as printed on the pedals"
+    use: "Product names on their black label"
   mono:
     fontFamily: "IBM Plex Mono"
     fontWeight: 500
@@ -52,22 +52,26 @@ reference board are for Rasmus to confirm or correct.**
 
 ## Overview
 
-A dark workbench at night with the gear laid out on it. The bench is near-black and quiet; the
-colour comes from the products: each one has a paint, the same paint as its pedal or the piano
-viz's chassis, and its name is printed on a tilted cream label the way it is on the pedal. Type is
-condensed and printed (Bebas Neue, Bowlby One SC), figures and captions are in a typewriter mono.
-The renders of the pedals and screenshots of the app are the best thing the site has and should
-be the biggest thing on a page.
+A white page with black type and a great deal of air. Colour comes only from the products: the
+renders of the pedals and screenshots of the app, and a thin rule of each product's paint beside its
+name. The name is printed on a black label. Type is condensed and printed (Bebas Neue, Bowlby One
+SC), figures and captions are in a typewriter mono. The renders are the best thing the site has and
+should be the biggest thing on a page, on a pale panel with a soft shadow.
 
-The danger: near-black with a single bright accent is one of the looks AI tools now default to.
-What keeps Højte clear of it is the six paints, the halftone renders and the printed labels. When
-in doubt, add more of the product, not more of the chrome.
+**Direction E, picked 2026-11-29** from three black-and-white explorations (D paper, E open, F black).
+The earlier look, a warm near-black bench with blocks of paint, was dropped as too heavy to take in.
+Why and the alternatives: the pull request of that change.
+
+The danger: a white page with black type is plain by default. What keeps Højte clear of that is the
+size of the headline, the renders and the printed labels. When in doubt, add more of the product,
+not more of the chrome.
 
 ## Colors
 
-- **Bench** (`--bench`) is the page; **panel** (`--panel`) a raised surface on it; **line** the
+- **Bench** (`--bench`) is the page (white); **panel** (`--panel`) a pale grey surface on it; **line** the
   only divider colour.
-- **Silk** is the text colour, **silk-dim** the second level. Never pure white.
+- **Silk** is the text colour (near-black), **silk-dim** the second level. The one black block on a
+  page is the support band above the footer.
 - **Brand orange** is the Ø and nothing else that is decorative: links and the focus ring may
   use it, headings and backgrounds do not.
 - **Paints** belong to products: oxblood the amp, teal the drums, orange the pitch shifter,
@@ -78,8 +82,8 @@ in doubt, add more of the product, not more of the chrome.
 
 - **One Paint per Product.** A paint appears only in its product's section or link. Two paints
   side by side only on a board of all the products.
-- **Body Text Never on Paint.** Paint is a band, a label or a chip; reading text sits on bench or
-  panel (also a rule of `/page`).
+- **Body Text Never on Paint.** Paint is a rule or a chip, never a block behind text; reading text sits on
+  bench or panel (also a rule of `/page`).
 
 ## Typography
 
@@ -133,6 +137,24 @@ in doubt, add more of the product, not more of the chrome.
 - **Mono Is for Facts.** Mono only for things that are data: model numbers, figures, file names,
   the names of clips. Not for marketing chips or sentences.
 
+## Tokens
+
+All of them are custom properties on `:root` in `site/hojt.css`; a page's stylesheet uses them and writes
+no value of its own. Colours are above and the type and space scales under Typography. The rest:
+
+| Token | Value | For |
+|---|---|---|
+| `--radius-s` | 3px | Tape and chips |
+| `--radius-m` | 6px | Keys, buttons, screenshots |
+| `--radius-l` | 14px | An enclosure (a product's panel) |
+| `--container` | 1120px | The widest a page's column gets |
+| `--shadow-key` | none | A black key; paint shows only as a rule |
+| `--shadow-lift` | soft, 18px down | A render on its panel |
+| `--ease-out` | cubic-bezier(0.16, 1, 0.3, 1) | Every transition |
+
+Roles: `--bench` page, `--panel` raised surface, `--silk` text, `--silk-dim` second-level text, `--line`
+divider, `--ink` type printed on black, one `--paint-*` per product.
+
 ## Layout
 
 One column of 1120px at most with a 20px gutter, product sections stacked, each with its paint
@@ -148,12 +170,16 @@ download, controls.
 
 ## Components
 
-- **Top bar**: the same on every page, the home page too. It carries the HØJT badge, so no page
+- **Top bar**: the same on every page, the home page too. It carries the Højte badge, so no page
   shows the logo again under it; the home page opens on its headline and the two products.
-- **Label**: the product's name in Bowlby One SC on a tilted cream label over its paint band.
+- **Badge**: `site/hojt.svg`, Højte in Bebas Neue, H Ø J T E in one row on the dark plate with the cream frame, the Ø a
+  knob with the orange pointer. Drawn by `scripts/make_badge.py`, which also makes the favicon (the whole badge on a
+  square), `favicon-32.png`, `apple-touch-icon.png` and the social image `og-hojt.png`; the plugins print the same
+  badge (`ui/STYLE.md`, "The badge"). Under about 32 px the installer icon keeps only the H
+- **Label**: the product's name in Bowlby One SC, white on a black label, over a thin rule of its paint.
 - **Chips**: mono, small, for facts only.
 - **Download matrix**: said once, at Install: a table of the six plugins by the three systems,
-  each cell a cream key on a ridge of the plugin's paint. A plugin's section only links to it.
+  each cell a black key on a ridge of the plugin's paint. A plugin's section only links to it.
   On a phone each plugin is a card of three keys.
 - **Rig and board**: the DSP page's first screen. The Guitar Amp across the page, the five
   stompboxes on a board under it, each a link to its section.
@@ -232,12 +258,12 @@ Product calls the engineer has made; do not propose them again without new evide
 
 The public page (`site/`, plain HTML and CSS, no build step) is published by GitHub Pages:
 
-- A landing page for both products at the root (https://hojte.net/hojt-audio/)
-- The plugins' page in `site/dsp/` (https://hojte.net/hojt-audio/dsp/; the root sends their old `#anchors` there)
-- The piano viz's page in `site/piano/` (https://hojte.net/hojt-audio/piano/)
-- Resources in `site/resources/` (https://hojte.net/hojt-audio/resources/): free tools for learning to play, a
+- A landing page for both products at the root (https://hojte.net/hojte-audio/)
+- The plugins' page in `site/dsp/` (https://hojte.net/hojte-audio/dsp/; the root sends their old `#anchors` there)
+- The piano viz's page in `site/piano/` (https://hojte.net/hojte-audio/piano/)
+- Resources in `site/resources/` (https://hojte.net/hojte-audio/resources/): free tools for learning to play, a
   folder each (the Guitar and Piano Chord Atlas so far) on the shelf of its `index.html`
-- One look for all: `site/hojt.css`, with the plugins' colours and fonts; the favicon is the whole HØJT badge
+- One look for all: `site/hojt.css`, with the plugins' colours and fonts; the favicon is the whole Højte badge
   (`site/favicon.svg`). Fonts, screenshots (`site/img/`) and sounds (`site/audio/`) stay at the root
 - The old address, https://hojte.net/hojt-audio-piano-viz/, is served by the old repository
 - `site-sources/` is what is played in a sound example when it is our own playing; not published

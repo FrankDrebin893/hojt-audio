@@ -9,13 +9,13 @@
 #   scripts/approvals.sh approve <n|all>…  approve those specs (open and state:spec only)
 #   scripts/approvals.sh ticked            approve what is ticked on the list
 #
-#   REPO=owner/name   the repository (default FrankDrebin893/hojt-audio)
+#   REPO=owner/name   the repository (default FrankDrebin893/hojte-audio)
 #   RUN_URL           the workflow run that approves; it goes in the comment, which `/next` reads
 #   BOARD_TOKEN       when set, the board's State follows (scripts/board-state.sh)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-repo="${REPO:-FrankDrebin893/hojt-audio}"
+repo="${REPO:-FrankDrebin893/hojte-audio}"
 marker='<!-- approval-list -->'
 
 list_issue() {

@@ -19,6 +19,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Drive Gain (`drive_gain`) | 0.0-10.0 | 3.0 | Amount of clipping in the pedal |
 | Drive Tone (`drive_tone`) | 0.0-10.0 | 5.0 | The pedal's top end, 1.5 to 7 kHz |
 | Drive Level (`drive_level`) | 0.0-10.0 | 5.0 | The pedal's output, -20 to +20 dB into the amp |
+| Drive Voicing (`drive_voicing`) | Soft, Hard, Asymmetric | Soft | How the pedal clips (#481): Soft is the pedal as it was; Hard a sharper knee and a firmer ceiling; Asymmetric the two halves at clearly different levels (even harmonics). Level-matched to Soft within 0.3 LU. Variant ids `soft`, `hard`, `asymmetric`; a new one goes at the end. The very last parameter; in presets (a preset without it plays Soft). Not on the face: it is the Drive's More side (the icon on the pedal), and on a slot `slot<n>_m1` |
 | Fuzz (`fuzz_on`) | on / off | off | Fuzz pedal, either side of the amp |
 | Fuzz Amount (`fuzz_fuzz`) | 0.0-10.0 | 5.0 | Gain into the clipper, 26 to 56 dB |
 | Pitch (`pitch_on`) | on / off | off | Pitch shifter pedal, in front of the amp or behind the cabinet |

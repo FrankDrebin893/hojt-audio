@@ -6,7 +6,7 @@ argument-hint: [how many specs, at most 4]
 
 # /specwriter
 
-Turn the best `state:idea` issues of FrankDrebin893/hojt-audio into specs, $ARGUMENTS of them
+Turn the best `state:idea` issues of FrankDrebin893/hojte-audio into specs, $ARGUMENTS of them
 (default 4, never more than 4), so the owner finds a short list to approve and no idea waits long.
 
 This session **orchestrates** steps 1 to 3 and the report; it never writes a spec itself. Each
@@ -40,7 +40,7 @@ leak into the next spec. Its brief is `/spec` with the issue's link, and it repo
    decides the problem. A spec that would be `L` says how it splits into sub-issues. A step that needs
    an external site or repo a cloud session may not reach is marked "needs engineer" under **Questions**,
    as `/spec` says, not left as the build's first act. The sub-session's `/spec` brief includes its name-clash
-   check for a new module or file; a spec that names one without the line saying it was checked is sent back.
+   check for a new module or file and, for a rename, the clash list; a spec that names one without the line saying it was checked is sent back.
 5. **Report** in a few lines: the specs written with links and their questions, what was
    closed or asked, and that the list to approve is the pinned issue `Specs to approve`.
 

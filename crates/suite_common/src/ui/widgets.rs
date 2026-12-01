@@ -115,6 +115,17 @@ pub fn knob_with(
         }
     }
 
+    knob_cap_and_pointer(painter, center, radius, normalized, cap);
+}
+
+/// Draws only the knob cap and its rotating pointer (no scale ticks).
+fn knob_cap_and_pointer(
+    painter: &Painter,
+    center: Pos2,
+    radius: f32,
+    normalized: f32,
+    cap: KnobCap,
+) {
     super::raster::paint_knob(painter, center, radius, cap);
 
     let angle = KNOB_START_ANGLE + KNOB_SWEEP * normalized.clamp(0.0, 1.0);
@@ -126,6 +137,7 @@ pub fn knob_with(
     };
     match cap {
         KnobCap::Fluted => pointer(0.94, SILK),
+        KnobCap::MachinedDark => pointer(0.88, SILK),
         KnobCap::ChickenHead => chicken_wing(painter, center, radius, angle, BAKELITE, SILK),
         KnobCap::CreamChickenHead => {
             chicken_wing(painter, center, radius, angle, super::raster::CREAM_BAKELITE_COLOR, INK)
@@ -405,6 +417,99 @@ pub fn crossfader<P: Param>(
     cap
 }
 
+/// Horizontal crossfader: a horizontal slot `length` points long from `left` (the middle of the
+/// slot's left end), ticks above and below, and a chrome cap that slides left to right.
+pub fn crossfader_horizontal<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    left: Pos2,
+    length: f32,
+    print: Color32,
+) -> Rect {
+    let id = Id::new(("crossfader_h", param.name()));
+    let normalized = param.unmodulated_normalized_value();
+    let cap_size = vec2(FADER_CAP_SIZE.y, FADER_CAP_SIZE.x);
+    let slot = Rect::from_min_size(
+        Pos2::new(left.x, left.y - FADER_SLOT_WIDTH / 2.0),
+        vec2(length, FADER_SLOT_WIDTH),
+    );
+    let at = |position: f32| left.x + length * position;
+    let touch = Rect::from_min_max(
+        Pos2::new(left.x - cap_size.x / 2.0, left.y - cap_size.y / 2.0 - 2.0),
+        Pos2::new(left.x + length + cap_size.x / 2.0, left.y + cap_size.y / 2.0 + 2.0),
+    );
+    let response = ui.interact(touch, id, Sense::click_and_drag());
+    if response.drag_started() {
+        setter.begin_set_parameter(param);
+        let grabbed =
+            response.interact_pointer_pos().map_or(0.0, |pointer| pointer.x - at(normalized));
+        let held = if grabbed.abs() <= cap_size.x / 2.0 { grabbed } else { 0.0 };
+        ui.data_mut(|data| data.insert_temp(id, (held, normalized)));
+    }
+    if response.dragged() {
+        let fine = ui.input(|input| input.modifiers.shift);
+        let (held, position) = ui.data_mut(|data| *data.get_temp_mut_or(id, (0.0, normalized)));
+        let position = if fine {
+            position + response.drag_delta().x / length * FINE_DRAG_FACTOR
+        } else if let Some(pointer) = response.interact_pointer_pos() {
+            (pointer.x - held - left.x) / length
+        } else {
+            position
+        };
+        let position = position.clamp(0.0, 1.0);
+        ui.data_mut(|data| data.insert_temp(id, (held, position)));
+        setter.set_parameter_normalized(param, position);
+    }
+    if response.drag_stopped() {
+        setter.end_set_parameter(param);
+    }
+    if response.double_clicked() {
+        setter.begin_set_parameter(param);
+        setter.set_parameter_normalized(param, param.default_normalized_value());
+        setter.end_set_parameter(param);
+    }
+
+    let painter = ui.painter();
+    painter.rect_filled(slot, 4.0, Color32::from_rgb(8, 8, 8));
+    painter.rect_stroke(slot, 4.0, Stroke::new(1.0_f32, CHROME_DARK), StrokeKind::Outside);
+    for tick in 0..=FADER_TICKS {
+        let x = at(tick as f32 / FADER_TICKS as f32);
+        let long = tick % (FADER_TICKS / 2) == 0;
+        let reach = if long { 10.0 } else { 5.0 };
+        for side in [-1.0, 1.0] {
+            painter.line_segment(
+                [
+                    Pos2::new(x, left.y + side * FADER_TICK_GAP),
+                    Pos2::new(x, left.y + side * (FADER_TICK_GAP + reach)),
+                ],
+                Stroke::new(1.5_f32, print),
+            );
+        }
+    }
+    let x = at(normalized);
+    let cap = Rect::from_center_size(Pos2::new(x, left.y), cap_size);
+    painter.rect_filled(cap.translate(vec2(1.0, 3.0)), 3.0, Color32::from_black_alpha(120));
+    painter.rect_filled(cap, 3.0, CHROME);
+    painter.rect_filled(
+        Rect::from_min_max(cap.min, Pos2::new(cap.right(), left.y)).shrink2(vec2(1.0, 1.0)),
+        3.0,
+        CHROME_LIGHT,
+    );
+    painter.rect_stroke(cap, 3.0, Stroke::new(1.0_f32, CHROME_DARK), StrokeKind::Inside);
+    for grip in [-4.0, 4.0] {
+        painter.line_segment(
+            [Pos2::new(x + grip, cap.top() + 5.0), Pos2::new(x + grip, cap.bottom() - 5.0)],
+            Stroke::new(1.0_f32, CHROME_DARK),
+        );
+    }
+    painter.line_segment(
+        [Pos2::new(x, cap.top() + 3.0), Pos2::new(x, cap.bottom() - 3.0)],
+        Stroke::new(2.0_f32, INK),
+    );
+    cap
+}
+
 // A rocker's slot, its cap (a ribbed treadle, wider than a fader's) and its ticks
 const ROCKER_SLOT_WIDTH: f32 = 16.0;
 const ROCKER_CAP_SIZE: Vec2 = vec2(64.0, 34.0);
@@ -582,6 +687,56 @@ pub fn panel_knob<P: Param>(
         &value,
         PANEL_VALUE_SIZE,
     );
+    response
+}
+
+/// Studio-clean panel knob for photorealistic heads without baked-in labels: 11 subtle arc
+/// micro-dots and a crisp caption above, with hover tooltip value readout.
+#[allow(clippy::too_many_arguments)]
+pub fn panel_knob_studio<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    center: Pos2,
+    radius: f32,
+    label: &str,
+    cap: KnobCap,
+    print: Color32,
+) -> Response {
+    let (response, normalized) = turn_param(ui, setter, param, center, radius);
+    let painter = ui.painter();
+    let dot_color = Color32::from_rgba_unmultiplied(print.r(), print.g(), print.b(), 175);
+    for i in 0..=10 {
+        let angle = KNOB_START_ANGLE + KNOB_SWEEP * (i as f32 / 10.0);
+        let dot_r = if i == 0 || i == 5 || i == 10 { 1.4 } else { 1.0 };
+        painter.circle_filled(polar(center, radius + 6.5, angle), dot_r, dot_color);
+    }
+    knob_cap_and_pointer(painter, center, radius, normalized, cap);
+    spaced_text(
+        painter,
+        panel_caption(center, radius),
+        Align2::CENTER_CENTER,
+        &label.to_uppercase(),
+        display(PANEL_CAPTION_SIZE),
+        print,
+        0.10,
+    );
+    response
+}
+
+/// Bare rotating knob for a pre-rendered faceplate that already carries its own ticks and
+/// captions: draws only the knob cap and its rotating pointer.
+#[allow(clippy::too_many_arguments)]
+pub fn panel_knob_bare<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    center: Pos2,
+    radius: f32,
+    cap: KnobCap,
+) -> Response {
+    let (response, normalized) = turn_param(ui, setter, param, center, radius);
+    knob_cap_and_pointer(ui.painter(), center, radius, normalized, cap);
     response
 }
 
@@ -868,7 +1023,33 @@ pub fn nameplate_opener(
     id_source: &str,
     text_size: f32,
 ) -> bool {
-    let rect = Rect::from_center_size(center, vec2(width, NAMEPLATE_HEIGHT));
+    nameplate_opener_sized(
+        ui,
+        center,
+        width,
+        NAMEPLATE_HEIGHT,
+        plate,
+        print,
+        text,
+        id_source,
+        text_size,
+    )
+}
+
+/// A `nameplate_opener` with an explicit plate `height` and riveted beveled hardware styling
+#[allow(clippy::too_many_arguments)]
+pub fn nameplate_opener_sized(
+    ui: &mut Ui,
+    center: Pos2,
+    width: f32,
+    height: f32,
+    plate: Plate,
+    print: Color32,
+    text: &str,
+    id_source: &str,
+    text_size: f32,
+) -> bool {
+    let rect = Rect::from_center_size(center, vec2(width, height));
     let button = center + vec2(nameplate_opener_reach(width), 0.0);
     let hit = Rect::from_center_size(button, Vec2::splat(STEPPER_BUTTON_RADIUS * 2.0 + 4.0));
     let response = ui
@@ -876,7 +1057,23 @@ pub fn nameplate_opener(
         .on_hover_text("Choose from a drawer");
 
     let painter = ui.painter();
+    painter.rect_filled(rect.translate(vec2(0.0, 1.5)), 3.0, Color32::from_black_alpha(120));
     super::raster::paint_plate(painter, rect, 3.0, plate);
+    painter.rect_stroke(
+        rect.shrink(0.5),
+        2.5,
+        Stroke::new(0.9_f32, Color32::from_white_alpha(38)),
+        nih_plug_egui::egui::StrokeKind::Inside,
+    );
+    for corner in [
+        rect.left_top() + vec2(4.0, 4.0),
+        rect.right_top() + vec2(-4.0, 4.0),
+        rect.left_bottom() + vec2(4.0, -4.0),
+        rect.right_bottom() + vec2(-4.0, -4.0),
+    ] {
+        painter.circle_filled(corner, 1.3, Color32::from_black_alpha(150));
+        painter.circle_filled(corner - vec2(0.3, 0.3), 0.7, Color32::from_white_alpha(70));
+    }
     spaced_text(
         painter,
         center + vec2(0.0, 1.0),
@@ -886,7 +1083,21 @@ pub fn nameplate_opener(
         print,
         0.2,
     );
-    push_button(painter, button, Engraving::Rise, response.is_pointer_button_down_on());
+    let pill = Rect::from_center_size(button, vec2(16.0, 16.0));
+    let pressed = response.is_pointer_button_down_on();
+    let fill = if pressed { Color32::from_rgb(28, 28, 30) } else { Color32::from_rgb(42, 42, 46) };
+    painter.rect_filled(pill.translate(vec2(0.0, 1.0)), 3.0, Color32::from_black_alpha(110));
+    painter.rect_filled(pill, 3.0, fill);
+    painter.rect_stroke(
+        pill,
+        3.0,
+        Stroke::new(0.8_f32, Color32::from_white_alpha(55)),
+        nih_plug_egui::egui::StrokeKind::Inside,
+    );
+    let c = pill.center();
+    let chevron = [c + vec2(-3.5, 1.5), c + vec2(0.0, -2.0), c + vec2(3.5, 1.5)];
+    painter.line_segment([chevron[0], chevron[1]], Stroke::new(1.5_f32, SILK));
+    painter.line_segment([chevron[1], chevron[2]], Stroke::new(1.5_f32, SILK));
     response.clicked()
 }
 
@@ -1367,6 +1578,7 @@ enum Engraving {
     /// A dot: a button that does one thing, named by the caption beside it
     Dot,
     /// A chevron pointing up: what opens a drawer that rises from below
+    #[allow(dead_code)]
     Rise,
 }
 
@@ -1598,22 +1810,21 @@ pub fn silk_frame(painter: &Painter, rect: Rect, title: &str, paint: Color32) {
     painter.galley(title_rect.min, galley, SILK);
 }
 
-/// The HØJT logo on its black plate. The Ø is a knob and its slash the pointer.
+/// How wide the badge's plate is, in sizes (`badge`'s `size`): 65.5 on the 22 px of letter that
+/// `site/hojt.svg` is drawn at
+pub const BADGE_WIDTH: f32 = 65.5 / 22.0;
+
+/// The Højte logo on its black plate. The Ø is a knob and its slash the pointer. The letters
+/// stand where `scripts/make_badge.py` puts them for `site/hojt.svg` (the origin of each, and the
+/// ring's centre, in sizes from the plate's left edge), so the plate and the page show one badge.
 /// `right_bottom` is the plate's lower right corner. Returns the plate.
 pub fn badge(painter: &Painter, right_bottom: Pos2, size: f32) -> Rect {
-    let spacing = 0.1;
-    let h = layout(painter, "H", display(size), SILK, spacing);
-    let jt = layout(painter, "JT", display(size), SILK, spacing);
-    let o_width = size * 0.62;
-    let gap = size * 0.13;
+    // From make_badge.py: the origin of each letter and the Ø's centre, in sizes
+    const LETTERS: [(&str, f32); 4] = [("H", 0.3506), ("J", 1.6186), ("T", 1.8836), ("E", 2.2446)];
+    const RING_X: f32 = 1.1821;
 
-    let text_width = h.size().x + gap + o_width + gap + jt.size().x;
-    let padding = vec2(size * 0.42, size * 0.2);
     let plate = Rect::from_min_max(
-        Pos2::new(
-            right_bottom.x - text_width - padding.x * 2.0,
-            right_bottom.y - size - padding.y * 2.0,
-        ),
+        Pos2::new(right_bottom.x - size * BADGE_WIDTH, right_bottom.y - size * 1.4),
         right_bottom,
     );
     painter.rect_filled(plate.translate(vec2(0.0, 3.0)), 6.0, SHADOW);
@@ -1622,13 +1833,13 @@ pub fn badge(painter: &Painter, right_bottom: Pos2, size: f32) -> Rect {
 
     // Bebas Neue's capitals sit a little above the middle of the line
     let mid_y = plate.center().y;
-    let text_y = mid_y - h.size().y / 2.0 + size * 0.07;
-    let mut x = plate.left() + padding.x;
-    let h_width = h.size().x;
-    painter.galley(Pos2::new(x, text_y), h, SILK);
-    x += h_width + gap;
+    for (letter, origin) in LETTERS {
+        let galley = layout(painter, letter, display(size), SILK, 0.0);
+        let text_y = mid_y - galley.size().y / 2.0 + size * 0.07;
+        painter.galley(Pos2::new(plate.left() + origin * size, text_y), galley, SILK);
+    }
 
-    let o_center = Pos2::new(x + o_width / 2.0, mid_y);
+    let o_center = Pos2::new(plate.left() + RING_X * size, mid_y);
     painter.circle_stroke(o_center, size * 0.3, Stroke::new(size * 0.105, SILK));
     let slash_angle = -55.0_f32.to_radians();
     painter.line_segment(
@@ -1638,9 +1849,6 @@ pub fn badge(painter: &Painter, right_bottom: Pos2, size: f32) -> Rect {
         ],
         Stroke::new(size * 0.085, BRAND_ORANGE),
     );
-    x += o_width + gap;
-
-    painter.galley(Pos2::new(x, text_y), jt, SILK);
     plate
 }
 

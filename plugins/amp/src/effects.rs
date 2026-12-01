@@ -36,7 +36,7 @@ use crate::mods::tremolo::{Tremolo, TremoloSettings};
 use crate::order::{Pedal, Zone};
 use crate::pitch::{PitchEffect, PitchSettings};
 use crate::reverb::{ReverbEffect, ReverbSettings};
-use crate::slots::{EffectKind, KNOBS};
+use crate::slots::{EffectKind, KNOBS, MORE_KNOBS};
 use crate::wah::{WahEffect, WahSettings};
 use crate::GuitarAmpParams;
 use nih_plug::prelude::Param;
@@ -45,6 +45,7 @@ macro_rules! effects {
     ($($kind:ident {
         id: $id:expr,
         knobs: $knobs:expr,
+        more: $more:expr,
         slot: $slot:expr,
         pedal: $pedal:expr,
         effect: $effect:ty,
@@ -235,20 +236,33 @@ macro_rules! effects {
             }
         }
 
-        /// What a block of `kind` is told from a switch and knobs at these positions (0.0 to
-        /// 1.0): the parameters give each knob its range
+        /// How many of a slot's `MORE_KNOBS` the kind uses (#480): the controls of its More side
+        pub const fn more_of(kind: EffectKind) -> usize {
+            match kind {
+                $(EffectKind::$kind => $more,)*
+            }
+        }
+
+        /// What a block of `kind` is told from a switch, knobs and More values at these
+        /// positions (0.0 to 1.0): the parameters give each knob its range
         pub fn slot_settings(
             kind: EffectKind,
             params: &GuitarAmpParams,
             on: bool,
             knobs: [f32; KNOBS],
+            more: [f32; MORE_KNOBS],
             tempo_bpm: Option<f64>,
         ) -> BlockSettings {
             match kind {
                 $(EffectKind::$kind => {
-                    let read: fn(&GuitarAmpParams, bool, [f32; KNOBS], Option<f64>) -> $settings =
-                        $slot;
-                    BlockSettings::$kind(read(params, on, knobs, tempo_bpm))
+                    let read: fn(
+                        &GuitarAmpParams,
+                        bool,
+                        [f32; KNOBS],
+                        [f32; MORE_KNOBS],
+                        Option<f64>,
+                    ) -> $settings = $slot;
+                    BlockSettings::$kind(read(params, on, knobs, more, tempo_bpm))
                 })*
             }
         }
@@ -304,8 +318,8 @@ macro_rules! effects {
 
 effects! {
     Gate {
-        id: "gate", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| GateSettings {
+        id: "gate", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| GateSettings {
             on,
             threshold_db: p.gate_thresh.preview_plain(k1),
             release_ms: p.gate_release.preview_plain(k2),
@@ -314,8 +328,8 @@ effects! {
         home: |_, _| GateSettings::default()
     },
     Pitch {
-        id: "pitch", knobs: 3,
-        slot: |p, on, [k1, k2, k3, ..], _| PitchSettings {
+        id: "pitch", knobs: 3, more: 0,
+        slot: |p, on, [k1, k2, k3, ..], _, _| PitchSettings {
             on,
             semitones: p.pitch_semitones.preview_plain(k1),
             blend: p.pitch_blend.preview_plain(k2),
@@ -325,8 +339,8 @@ effects! {
         home: |s, _| s.pitch
     },
     Wah {
-        id: "wah", knobs: 4,
-        slot: |p, on, [k1, k2, k3, k4, _], _| WahSettings {
+        id: "wah", knobs: 4, more: 0,
+        slot: |p, on, [k1, k2, k3, k4, _], _, _| WahSettings {
             on,
             mode: p.wah_mode.preview_plain(k3),
             pedal: p.wah_pedal.preview_plain(k1),
@@ -336,8 +350,8 @@ effects! {
         pedal: Some(Pedal::Wah), effect: WahEffect, settings: WahSettings, home: |s, _| s.wah
     },
     Comp {
-        id: "comp", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| CompSettings {
+        id: "comp", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| CompSettings {
             on,
             sustain: p.comp_sustain.preview_plain(k1),
             level: p.comp_level.preview_plain(k2),
@@ -345,8 +359,8 @@ effects! {
         pedal: Some(Pedal::Comp), effect: Comp, settings: CompSettings, home: |s, _| s.comp
     },
     Fuzz {
-        id: "fuzz", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| FuzzSettings {
+        id: "fuzz", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| FuzzSettings {
             on,
             fuzz: p.fuzz_fuzz.preview_plain(k1),
             tone: p.fuzz_tone.preview_plain(k2),
@@ -354,12 +368,17 @@ effects! {
         pedal: Some(Pedal::Fuzz), effect: Fuzz, settings: FuzzSettings, home: |s, _| s.fuzz
     },
     Drive {
-        id: "drive", knobs: 3,
-        slot: |p, on, [k1, k2, k3, ..], _| DriveSettings {
+        id: "drive", knobs: 3, more: 1,
+        slot: |p, on, [k1, k2, k3, ..], [m1, ..], _| DriveSettings {
             on,
             drive: p.drive_gain.preview_plain(k1),
             tone: p.drive_tone.preview_plain(k2),
             level: p.drive_level.preview_plain(k3),
+            // The voicing is the first thing on the Drive's More side (#481): a stepped
+            // value mapped from its 0..1 position by the kind, 0.0 being Soft, so a slot from
+            // before plays as it did. The positions are the pedal's own parameter's normalized
+            // values (0, 0.5, 1), so a value that moves between the two is heard as it was set
+            voicing: p.drive_voicing.preview_plain(m1),
         },
         pedal: Some(Pedal::Drive), effect: DriveEffect, settings: DriveSettings,
         home: |s, d| DriveSettings {
@@ -367,11 +386,12 @@ effects! {
             drive: d.drive_gain,
             tone: d.drive_tone,
             level: d.drive_level,
+            voicing: s.drive_voicing,
         }
     },
     Eq {
-        id: "eq", knobs: 4,
-        slot: |p, on, [k1, k2, k3, k4, _], _| EqSettings {
+        id: "eq", knobs: 4, more: 0,
+        slot: |p, on, [k1, k2, k3, k4, _], _, _| EqSettings {
             on,
             low: p.eq_low.preview_plain(k1),
             mid: p.eq_mid.preview_plain(k2),
@@ -381,8 +401,8 @@ effects! {
         pedal: Some(Pedal::Eq), effect: Eq, settings: EqSettings, home: |s, _| s.eq
     },
     Phaser {
-        id: "phaser", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| PhaserSettings {
+        id: "phaser", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| PhaserSettings {
             on,
             rate_hz: p.phaser_rate.preview_plain(k1),
             depth: p.phaser_depth.preview_plain(k2),
@@ -391,8 +411,8 @@ effects! {
         home: |s, _| s.phaser
     },
     Chorus {
-        id: "chorus", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| ChorusSettings {
+        id: "chorus", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| ChorusSettings {
             on,
             rate_hz: p.chorus_rate.preview_plain(k1),
             depth: p.chorus_depth.preview_plain(k2),
@@ -401,8 +421,8 @@ effects! {
         home: |s, _| s.chorus
     },
     Flanger {
-        id: "flanger", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| FlangerSettings {
+        id: "flanger", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| FlangerSettings {
             on,
             rate_hz: p.flanger_rate.preview_plain(k1),
             depth: p.flanger_depth.preview_plain(k2),
@@ -411,8 +431,8 @@ effects! {
         home: |s, _| s.flanger
     },
     Tremolo {
-        id: "tremolo", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| TremoloSettings {
+        id: "tremolo", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| TremoloSettings {
             on,
             rate_hz: p.trem_rate.preview_plain(k1),
             depth: p.trem_depth.preview_plain(k2),
@@ -421,8 +441,8 @@ effects! {
         home: |s, _| s.tremolo
     },
     Delay {
-        id: "delay", knobs: 5,
-        slot: |p, on, [k1, k2, k3, k4, k5], tempo_bpm| DelaySettings {
+        id: "delay", knobs: 5, more: 0,
+        slot: |p, on, [k1, k2, k3, k4, k5], _, tempo_bpm| DelaySettings {
             on,
             time_ms: crate::delay_time_ms(
                 p.delay_time.preview_plain(k1),
@@ -437,8 +457,8 @@ effects! {
         home: |s, _| s.delay
     },
     Reverb {
-        id: "reverb", knobs: 2,
-        slot: |p, on, [k1, k2, ..], _| ReverbSettings {
+        id: "reverb", knobs: 2, more: 0,
+        slot: |p, on, [k1, k2, ..], _, _| ReverbSettings {
             on,
             decay_s: p.reverb_decay.preview_plain(k1),
             mix: p.reverb_mix.preview_plain(k2),
@@ -515,6 +535,9 @@ mod tests {
         for (kind, id, knobs) in ids {
             assert_eq!((id_of(kind), knobs_of(kind)), (id, knobs), "{kind:?}");
             assert!(knobs <= KNOBS);
+            // Only the Drive has a More side so far (#481): the voicing
+            assert_eq!(more_of(kind), usize::from(kind == EffectKind::Drive), "{kind:?}");
+            assert!(more_of(kind) <= MORE_KNOBS);
         }
         for pedal in Pedal::ALL {
             assert_eq!(pedal.id(), id_of(kind_of(pedal)));

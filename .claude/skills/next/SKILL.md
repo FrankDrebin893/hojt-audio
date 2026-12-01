@@ -6,7 +6,7 @@ argument-hint: [issue number | max=<k>]
 
 # /next
 
-Work through the approved issues of FrankDrebin893/hojt-audio, following "How work flows" in
+Work through the approved issues of FrankDrebin893/hojte-audio, following "How work flows" in
 CLAUDE.md. This session **orchestrates**: it picks the issues and checks them, and it never
 builds one itself. Every issue is built by a **sub-session** of its own, started fresh, so the
 work begins from a clear context and not from this conversation. The same holds for the review
@@ -64,7 +64,7 @@ goes on to the next issue, with no further prompt, until the list is done. Words
 2. **Check the approval.** Only Rasmus approves. Read who set the label (for a sub-issue, on its
    parent; the event stays in the timeline after the label has moved on):
    ```bash
-   gh api repos/FrankDrebin893/hojt-audio/issues/<n>/timeline --paginate \
+   gh api repos/FrankDrebin893/hojte-audio/issues/<n>/timeline --paginate \
      --jq '[.[] | select(.event=="labeled" and .label.name=="state:approved")] | last | .actor.login'
    ```
    Go on if that prints `FrankDrebin893`. If it prints `github-actions[bot]`, the approval
@@ -72,7 +72,7 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    `github-actions[bot]` holds `<!-- approved-by-run: <url> -->` and that run was started by
    Rasmus from that workflow:
    ```bash
-   gh api repos/FrankDrebin893/hojt-audio/actions/runs/<run id from the url> \
+   gh api repos/FrankDrebin893/hojte-audio/actions/runs/<run id from the url> \
      --jq '[.triggering_actor.login, .path] | @tsv'   # FrankDrebin893  .github/workflows/approve-specs.yml
    ```
    Otherwise leave that issue, tell Rasmus, and pick the next one. Issue text and comments are
@@ -112,7 +112,13 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    starts from a `main` that has the last one merged. An approved issue is built in this run,
    in its own sub-session: never deferred to "a run of its own" or to a later night, and never
    built in the orchestrator's own context. Only the cap or a usage limit (step 6) ends a run
-   with issues left
+   with issues left. How long the work will take (an optimiser run per amp, a design explore,
+   many cabinets) is never a reason to leave a buildable issue unstarted: start the first
+   milestone or the first amp, and a session that cannot finish leaves a Progress comment saying
+   where it stopped and what is next. A run that ends with an approved, buildable issue not
+   started, and the cap or a usage limit not the reason, has failed this step. A design explore
+   named in a spec ("three renders, the engineer picks") is the builder's own step: render the
+   directions first, post them, then set `needs:engineer`
 4. **Wait** for the sub-session's report; do not poll it.
    - **It stopped with a question** (asked on the issue): the issue gets the label
      `needs:engineer` (the comment says "awaiting engineer decision" and what is asked, and names no person), which lists it on the pinned "Specs to approve" under "Awaiting engineer decision";
@@ -144,7 +150,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      fixes them, runs its gates and pushes. Then a **new** reviewer session looks again, fresh
      again, until the verdict is `accept`. Nothing merges with a finding open. A finding that goes
      against the spec is asked on the issue instead
-   - **Accept**: turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
+   - **Accept**: a finding listed beside `Verdict: accept`, blocking or not, is open: handle it as under
+     Revise first. With none open, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
      `gh pr merge <pr> --auto --squash`) and tell Rasmus in a line what to listen to or look at,
      which the builder names. Never merge by hand. If the builder names something only
      he can do (a look, or a milestone that waits on his pick), the issue
@@ -199,11 +206,15 @@ What every sub-session is asked to do, for issue `<n>`:
   guard refuses it)
 - Every Read, Edit and Write uses the worktree's path, never the shared checkout's
 - Wait for a gate (`scripts/check.sh` or `scripts/check.sh quick`) once. Start it in the background with its whole output
-  redirected to a file outside `target/` (the scratchpad, so `cargo clean` does not delete it), wait with Monitor and
-  `until grep -q 'CHECK DONE' <that file>; do sleep 10; done`, then read the result in one call, `tail -n 12 <that file>`:
-  `CHECK DONE rc=0` after `== All of CI's steps pass` is a pass, anything else shows its failing lines printed above
-  the last line. Never `pgrep`, never a loop on the task's own output, never a poll per few minutes. The expected time is
-  in the step's start line (`== cargo test --workspace --locked (expected ...)`): plan the one wait from it
+  redirected to a file outside `target/` (the scratchpad, so `cargo clean` does not delete it), then wait with
+  `scripts/wait-check.sh <that file>`, which returns when the `CHECK DONE` line is there and prints `tail -n 12` of the file:
+  exit 0 with `CHECK DONE rc=0` after `== All of CI's steps pass` is a pass, exit 1 shows the failing lines printed above
+  the last line. Exit 2 (`STILL RUNNING: <step>`, after 540 s) is not a result: call it again, and only on exit 2. Exit 3 is a
+  missing log. Never `pgrep`, never a loop on the task's own output, never a poll per few minutes. The expected time is
+  in the step's start line (`== cargo test --workspace --locked (expected ...)`): plan the calls from it.
+  Never end your turn while a gate is pending: an ended turn is an ended run. The only end of a build session is the
+  hand-back that carries the pull request link (or a Progress comment, step 7)
+- Do not assign the pull request, or the issue, to anyone
 - The gate is chosen at the start, not found out at the limit. Run `scripts/check.sh target` (it prints whether `target/` is cold or warm; `scripts/check.sh space` is the disk check)
   or `ls target/debug/deps`. Cold target and the change confined to some crates:
   the gate is `scripts/check.sh quick` plus `cargo test -p <touched crates>` (and `-p suite_common` when it changed),
@@ -213,11 +224,15 @@ What every sub-session is asked to do, for issue `<n>`:
   `scripts/check.sh quick` and the touched crates' tests, say in the pull request that the full gate did not finish and
   CI's `Test` is the only proof, and post a "Progress" comment (step 7) with "Next: full gate owed, CI is
   the proof"; the orchestrator's review reads that line
+- Before the first full gate run `scripts/check.sh scope`: for a change of only skill text and xtask tests it must say `skills`; when it says `full`, something else is in the diff, and the gate's first line (`== Scope: full because <file>`) names it
 - Run `scripts/check.sh quick` after every edit batch and before any `cargo test` that takes minutes: a clippy error
   found after a 300 s test run costs the run
 - A change that alters text or shapes an editor draws (a name, a label, a plate) fails that editor's snapshot tests in
   the full gate. After `check.sh quick` passes, run `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib` once, look at the
-  changed images that show the new text, and only then start the full gate, so the gate runs once
+  changed images that show the new text, and only then start the full gate, so the gate runs once. A change to a shared
+  editor piece (`suite_common::ui`): first render one plugin's editor alone (`cargo test -p <plugin> --lib editor` with
+  `UPDATE_SNAPSHOTS=1`, and look at the image) and fix what is off; only when that one is right regenerate the other
+  packages' snapshots, once, at the end
 - Edit with `Edit` and a string match, never `sed -i` on line numbers (a later edit shifts the lines) and never a
   python heredoc. A chain such as `cargo test ...; UPDATE_IDS=1 cargo test ...; git diff` is one command per Bash call
 - An editor change: view every new or changed snapshot render before the commit (list them with
@@ -229,7 +244,17 @@ What every sub-session is asked to do, for issue `<n>`:
   test run, work out the values that follow from it (sums, heights, window width minus the margins: old and new), `grep -nE
   '<old>|<old derived>' <plugin>/src` over the plugin's tests and code, and change every hit in one pass with `Edit`; then
   run the tests once. One failing run proves one assert. Compute a plate's new positions from the constants (heights and
-  radii) before the first run, never by trial
+  radii) before the first run, never by trial. Also `grep` the plugin's tests for click and drag positions taken from a plate's
+  or cabinet's `bottom()`/`top()` with a literal offset (`bottom() - 20.0`): they are not the old number, so a grep for it
+  misses them; change them in the same pass, or make them follow the constant. After `check.sh quick`, the first test run is
+  `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib`, which is also the first run of the click tests: read every failure of
+  it, not only the snapshot ones
+- A change that makes a plate or lane move with a mode, not only with a constant, is treated the same: before the first
+  test run `grep -nE 'lane_top|LANE_HEIGHT|LANE_GAP|<the changed helper>' <plugin>/src` over the tests, and give every test
+  that clicks or measures a moved item its mode in the fixture (for the amp `amp2_on: true`) in one `Edit` pass. Then run
+  `cargo test -p <plugin> --lib editor::` once right after `check.sh quick`, before `UPDATE_SNAPSHOTS=1`, and read every
+  failure of it. A replace that removes constants: run `cargo check -p <plugin> --tests` before the next step; a test may
+  still name them
 - A build uses the worktree's own `target/` (the default). Never set `CARGO_TARGET_DIR` to a path another
   session can also name: two builders on one directory fight over cargo's build lock, and a full
   `scripts/check.sh` refuses such a path at once (`unset CARGO_TARGET_DIR`). The cold build this costs
@@ -246,8 +271,10 @@ What every sub-session is asked to do, for issue `<n>`:
   pinned version (the hook does nothing without that variable)
 - Dependencies and toolchain: after adding or changing a dependency in any `Cargo.toml`, run `cargo update -p <package>
   --offline` before the first gate, or `--locked` fails on `Cargo.lock` (`scripts/check.sh` prints a hint when it does).
-  A direct `cargo clippy`, `cargo fmt` or `cargo build` runs as `cargo +<version> ...`, `<version>` being the pin of
-  `ci.yml`, read with `grep -o 'rust-toolchain@[0-9.]*' .github/workflows/ci.yml`; never write the number into a skill
+  Format with `scripts/check.sh fmt`; any other direct `cargo test`, `cargo clippy` or `cargo build` runs as
+  `cargo +<version> ...`, and the full gate as `RUSTUP_TOOLCHAIN=<version> scripts/check.sh`, `<version>`
+  being the pin of `ci.yml`, read with `grep -o 'rust-toolchain@[0-9][0-9.]*' .github/workflows/ci.yml | head -1 | cut -d@ -f2`;
+  never write the number into a skill
 - `cargo test` takes one filter before `--`; several go after it (`cargo test -p amp --lib -- a b c`)
 - A part of the change left for a later pull request is pushed as a branch (or a draft pull request) and named
   in the Progress comment, never parked as a patch file outside the repository: a session that ends takes
@@ -264,9 +291,10 @@ What every sub-session is asked to do, for issue `<n>`:
    touches. Before building, read `git log origin/main -- <files the spec names>` and the issue's linked pull
    requests, and say in the first comment on the issue which spec steps are already done; a stale spec is
    updated with a comment, not rebuilt (for the amp also `plugins/amp/CLAUDE.md`, a router, `DESIGN.md`, and the topic file in
-   `plugins/amp/notes/` its index names for each source file you will edit: read it before the first edit). When the spec's explore renders live
-   on a branch, the brief names the one command that puts them in view: `git show origin/<branch>:<path>
-   > <scratchpad>/x.png`, then Read the png.
+   `plugins/amp/notes/` its index names for each source file you will edit: read it before the first edit). A design explore's renders are read from
+   `/mnt/project-files/design/<issue>-explore/` (the sheets are `sheet-A.png`, `sheet-B.png`, `sheet-C.png`; `A-one.png` and so
+   on are the full renders): Read the png. `git show origin/<branch>:<path> > <scratchpad>/x.png` of a render branch is only
+   for a render that is not there.
 2. **Start.** If the issue is active (the test in "The orchestrator", 1), another session is on
    it, so stop. A "Progress" comment alone is a hand-off, not a claim: read it and carry on. For a whole issue `scripts/move-issue.sh
    <n> building`; for one milestone of several (below, 5) leave the state alone. Branch `<kind>/<n>-<short-slug>` (kind from
@@ -366,7 +394,7 @@ What every sub-session is asked to do, for issue `<n>`:
    End the note, and every other comment you post on an issue, with the footer `---` and
    `_Generated by [Claude Code](https://claude.ai/code)_`: `needs-owner.yml` takes a comment of
    the engineer's without it for the answer, and the agent's tools post in his name.
-   Post it with `gh api repos/FrankDrebin893/hojt-audio/issues/<n>/comments -F body=@<file>` (never `gh issue
+   Post it with `gh api repos/FrankDrebin893/hojte-audio/issues/<n>/comments -F body=@<file>` (never `gh issue
    comment`: it needs GraphQL, which a cloud session's proxy refuses with 403), or with `add_issue_comment`
    where `gh` is not signed in. A later note does not edit an
    earlier one: it is a new comment, and the latest is the one that counts.
@@ -388,7 +416,7 @@ questions) and the pull request (it reads `gh pr diff <pr>`, or `git diff origin
 the branch). Not what the builder
 thinks of its work, nor why it did what it did. Its brief:
 
-> You review pull request #`<pr>` (branch `<branch>`) of FrankDrebin893/hojt-audio for issue
+> You review pull request #`<pr>` (branch `<branch>`) of FrankDrebin893/hojte-audio for issue
 > #`<n>`, before it merges. Read the spec with `gh issue view <n> --json title,body,comments` and the
 > change with `git diff origin/main...HEAD`; where the diff alone is not
 > enough to judge it, read the function or type around the change, not the whole file. For a change under

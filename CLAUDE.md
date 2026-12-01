@@ -99,7 +99,7 @@ editor standalone, the piano viz with its off-screen harness (`piano/tools/readm
 
 ## How work flows
 
-The backlog is the GitHub issues of `FrankDrebin893/hojt-audio`, ordered on the project board
+The backlog is the GitHub issues of `FrankDrebin893/hojte-audio`, ordered on the project board
 "HØJT backlog" (https://github.com/users/FrankDrebin893/projects/2), whose State field mirrors
 the label. An issue has one state label, and moves through them in this order (moved with
 `scripts/move-issue.sh`, which keeps label and board together; where `gh` is not signed in, as in a
@@ -214,6 +214,10 @@ checkable instruction in the place an agent reads when it does the work:
   `needs:engineer`
 - `needs:engineer` goes on only once the question can be answered: the explore renders are posted, or the
   question is written out in the comment. A step the agent can do itself (the explore) is done first, then asked
+- Local DAW testing & VST3 installs: building `*_standalone` or running `cargo test` does not update the installed VST3/CLAP bundles. Whenever the user is testing UI or DSP changes locally in a DAW, run `.\scripts\install.ps1 <plugin>` after the final edit and verify the install hash before asking the user to test (if REAPER is open and blocks the install, ask the user to close REAPER first)
+- Plugin art & sprite transparency: when fixing opaque backgrounds, cutouts, or framing on a sprite set (e.g., `head_*.png`), audit all sibling sprite categories in `crates/suite_common/assets/art/` (e.g., `cab_*.png`, `cabs/cab_*.png`, pedals) for the same defect in the same pass, and verify cutouts on a contact sheet against a non-black background
+- Visual verification of `egui` layout changes: do not rely solely on unit tests or geometry assertions for layout/polish passes; capture a live screenshot of the standalone editor and visually inspect for overlapping controls, clipped labels, and alignment before installing
+- Design exploration previews: do not present UI design explorations via raw HTML gallery artifacts (local HTML files trigger blank frames or HTTPS/security warnings in Chrome/artifact viewers); always render design options as PNGs (individual states plus a composite overview PNG) embedded in a Markdown artifact
 
 ### End of a session
 

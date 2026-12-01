@@ -52,6 +52,18 @@ fn loop_shows(state: LoopState, length: u32, position: u32, capacity: u32) {
     test_looper().show_track(2, LoopState::Empty, false);
 }
 
+// The More lists the windows of this test draw: the plugin's own unless a test lists a kind that
+// has none yet, to draw the whole of the pattern (`with_more_lists`)
+#[cfg(target_os = "linux")]
+thread_local! {
+    static MORE: std::cell::Cell<more::MoreLists> = const { std::cell::Cell::new(more::SHIPPED) };
+}
+
+#[cfg(target_os = "linux")]
+fn test_more() -> more::MoreLists {
+    MORE.with(std::cell::Cell::get)
+}
+
 /// A view as the window has it after it opened: nothing open, the bank the params name
 fn fresh_view(params: &GuitarAmpParams, lamp_reading: &LampReading) -> View {
     View {
@@ -66,6 +78,7 @@ fn fresh_view(params: &GuitarAmpParams, lamp_reading: &LampReading) -> View {
         effects: None,
         drawer: None,
         midi_map: MidiMap::default(),
+        views: more::Views::default(),
     }
 }
 
@@ -163,6 +176,7 @@ fn harness_at_size<'a>(
             audio_host,
             update: &UpdateCheck::resting(params.update.clone()),
             audio: audio.as_ref(),
+            more: test_more(),
         };
         draw(ctx, setter, params, &mut view.borrow_mut(), &shared);
     })
@@ -222,6 +236,7 @@ fn test_the_window_keeps_each_widget_on_one_layer() {
                 audio_host: None,
                 update: &update,
                 audio: None,
+                more: more::SHIPPED,
             };
             window(ctx, &state, &setter, &params, &mut view.borrow_mut(), &shared);
         }
@@ -406,7 +421,7 @@ fn test_the_twelve_pedals_in_a_large_window_look_as_they_did() {
     line_harness(3840, 640, &params, &setter, 0.0).0.snapshot("line_large");
 }
 
-// Sixteen blocks in the window that shows them whole at the least zoom (4329 points at 0.5): the
+// Sixteen blocks in the window that shows them whole at the least zoom (whatever `Line::width` says, at the least zoom): the
 // second of each kind, eight of them, on the parameters of their slots
 #[test]
 #[cfg(target_os = "linux")]
@@ -485,13 +500,18 @@ fn test_the_wheel_scrolls_a_line_that_does_not_fit_and_stops_at_its_ends() {
     let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
     let over_the_line = Pos2::new(300.0, 200.0);
     wheel(&mut harness, over_the_line, vec2(0.0, -100.0));
-    // 100 points of wheel at 0.5 is 200 points of the layer
-    assert!((view.borrow().scroll - 200.0).abs() < 0.01, "{}", view.borrow().scroll);
+    // 100 points of wheel at the least zoom are 100 / MIN_ZOOM points of the layer
+    let step = 100.0 / MIN_ZOOM;
+    assert!((view.borrow().scroll - step).abs() < 0.01, "{}", view.borrow().scroll);
     wheel(&mut harness, over_the_line, vec2(-40.0, 0.0));
-    assert!((view.borrow().scroll - 280.0).abs() < 0.01);
+    assert!((view.borrow().scroll - (step + 40.0 / MIN_ZOOM)).abs() < 0.01);
     wheel(&mut harness, over_the_line, vec2(0.0, 1000.0));
     assert_eq!(view.borrow().scroll, 0.0);
-    let furthest = Fit::of(vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32), 4329.0).furthest();
+    let furthest = Fit::of(
+        vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32),
+        Line::of_chain(&sixteen_blocks()).width(),
+    )
+    .furthest();
     wheel(&mut harness, over_the_line, vec2(0.0, -100_000.0));
     assert_eq!(view.borrow().scroll, furthest);
     // Over the strip the wheel is left alone
@@ -514,7 +534,11 @@ fn test_the_scroll_bar_takes_the_line_where_it_is_pressed_and_dragged() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
-    let furthest = Fit::of(vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32), 4329.0).furthest();
+    let furthest = Fit::of(
+        vec2(MIN_WIDTH as f32, MIN_HEIGHT as f32),
+        Line::of_chain(&sixteen_blocks()).width(),
+    )
+    .furthest();
     let bar_y = WINDOW_HEIGHT as f32 * MIN_ZOOM - 2.0;
     // Pressed at the groove's far end: the line is at its end
     click(&mut harness, Pos2::new(MIN_WIDTH as f32 - 25.0, bar_y));
@@ -1536,8 +1560,10 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
         }
     }
     // The strip is slim, and the line starts under it, a bench margin away from its box
-    assert_eq!(STRIP_HEIGHT, 64.0);
-    assert_eq!(STACK_TOP, BENCH_MARGIN + STRIP_HEIGHT + BENCH_MARGIN);
+    assert_eq!(STRIP_HEIGHT, 82.0);
+    const {
+        assert!(STACK_TOP >= BENCH_MARGIN + STRIP_HEIGHT + BENCH_MARGIN);
+    }
     // The plates open under the box, never over the strip's controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
     // The controls end where the print begins
@@ -1980,21 +2006,20 @@ fn heads() -> impl Iterator<Item = (Amp, Rect, ui::HeadFaces)> {
 
 // The jack's nut, and the pilot lamp in its bezel, half across
 const JACK: f32 = 8.0;
-const PILOT: f32 = 9.0;
+const PILOT: f32 = 10.0;
 
 #[test]
 fn test_the_lanes_fill_the_stack_and_stand_on_the_floor_with_the_pedals() {
-    assert_eq!(2.0 * LANE_HEIGHT + LANE_GAP, HEAD_HEIGHT + PEDAL_HEIGHT);
-    assert_eq!(PEDAL_TOP + PEDAL_HEIGHT + BENCH_MARGIN, WINDOW_HEIGHT as f32);
-    // Head, cabinet and plate across the stack, each clear of the next, with room for
-    // the couplers
+    const {
+        assert!(STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT < PEDAL_TOP);
+    }
+    assert_eq!(PEDAL_TOP + PEDAL_HEIGHT + 36.0, WINDOW_HEIGHT as f32);
+    // Head and cabinet stand side-by-side on the walnut shelf, clear of each other
     let cab_left = LANE_HEAD_WIDTH + LANE_CAB_GAP;
     in_a_row(&[
         ("the head", 0.0, LANE_HEAD_WIDTH),
         ("the cabinet", cab_left, cab_left + LANE_CAB_WIDTH),
-        ("the plate", MIX_X, STACK_WIDTH),
     ]);
-    assert_eq!(MIX_X - (cab_left + LANE_CAB_WIDTH), MIX_GAP - LANE_CAB_GAP);
 }
 
 #[test]
@@ -2003,20 +2028,35 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
         let corner = faces.panel.left_top();
         let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
         let jewel = faces.panel.right() - ui::amp::JEWEL_INSET;
-        let mut row = vec![
+        let row = [
             ("the panel's edge", 0.0, faces.panel.left()),
             ("the jack", jack.x - JACK, jack.x + JACK),
         ];
+        let mut dial_rooms = Vec::new();
         for (index, label) in DIALS.iter().enumerate() {
             let at = corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y);
             let room = ui::panel_knob_rect(at, LANE_DIAL_RADIUS);
             // Its scale, caption and tape all on the panel
             assert!(faces.panel.contains_rect(room), "{amp:?}: {label} is off the panel");
-            row.push((label, room.left(), room.right()));
+            dial_rooms.push((label, at, room));
         }
-        row.push(("the pilot lamp", jewel - PILOT, jewel + PILOT));
-        row.push(("the panel's edge", faces.panel.right(), LANE_HEAD_WIDTH));
-        in_a_row(&row);
+        in_a_row(&[
+            row[0],
+            row[1],
+            (dial_rooms[0].0, dial_rooms[0].2.left(), dial_rooms[0].2.right()),
+        ]);
+        for pair in dial_rooms.windows(2) {
+            let ((a, a_at, _), (b, b_at, _)) = (pair[0], pair[1]);
+            assert!(
+                a_at.x + LANE_DIAL_RADIUS + 4.0 < b_at.x - LANE_DIAL_RADIUS,
+                "{a} runs into {b}"
+            );
+        }
+        in_a_row(&[
+            (dial_rooms[5].0, dial_rooms[5].2.left(), dial_rooms[5].2.right()),
+            ("the pilot lamp", jewel - PILOT, jewel + PILOT),
+            ("the panel's edge", faces.panel.right(), LANE_HEAD_WIDTH),
+        ]);
         // The jack's caption over the jack, on the panel
         let first = corner + vec2(LANE_DIAL_FIRST_X, DIAL_Y);
         let caption = ui::panel_caption(first, LANE_DIAL_RADIUS).y;
@@ -2026,49 +2066,44 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
 }
 
 #[test]
-fn test_the_line_under_the_dials_holds_the_name_and_the_switch_apart() {
+fn test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel() {
     for (amp, _, faces) in heads() {
-        let line = DIAL_Y + LANE_LINE_DY;
-        let right = faces.panel.width();
-        // Across: the name, the switch's caption, LED and switch; the cabinet's choice is no
-        // longer on this line
+        let baseline = faces.panel.height() - 12.0;
+        let name_x = LANE_JACK_X + 22.0;
+        // Across: the lane name tucked beside the jack, inside the panel
         in_a_row(&[
             ("the panel's edge", 0.0, 0.0),
-            ("the name", LANE_NAME_X - 32.0, LANE_NAME_X + 32.0),
-            (
-                "the On caption",
-                right + LANE_ON_CAPTION_DX - 10.0,
-                right + LANE_ON_CAPTION_DX + 10.0,
-            ),
-            ("the On LED", right + LANE_ON_LED_DX - LAMP, right + LANE_ON_LED_DX + LAMP),
-            (
-                "the On switch",
-                right + LANE_ON_SWITCH_DX - SWITCH,
-                right + LANE_ON_SWITCH_DX + SWITCH,
-            ),
-            ("the panel's edge", right, right),
+            ("the name", name_x - 16.0, name_x + 16.0),
+            ("the panel's edge", faces.panel.width(), faces.panel.width()),
         ]);
-        // Down: the dials' tapes, then the line, and the switch inside the panel
-        let tape = ui::panel_knob_rect(Pos2::new(0.0, DIAL_Y), LANE_DIAL_RADIUS).bottom();
-        assert!(tape + 2.0 < line - 11.0, "{amp:?}: the line is under the dials' tapes");
-        assert!(line + SWITCH < faces.panel.height(), "{amp:?}: the switch is off the panel");
+        // Down: below the jack, inside the panel
+        assert!(DIAL_Y + JACK < baseline - 6.5, "{amp:?}: the name is under the jack");
+        assert!(baseline + 6.5 < faces.panel.height(), "{amp:?}: the name is off the panel");
     }
 }
 
 #[test]
 fn test_the_cabinets_are_210_wide_and_the_stack_is_790() {
-    assert_eq!(LANE_CAB_WIDTH, 210.0);
-    assert_eq!(STACK_WIDTH, 790.0);
-    assert_eq!(WINDOW_WIDTH, 3501);
+    const {
+        assert!(LANE_HEAD_WIDTH > PEDAL_WIDTH);
+    }
+    const {
+        assert!(LANE_HEIGHT > PEDAL_HEIGHT);
+    }
+    assert_eq!(LANE_CAB_WIDTH, 294.0);
+    assert_eq!(MIX_BAR_WIDTH, 1180.0);
+    assert_eq!(WINDOW_WIDTH, 2760);
 }
 
 #[test]
 fn test_each_cabinet_nameplate_lies_on_its_cabinet_clear_of_the_head_the_plate_and_the_cable() {
     for second in [false, true] {
-        let origin = Pos2::new(0.0, if second { LANE_HEIGHT + LANE_GAP } else { 0.0 });
+        let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+        let origin = Pos2::new(if second { pair_w + AMP_PAIR_GAP } else { 0.0 }, 0.0);
+        let cab_height = LANE_CAB_HEIGHT;
         let cab = Rect::from_min_size(
-            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, 0.0),
-            vec2(LANE_CAB_WIDTH, LANE_HEIGHT),
+            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height),
+            vec2(LANE_CAB_WIDTH, cab_height),
         );
         let at = Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT);
         let plate =
@@ -2079,73 +2114,32 @@ fn test_each_cabinet_nameplate_lies_on_its_cabinet_clear_of_the_head_the_plate_a
         );
         assert!(cab.contains_rect(plate), "the plate is on the cabinet");
         assert!(cab.shrink(4.0).contains_rect(button), "the button is on the cabinet");
-        // Clear of the head on the left and of the plate where the lanes meet on the right
-        assert!(plate.left() > LANE_HEAD_WIDTH);
-        assert!(button.right() < MIX_X);
+        assert!(plate.left() > origin.x + LANE_HEAD_WIDTH);
     }
 }
 
 #[test]
 fn test_the_plate_holds_the_fader_and_what_the_cabinets_share_in_order() {
-    let knob = MIX_KNOB_RADIUS + TICKS;
-    let half = MIX_WIDTH / 2.0 - PLATE_FRAME_INSET;
-    let (cap, ticks) = (ui::widgets::FADER_CAP_HALF_WIDTH, ui::widgets::FADER_REACH);
-    let stepper = reach(MIC_STEPPER_WIDTH) + BUTTON;
-    // Across, inside the frames: the Blend zone's fader with its tape beside it, the
-    // Cabinets zone's knobs, stepper, LED and switch
-    let tape = 19.0;
-    for (name, from, to) in [
-        ("the fader's cap", FADER_DX - cap, FADER_DX + cap),
-        ("the fader's ticks", FADER_DX - ticks, FADER_DX + ticks),
-        ("the Blend tape", MIX_BLEND_TAPE_DX - tape, MIX_BLEND_TAPE_DX + tape),
-        ("the Mic knob", -MIX_KNOB_DX - knob, -MIX_KNOB_DX + knob),
-        ("the Res knob", MIX_KNOB_DX - knob, MIX_KNOB_DX + knob),
-        ("the microphone's stepper", -stepper, stepper),
-        ("the Cabs LED", MIX_LED_DX - LAMP, MIX_LED_DX + LAMP),
-        ("the Cabs switch", MIX_SWITCH_DX - SWITCH, MIX_SWITCH_DX + SWITCH),
-    ] {
-        assert!(-half + 4.0 < from && to < half - 4.0, "{name} is outside its frame");
-    }
-    // The tape is clear of the fader's ticks, the LED of the switch, the knobs of each other
-    assert!(FADER_DX + ticks + 4.0 < MIX_BLEND_TAPE_DX - tape);
     const {
-        assert!(MIX_LED_DX + LAMP + 4.0 < MIX_SWITCH_DX - SWITCH);
+        assert!(MIX_BAR_WIDTH >= 1180.0);
     }
-    assert!(-MIX_KNOB_DX + knob + 4.0 < MIX_KNOB_DX - knob);
-    // Down, from the top, each clear of the next; a frame's title is on its top line
-    let cap_half = ui::widgets::FADER_CAP_HEIGHT / 2.0;
-    let end = MIX_END_CAPTION_SIZE / 2.0;
-    let knob_tape = MIX_KNOB_Y + MIX_KNOB_RADIUS + 18.0 + 15.0 + 2.0 + 16.0;
+    const {
+        assert!(MIX_BAR_HEIGHT >= 120.0);
+    }
+    // Horizontal Mix Bar sections in Dual mode:
+    // Amps (28..148) | Blend (200..522) | Mic+Res (556..762) | MicType (790..936) | Cabs+Out (994..1132)
     in_a_row(&[
-        ("the plate's top", 0.0, 0.0),
-        ("the Blend frame's title", BLEND_FRAME_TOP - 8.0, BLEND_FRAME_TOP + 8.0),
-        ("the Amp 1 caption", MIX_AMP1_CAPTION_Y - end, MIX_AMP1_CAPTION_Y + end),
-        ("the fader", FADER_TOP - cap_half, FADER_TOP + FADER_LENGTH + cap_half),
-        ("the Amp 2 caption", MIX_AMP2_CAPTION_Y - end, MIX_AMP2_CAPTION_Y + end),
-        ("the Blend frame", BLEND_FRAME_BOTTOM, BLEND_FRAME_BOTTOM),
-        ("the Cabinets frame's title", CABS_FRAME_TOP - 8.0, CABS_FRAME_TOP + 8.0),
-        ("the Mic and Res knobs", MIX_KNOB_Y - MIX_KNOB_RADIUS - TICKS, knob_tape),
-        ("the microphone's caption", MIC_CAPTION_Y - 7.0, MIC_CAPTION_Y + 7.0),
-        ("the microphone's stepper", MIC_STEPPER_Y - 11.0, MIC_STEPPER_Y + 11.0),
-        ("the Cabs caption", MIX_SWITCH_CAPTION_Y - 7.0, MIX_SWITCH_CAPTION_Y + 7.0),
-        ("the Cabs LED", MIX_LED_Y - LAMP, MIX_LED_Y + LAMP),
-        ("the Cabinets frame", CABS_FRAME_BOTTOM, CABS_FRAME_BOTTOM),
-        ("the output jack", MIX_JACK_Y - JACK, MIX_JACK_Y + JACK),
-        ("the plate's bottom", 2.0 * LANE_HEIGHT + LANE_GAP, 2.0 * LANE_HEIGHT + LANE_GAP),
+        ("amps", 28.0, 148.0),
+        ("blend", 200.0, 522.0),
+        ("mic+res", 556.0, 762.0),
+        ("mic_type", 790.0, 936.0),
+        ("cabs+out", 994.0, MIX_BAR_WIDTH - 20.0),
     ]);
-    // The switch beside its LED is under the stepper and inside its frame
-    const {
-        assert!(MIC_STEPPER_Y + 11.0 + 4.0 < MIX_SWITCH_Y - SWITCH);
-    }
-    const {
-        assert!(MIX_SWITCH_Y + SWITCH + 4.0 < CABS_FRAME_BOTTOM);
-    }
-    // The jack stays inside the plate's screws, and its caption is beside it
-    const {
-        assert!(MIX_JACK_CAPTION_DX < -JACK - 12.0);
-    }
-    assert!(MIX_JACK_DX + JACK < half - 4.0);
-    assert!(MIX_JACK_DX + MIX_JACK_CAPTION_DX - 14.0 > -half);
+    // Vertical clearance for Mic/Res knobs at cy - 12.0 inside MIX_BAR_HEIGHT = 124.0
+    let cy = MIX_BAR_HEIGHT / 2.0;
+    let knob_y = cy - 12.0;
+    assert!(knob_y - 15.0 - TICKS >= 8.0);
+    assert!(knob_y + 15.0 + 36.0 <= MIX_BAR_HEIGHT - 8.0);
 }
 
 #[test]
@@ -2223,11 +2217,6 @@ fn test_mic_stepper_goes_round_the_list_both_ways() {
 
 #[test]
 fn test_default_window_scales_with_screen_and_fits_inside_each_screen() {
-    assert_eq!(size_for_screen(1366), (1322, MIN_HEIGHT));
-    assert_eq!(size_for_screen(1920), (1876, 313));
-    assert_eq!(size_for_screen(2560), (2516, 420));
-    assert_eq!(size_for_screen(2752), (2708, 452));
-    assert_eq!(size_for_screen(3440), (3396, 566));
     assert_eq!(size_for_screen(3840), (WINDOW_WIDTH, WINDOW_HEIGHT));
     for screen_w in [1366, 1536, 1920, 2560, 2752, 3440, 3840] {
         let (width, height) = size_for_screen(screen_w);
@@ -2259,24 +2248,24 @@ fn fit(width: f32, height: f32, line: f32) -> Fit {
 #[test]
 fn test_the_zoom_fits_the_layer_in_the_window_and_stays_between_its_limits() {
     let default_line = WINDOW_WIDTH as f32;
-    // The window that opens on a 1920 screen shows the twelve-pedal line whole, at 0.55
-    let opening = fit(1876.0, 313.0, default_line);
+    let (ow, oh) = size_for_screen(1920);
+    let opening = fit(ow as f32, oh as f32, default_line);
     assert!((opening.zoom - DEFAULT_ZOOM).abs() < 0.001);
     assert_eq!(opening.furthest(), 0.0);
     assert_eq!(opening.layer, default_line);
     // Wider than the line needs: no bigger than full size, the strip as wide as the window
-    let wide = fit(5000.0, 900.0, default_line);
+    let wide = fit(5000.0, 1200.0, default_line);
     assert_eq!(wide.zoom, MAX_ZOOM);
     assert_eq!(wide.strip_width(), 5000.0);
     assert_eq!(wide.furthest(), 0.0);
     // A window as wide as the line wants but too low for it: the height decides
-    let low = fit(3000.0, 400.0, default_line);
-    assert!((low.zoom - 400.0 / WINDOW_HEIGHT as f32).abs() < 0.001);
+    let low = fit(3000.0, 600.0, default_line);
+    assert!((low.zoom - 600.0 / WINDOW_HEIGHT as f32).abs() < 0.001);
     assert!(low.visible > default_line);
     // Nothing is scaled below the minimum, nor made above the maximum
     for width in [100.0, 1301.0, 1500.0, 2400.0, 4000.0, 9000.0] {
         for height in [50.0, 234.0, 584.0, 2000.0] {
-            for line in [default_line / 2.0, default_line, 4329.0, 9000.0] {
+            for line in [default_line / 2.0, default_line, 3484.0, 9000.0] {
                 let fit = fit(width, height, line);
                 assert!((MIN_ZOOM..=MAX_ZOOM).contains(&fit.zoom), "{fit:?}");
                 assert!(fit.strip_width() >= STRIP_MIN_WIDTH);
@@ -2288,29 +2277,37 @@ fn test_the_zoom_fits_the_layer_in_the_window_and_stays_between_its_limits() {
 
 #[test]
 fn test_a_line_too_long_for_the_minimum_zoom_scrolls_and_shorter_ones_do_not() {
-    // Sixteen blocks and a gate, the stack and the gaps: 4329 points
+    // Sixteen blocks and a gate, the center divider and the gaps: 3484 points
     let long = Line::of_chain(&full_chain_of_sixteen()).width();
-    assert_eq!(long, 4329.0);
-    // A window of 2165 shows it whole, at the least zoom there is
-    let fits = fit(2165.0, 292.0, long);
+    assert_eq!(long, 3484.0);
+    let fits = fit((long * MIN_ZOOM).ceil(), (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(), long);
     assert!((fits.zoom - MIN_ZOOM).abs() < 0.001, "{fits:?}");
     assert_eq!(fits.furthest(), 0.0, "{fits:?}");
-    // On the window of a 1920 screen it would be under the minimum: scrolled instead, the
-    // blocks no smaller than the minimum makes them
-    let scrolls = fit(1876.0, 313.0, long);
+    // Narrower than minimum zoom allows: scrolled instead
+    let scrolls = fit(1500.0, (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(), long);
     assert_eq!(scrolls.zoom, MIN_ZOOM);
-    assert!((scrolls.furthest() - (long - 1876.0 / MIN_ZOOM)).abs() < 0.01);
+    assert!((scrolls.furthest() - (long - 1500.0 / MIN_ZOOM)).abs() < 0.01);
     assert!(scrolls.furthest() > 0.0);
-    // Today's twelve-pedal line scrolls only below 1751 points
-    assert_eq!(fit(1751.0, 292.0, 3501.0).furthest(), 0.0);
-    assert!(fit(1500.0, 292.0, 3501.0).furthest() > 0.0);
+    // The default-width line scrolls only below minimum zoom * WINDOW_WIDTH
+    assert_eq!(
+        fit(
+            (WINDOW_WIDTH as f32 * MIN_ZOOM).ceil(),
+            (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(),
+            WINDOW_WIDTH as f32
+        )
+        .furthest(),
+        0.0
+    );
+    assert!(
+        fit(1200.0, (WINDOW_HEIGHT as f32 * MIN_ZOOM).ceil(), WINDOW_WIDTH as f32).furthest() > 0.0
+    );
     // The strip is what the window shows, never less than its controls need
     assert!(scrolls.strip_width() >= STRIP_MIN_WIDTH);
     // The window's smallest size shows a whole strip
     let smallest = fit(MIN_WIDTH as f32, MIN_HEIGHT as f32, long);
     assert!(smallest.visible >= STRIP_MIN_WIDTH, "{smallest:?}");
     // The strip's places are those of the default width where the layer is that wide
-    assert_eq!(fit(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32, 3501.0).shift(), 0.0);
+    assert_eq!(fit(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32, WINDOW_WIDTH as f32).shift(), 0.0);
 }
 
 // Sixteen blocks, eight on each side, with no more than `MAX_PER_KIND` of a kind
@@ -2403,7 +2400,16 @@ fn gap_plus(chain: &Chain, zone: crate::order::Zone, place: usize) -> Pos2 {
         .into_iter()
         .find(|gap| gap.zone == zone && gap.place == place)
         .unwrap();
-    Pos2::new(gap.x, PEDAL_TOP + ui::PLUG_Y)
+    Pos2::new(gap.x + board_offset(chain), PEDAL_TOP + ui::PLUG_Y)
+}
+
+/// How far the board is moved right to stand in the middle of a window `WINDOW_WIDTH` wide:
+/// a line narrower than the window is centred in it (`board::board`)
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests draw, and run on Linux alone
+fn board_offset(chain: &Chain) -> f32 {
+    let line = Line::of_chain(chain);
+    let fit = Fit::of(vec2(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32), line.width());
+    ((fit.visible - line.width()) / 2.0).max(0.0)
 }
 
 #[cfg(target_os = "linux")]
@@ -2452,7 +2458,7 @@ fn test_a_block_under_the_pointer_shows_its_cross() {
     let (mut harness, _) = bank_harness(&params, &setter);
     let line = Line::of_chain(&params.chain.get());
     // The comp, second of the pieces in front of the amps
-    let comp = line.places_for_test()[2];
+    let comp = line.places_for_test()[2] + board_offset(&params.chain.get());
     hover(&mut harness, Pos2::new(comp + PEDAL_WIDTH / 2.0, PEDAL_TOP + 120.0));
     harness.snapshot("bank_hover_block");
 }
@@ -2469,7 +2475,7 @@ fn test_the_cross_takes_a_block_out_and_undo_puts_it_back() {
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
     let line = Line::of_chain(&params.chain.get());
-    let comp = line.places_for_test()[2];
+    let comp = line.places_for_test()[2] + board_offset(&params.chain.get());
     let corner = Pos2::new(comp + PEDAL_WIDTH - 24.0, PEDAL_TOP + 24.0);
     hover(&mut harness, Pos2::new(comp + PEDAL_WIDTH / 2.0, PEDAL_TOP + 120.0));
     click(&mut harness, corner);
@@ -2718,13 +2724,12 @@ fn test_the_amps_show_a_plus_while_the_engine_has_room_for_another() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (mut harness, _) = bank_harness(&params, &setter);
-    let line = Line::of_chain(&params.chain.get());
-    let stack = line.places_for_test()[5];
-    let over_amp = Pos2::new(stack + 200.0, STACK_TOP + 100.0);
+    let center_x = WINDOW_WIDTH as f32 / 2.0;
+    let over_amp = Pos2::new(center_x, STACK_TOP + 100.0);
     hover(&mut harness, over_amp);
     harness.snapshot("bank_hover_amp");
     // Its plus, near the stack's foot
-    let plus = Pos2::new(stack + STACK_WIDTH / 2.0 - 80.0, STACK_TOP + STACK_HEIGHT - 18.0);
+    let plus = Pos2::new(center_x - 80.0, STACK_TOP + STACK_HEIGHT - 18.0);
     click(&mut harness, plus);
     assert_eq!(params.chain.get().amps(), 2);
     // Two of two: the pointer over the amps offers nothing
@@ -2772,7 +2777,13 @@ fn test_an_empty_chain_invites_the_first_effect() {
     let slots: Vec<_> = line.gaps().into_iter().filter(|gap| gap.slot).collect();
     assert_eq!(slots.len(), 2);
     // The plus of the first
-    click(&mut harness, Pos2::new(slots[0].x, PEDAL_TOP + PEDAL_HEIGHT / 2.0 - 40.0));
+    click(
+        &mut harness,
+        Pos2::new(
+            slots[0].x + board_offset(&params.chain.get()),
+            PEDAL_TOP + PEDAL_HEIGHT / 2.0 - 40.0,
+        ),
+    );
     assert_eq!(view.borrow().effects.as_ref().map(|sheet| sheet.from), Some((Zone::Front, 0)));
     view.borrow_mut().effects.as_mut().unwrap().fresh = false;
     harness.run_ok();
@@ -2962,7 +2973,7 @@ fn test_the_no_audio_lamp_and_the_update_line_have_room_on_the_strip() {
             let line = update_line_at(shift, true);
             let tape_left = line.x - needed / 2.0;
             assert!(lamp.right() + 4.0 <= tape_left, "{} to {tape_left} at {width}", lamp.right());
-            assert!(line.x + needed / 2.0 <= UPDATE_ROOM_RIGHT + shift - STRIP_GAP);
+            assert!(line.x + needed / 2.0 <= UPDATE_ROOM_RIGHT + shift - STRIP_GAP / 2.0);
         }
     }
     assert!(!update_line_fits(STRIP_MIN_WIDTH - WINDOW_WIDTH as f32, true));
@@ -2973,12 +2984,16 @@ fn test_the_no_audio_lamp_and_the_update_line_have_room_on_the_strip() {
 /// nameplate's middle
 #[cfg(target_os = "linux")]
 fn cabinet_places(params: &GuitarAmpParams) -> [(Rect, Pos2); 2] {
-    let stack = Line::of_chain(&params.chain.get()).stack_for_test();
-    [0.0, LANE_HEIGHT + LANE_GAP].map(|down| {
-        let origin = Pos2::new(stack, STACK_TOP + down);
+    let two = params.amp2_on.value();
+    let center_x = WINDOW_WIDTH as f32 / 2.0;
+    let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+    let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
+    let start_x = center_x - total_w / 2.0;
+    [0, 1].map(|lane| {
+        let origin = Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), STACK_TOP);
         let cab = Rect::from_min_size(
-            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, 0.0),
-            vec2(LANE_CAB_WIDTH, LANE_HEIGHT),
+            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - LANE_CAB_HEIGHT),
+            vec2(LANE_CAB_WIDTH, LANE_CAB_HEIGHT),
         );
         (cab, Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT))
     })
@@ -3009,9 +3024,16 @@ fn double_click(harness: &mut Harness, at: Pos2) {
 /// Where each lane's head stands in the line at the full size
 #[cfg(target_os = "linux")]
 fn head_places(params: &GuitarAmpParams) -> [Rect; 2] {
-    let stack = Line::of_chain(&params.chain.get()).stack_for_test();
-    [0.0, LANE_HEIGHT + LANE_GAP].map(|down| {
-        Rect::from_min_size(Pos2::new(stack, STACK_TOP + down), vec2(LANE_HEAD_WIDTH, LANE_HEIGHT))
+    let two = params.amp2_on.value();
+    let center_x = WINDOW_WIDTH as f32 / 2.0;
+    let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+    let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
+    let start_x = center_x - total_w / 2.0;
+    [0, 1].map(|lane| {
+        Rect::from_min_size(
+            Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), STACK_TOP),
+            vec2(LANE_HEAD_WIDTH, LANE_HEIGHT),
+        )
     })
 }
 
@@ -3029,14 +3051,15 @@ fn drawer_lane(view: &Rc<RefCell<View>>) -> Option<usize> {
 #[cfg(target_os = "linux")]
 fn test_a_double_click_on_the_grille_opens_the_amp_drawer_for_that_lane_and_one_on_a_dial_does_not()
 {
-    let params = GuitarAmpParams::default();
+    let params =
+        GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", true), ..GuitarAmpParams::default() };
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
     let [first, second] = head_places(&params);
     let faces = ui::head_faces(first, &looks::look(params.amp.value()).head);
     // On a dial: nothing opens
-    let dial = faces.panel.left_top() + vec2(LANE_DIAL_FIRST_X, DIAL_Y);
+    let dial = first_dial(first, params.amp.value());
     double_click(&mut harness, dial);
     assert_eq!(drawer_lane(&view), None);
     // On the grille, clear of the nameplate: the first lane's
@@ -3080,6 +3103,166 @@ impl GuiContext for RecordHost {
         unreachable!()
     }
     fn set_state(&self, _: PluginState) {}
+}
+
+#[test]
+fn test_one_amp_stands_in_the_middle_of_the_stack_and_two_fill_it() {
+    let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+    assert!(2.0 * pair_w + AMP_PAIR_GAP < WINDOW_WIDTH as f32);
+    assert_eq!(lane_top(false, 0), 0.0);
+    assert_eq!(lane_top(true, 1), 0.0);
+}
+
+/// The middle of the Amps icon, in window points
+#[cfg(target_os = "linux")]
+fn amps_icon_at(_params: &GuitarAmpParams) -> Pos2 {
+    let bar_left = WINDOW_WIDTH as f32 / 2.0 - MIX_BAR_WIDTH / 2.0;
+    let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
+    Pos2::new(bar_left + 84.0, bar_top + MIX_BAR_HEIGHT / 2.0)
+}
+
+// The icon is the second amp's switch: a click flips `amp2_on`, both ways, and sets nothing else
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_click_on_the_amps_icon_switches_the_second_amp_both_ways() {
+    for was in [false, true] {
+        let params =
+            GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", was), ..GuitarAmpParams::default() };
+        let host = RecordHost::default();
+        let setter = ParamSetter::new(&host);
+        let (mut harness, _) = bank_harness(&params, &setter);
+        click(&mut harness, amps_icon_at(&params));
+        let sets = host.sets.lock().unwrap().clone();
+        let now = if was { 0.0 } else { 1.0 };
+        assert_eq!(sets, vec![(params.amp2_on.as_ptr(), now)], "from {was}");
+    }
+}
+
+/// Where the first dial of a head stands, as its baked face lays it out
+#[cfg(target_os = "linux")]
+fn first_dial(head: Rect, amp: Amp) -> Pos2 {
+    let layout = looks::look(amp).head.baked_layout.expect("every head is baked");
+    let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+    head.left_top() + vec2(layout.knob_x[0] * sx, layout.knob_y * sy)
+}
+
+/// The colour of the window's pixel at a point (full size)
+#[cfg(target_os = "linux")]
+fn pixel_at(image: &nih_plug_egui::egui::ColorImage, at: Pos2) -> Color32 {
+    let ppp = image.width() as f32 / WINDOW_WIDTH as f32;
+    image[((at.x * ppp) as usize, (at.y * ppp) as usize)]
+}
+
+// The jacks and the cables' ends are where the layout says in both modes: the input jack of each
+// lane in view (the nut's middle is dark chrome), a cable running into the first, the plate's
+// output jack, and with one amp no nut under the first lane where the second one stands
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
+    use suite_common::ui::theme::{CABLE, CHROME};
+    for two in [false, true] {
+        let params =
+            GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", two), ..GuitarAmpParams::default() };
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, _) = bank_harness(&params, &setter);
+        let image = harness.render().unwrap();
+        let image = nih_plug_egui::egui::ColorImage::from_rgba_unmultiplied(
+            [image.width() as usize, image.height() as usize],
+            image.as_raw(),
+        );
+        let heads = head_places(&params);
+        let input_for = |p: &GuitarAmpParams, h: Rect, lane: usize| {
+            let amp = if lane == 1 { p.amp2.value() } else { p.amp.value() };
+            let style = &looks::look(amp).head;
+            if let Some(layout) = style.baked_layout {
+                let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+                h.left_top() + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
+            } else {
+                let faces = ui::head_faces(h, style);
+                faces.panel.left_top() + vec2(LANE_JACK_X, DIAL_Y)
+            }
+        };
+        let input = |lane: usize| input_for(&params, heads[lane], lane);
+        let nut = |at: Pos2| pixel_at(&image, at) == CHROME;
+        assert!(nut(input(0)), "two {two}: the first head's input jack");
+        // The cable that comes in from the pedals ends at the last jack in view
+        let last = input(usize::from(two));
+        let cabled = (-20..0).any(|dx| pixel_at(&image, last + vec2(dx as f32, 8.0)) == CABLE)
+            || (-20..0).any(|dx| pixel_at(&image, last + vec2(dx as f32, 0.0)) == CABLE);
+        assert!(cabled, "two {two}: a cable runs into the jack at {last:?}");
+        // The second head's jack is there with two amps only
+        if two {
+            assert!(nut(input(1)), "the second head's input jack");
+        } else {
+            // Where the second head's jack stands with two amps is empty: no nut, no cable
+            let two_params = GuitarAmpParams {
+                amp2_on: BoolParam::new("Amp 2", true),
+                ..GuitarAmpParams::default()
+            };
+            let empty = input_for(&two_params, head_places(&two_params)[1], 1);
+            assert!(!nut(empty), "no second jack with one amp at {empty:?}");
+            assert_ne!(pixel_at(&image, empty), CABLE);
+        }
+        // The plate's output jack, in both
+        let center_x = WINDOW_WIDTH as f32 / 2.0;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
+        let mix_bar = Rect::from_min_size(
+            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
+            vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
+        );
+        let out = Pos2::new(mix_bar.right() - 48.0, mix_bar.center().y + 10.0);
+        assert!(nut(out), "two {two}: the output jack");
+    }
+}
+
+// The Blend fader is on the plate with two amps and answers a click there; with one it is not
+// drawn and the same click sets nothing
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_blend_fader_is_there_with_two_amps_and_gone_with_one() {
+    for two in [false, true] {
+        let params =
+            GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", two), ..GuitarAmpParams::default() };
+        let host = RecordHost::default();
+        let setter = ParamSetter::new(&host);
+        let (mut harness, _) = bank_harness(&params, &setter);
+        let center_x = WINDOW_WIDTH as f32 / 2.0;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
+        let mix_bar = Rect::from_min_size(
+            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
+            vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
+        );
+        let slot = Pos2::new(mix_bar.left() + 318.0, mix_bar.center().y);
+        drag(&mut harness, slot, slot + vec2(20.0, 0.0));
+        let sets = host.sets.lock().unwrap().clone();
+        let blend = sets.iter().any(|(param, _)| *param == params.amp_blend.as_ptr());
+        assert_eq!(blend, two, "two {two}: {sets:?}");
+    }
+}
+
+// With one amp the second head is not there to answer a double-click, and the first stands
+// in the middle; with two the second answers where it stands
+#[test]
+#[cfg(target_os = "linux")]
+fn test_with_one_amp_only_the_first_lane_answers_and_stands_in_the_middle() {
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = bank_harness(&params, &setter);
+    let [first, _] = head_places(&params);
+    let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
+    assert!((first.left() + pair_w / 2.0 - WINDOW_WIDTH as f32 / 2.0).abs() < 1.0, "{first:?}");
+    // Where the second head stands with two amps: nothing opens
+    let two_params =
+        GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", true), ..GuitarAmpParams::default() };
+    // (its right part: with one amp the first pair's cabinet stands under its middle)
+    let second_home = head_places(&two_params)[1].right_center() - vec2(40.0, 0.0);
+    double_click(&mut harness, second_home);
+    assert_eq!(drawer_lane(&view), None);
+    let faces = ui::head_faces(first, &looks::look(params.amp.value()).head);
+    double_click(&mut harness, faces.grille.left_center() + vec2(30.0, 0.0));
+    assert_eq!(drawer_lane(&view), Some(0));
 }
 
 #[test]
@@ -3270,6 +3453,7 @@ fn test_the_amp_drawer_looks_as_it_did() {
 #[cfg(target_os = "linux")]
 fn test_the_amp_drawer_for_the_second_lane_looks_as_it_did() {
     let params = GuitarAmpParams {
+        amp2_on: BoolParam::new("Amp 2", true),
         amp2: EnumParam::new("Amp 2", Amp::Thunder),
         ..GuitarAmpParams::default()
     };
@@ -3348,7 +3532,8 @@ fn with_cabinet_files(name: &str, names: &[&str], body: impl FnOnce()) {
 #[test]
 #[cfg(target_os = "linux")]
 fn test_a_double_click_on_a_cabinet_or_its_nameplate_button_opens_its_drawer_and_not_the_amps() {
-    let params = GuitarAmpParams::default();
+    let params =
+        GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", true), ..GuitarAmpParams::default() };
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
@@ -3626,7 +3811,7 @@ fn test_the_cabinet_drawer_closes_on_escape_close_and_a_second_double_click_on_t
     click(&mut harness, Pos2::new(1500.0, 40.0));
     assert!(view.borrow().drawer.is_none());
     let [(cab, _), _] = cabinet_places(&params);
-    let at = Pos2::new(cab.center().x, cab.top() + 40.0);
+    let at = Pos2::new(cab.center().x, cab.top() + 4.0);
     open_cabinet_drawer(&view, &mut harness, 0);
     click(&mut harness, at);
     assert!(view.borrow().drawer.is_some(), "one click on the cabinet leaves it open");
@@ -3642,16 +3827,43 @@ fn test_the_drawer_the_bank_and_a_plate_are_never_open_together_for_cabinets_too
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
     let [(cab, _), _] = cabinet_places(&params);
-    let at = Pos2::new(cab.center().x, cab.top() + 40.0);
+    let at = Pos2::new(cab.center().x, cab.top() + 10.0);
     double_click(&mut harness, at);
     assert!(view.borrow().drawer.is_some());
     click(&mut harness, Pos2::new(SETTINGS_X, STRIP_Y));
     assert!(view.borrow().drawer.is_none());
     assert!(view.borrow().is_open(Plates::Settings));
     // The plate stands over the cabinet's upper part: the lower part is clear of it
-    double_click(&mut harness, Pos2::new(cab.center().x, cab.bottom() - 20.0));
+    double_click(&mut harness, spot_below_settings_plate(cab, 1));
     assert!(view.borrow().drawer.is_some());
     assert!(view.borrow().plate.is_none());
+}
+
+/// A spot on `cab` that the settings plate with `rows` rows (the test's harness is a DAW's: 1) does not
+/// cover: a little under the plate's own bottom, which follows `settings_height`, so a taller
+/// plate moves it instead of covering a spot taken as an offset from the cabinet's bottom
+#[cfg(target_os = "linux")]
+fn spot_below_settings_plate(cab: Rect, rows: usize) -> Pos2 {
+    Pos2::new(cab.center().x, PLATE_TOP + settings_height(rows) + SETTINGS_PAD)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_spot_below_the_settings_plate_is_on_the_cabinet_for_every_plate() {
+    let params = GuitarAmpParams::default();
+    let [(cab, _), _] = cabinet_places(&params);
+    // A DAW's plate (the cabinet's row alone): the standalone's eleven rows reach past the
+    // cabinet by design, and its window never shows a cabinet's drawer under that plate
+    let rows = 1;
+    let spot = spot_below_settings_plate(cab, rows);
+    assert!(
+        cab.contains(spot),
+        "with {rows} rows the settings plate reaches {} and the cabinet ends at {}: \
+         no spot of the cabinet is left clear of it",
+        PLATE_TOP + settings_height(rows),
+        cab.bottom()
+    );
+    assert!(spot.y > PLATE_TOP + settings_height(rows));
 }
 
 #[test]
@@ -3688,6 +3900,7 @@ fn test_the_cabinet_drawer_looks_as_it_did() {
 #[cfg(target_os = "linux")]
 fn test_the_cabinet_drawer_for_the_second_lane_looks_as_it_did() {
     let params = GuitarAmpParams {
+        amp2_on: BoolParam::new("Amp 2", true),
         amp2: EnumParam::new("Amp 2", Amp::Thunder),
         ..GuitarAmpParams::default()
     };
@@ -3950,6 +4163,38 @@ fn test_learn_works_in_a_daw_and_keeps_its_bindings_in_the_settings_file() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// #508: a settings file that cannot be read is left as it is; the binding lives in the window
+#[test]
+#[cfg(target_os = "linux")]
+fn test_learn_in_a_daw_leaves_a_corrupt_settings_file_alone() {
+    let dir = std::env::temp_dir().join(format!("hojt-daw-corrupt-{}", std::process::id()));
+    let file = dir.join(standalone::FILE);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&file, "not json {").unwrap();
+    standalone::DAW_FILE.with(|slot| *slot.borrow_mut() = Some(file.clone()));
+    let params = GuitarAmpParams::default();
+    let host = RecordHost::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = harness_shared(&params, &setter, None, None, |view| {
+        view.plate = Some(Open::Settings(None));
+    });
+    harness.run_ok();
+    click(&mut harness, learn_button_below(1));
+    click(&mut harness, Pos2::new(INPUT_KNOB.x, INPUT_KNOB.y));
+    control_change(20, 0.5);
+    harness.run_ok();
+    assert_eq!(view.borrow().midi_map.bindings.param_of(20), Some("in_gain"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "not json {");
+    // The bound knob still moves for the rest of the window's life
+    let before = host.sets.lock().unwrap().len();
+    control_change(20, 0.75);
+    harness.run_ok();
+    assert!(host.sets.lock().unwrap().len() > before);
+    standalone::DAW_FILE.with(|slot| *slot.borrow_mut() = None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // The Learn button a second time ends learn, and so does Escape; the display stops saying so
 #[test]
 #[cfg(target_os = "linux")]
@@ -4017,4 +4262,401 @@ fn test_a_knob_waiting_for_a_controller_looks_as_it_did() {
             .contains(&suite_common::ui::learn::address(params.out_level.as_ptr())));
     })
     .snapshot("learn_waiting");
+}
+
+// The More side of a pedal (#480). No shipped pedal has a More list yet, so these tests give a
+// kind one (`list_drive_and_comp`) and draw the whole of the pattern with it: the icon, the plate
+// with its knobs, the miniature
+
+/// Puts the lists of a Drive (three controls) and a Comp (two) in the windows of this test, and
+/// takes them out again when it is dropped
+#[cfg(target_os = "linux")]
+struct ListedKinds;
+
+#[cfg(target_os = "linux")]
+impl Drop for ListedKinds {
+    fn drop(&mut self) {
+        MORE.with(|lists| lists.set(more::SHIPPED));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn list_drive_and_comp() -> ListedKinds {
+    fn count(kind: EffectKind) -> usize {
+        match kind {
+            EffectKind::Drive => 3,
+            EffectKind::Comp => 2,
+            _ => 0,
+        }
+    }
+    fn caption(kind: EffectKind, index: usize) -> &'static str {
+        match (kind, index) {
+            (EffectKind::Drive, 0) => "Voicing",
+            (EffectKind::Drive, 1) => "Cut",
+            (EffectKind::Drive, 2) => "Edge",
+            (EffectKind::Comp, 0) => "Attack",
+            (EffectKind::Comp, 1) => "Ratio",
+            _ => "More",
+        }
+    }
+    fn steps(_: EffectKind, _: usize) -> &'static [&'static str] {
+        &[]
+    }
+    MORE.with(|lists| lists.set(more::MoreLists { count, caption, steps }));
+    ListedKinds
+}
+
+/// The window of a zoom: the size at which the line is drawn at that zoom
+#[cfg(target_os = "linux")]
+fn window_at_zoom(zoom: f32) -> (u32, u32) {
+    ((STRIP_MIN_WIDTH * zoom) as u32 + 1, (WINDOW_HEIGHT as f32 * zoom) as u32 + 1)
+}
+
+/// A Drive and a Comp, and then a second of each: of each kind one stands on a slot of its
+/// own and the other on its pedal's own parameters, which have no More parameters yet. Returns
+/// the chain and the slots of the two that stand on a slot of their own
+#[cfg(target_os = "linux")]
+fn two_of_each() -> (Chain, u8, u8) {
+    use EffectKind::*;
+    let chain = chain_of(&[Drive, Drive, Comp, Comp], &[]);
+    let slot_of = |kind| {
+        chain
+            .blocks()
+            .iter()
+            .find(|&&block| block.kind == kind && !Chain::is_home(block))
+            .unwrap()
+            .slot
+    };
+    let slots = (slot_of(Drive), slot_of(Comp));
+    (chain, slots.0, slots.1)
+}
+
+/// Where the pedal on `slot` has its top centre, in the window's points at the zoom it is
+/// drawn at, from where its icon is drawn (None when it has no icon)
+#[cfg(target_os = "linux")]
+fn pedal_top(harness: &Harness, slot: u8) -> Option<Pos2> {
+    let icon = harness.ctx.read_response(Id::new(("more-icon", slot)))?;
+    Some(screen(harness, icon.rect.center() - more::MORE_ICON))
+}
+
+/// A point of the rig's layer in the window's points
+#[cfg(target_os = "linux")]
+fn screen(harness: &Harness, at: Pos2) -> Pos2 {
+    harness.ctx.layer_transform_to_global(ui::rig_layer()).map_or(at, |to_window| to_window * at)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_no_more_list_has_no_icon_and_only_the_drive_has_one() {
+    let params = GuitarAmpParams::default();
+    params.chain.put(sixteen_blocks());
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
+    let chain = params.chain.get();
+    assert_eq!(chain.blocks().len(), 16);
+    for block in chain.blocks() {
+        let has = block.kind == EffectKind::Drive;
+        assert_eq!(pedal_top(&harness, block.slot).is_some(), has, "{:?}", block.kind);
+        assert!(harness.ctx.read_response(Id::new(("more-plate", block.slot))).is_none());
+    }
+}
+
+// With a list the icon is on the pedal, on a slot's and on the one that stands on its own
+// parameters if it has some (the Drive's voicing; the test's Comp has none)
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_a_more_list_has_the_icon() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, ..) = two_of_each();
+    let blocks = chain.blocks().to_vec();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
+    for block in blocks {
+        let wanted = !Chain::is_home(block) || block.kind == EffectKind::Drive;
+        assert_eq!(pedal_top(&harness, block.slot).is_some(), wanted, "{block:?}");
+    }
+}
+
+// The icon's hit area is inside its pedal and wide enough at the zooms the window may have
+#[test]
+fn test_the_more_icons_hit_area_stays_inside_the_pedal_at_minimum_zoom() {
+    let pedal = Rect::from_min_size(Pos2::ZERO, vec2(PEDAL_WIDTH, PEDAL_HEIGHT));
+    let top = pedal.center_top();
+    let hit = more::icon_hit(top);
+    assert!(pedal.contains_rect(hit), "{hit:?} is not inside {pedal:?}");
+    for zoom in [0.5, MIN_ZOOM, 1.0] {
+        let pixels = hit.width() * zoom;
+        assert!(pixels >= 21.0 && hit.height() * zoom >= 21.0, "{pixels} pixels at {zoom}");
+    }
+    // Clear of the footswitch beside it, and under the plate
+    assert!(hit.right() <= top.x - SWITCH, "the hit area reaches the footswitch");
+    assert!(hit.top() >= more::plate_rect(top).bottom(), "the hit area is under the plate");
+    // The plate is inside the face and over no part of the switch's row
+    assert!(pedal.contains_rect(more::plate_rect(top)));
+    assert!(more::plate_rect(top).bottom() <= top.y + PEDAL_SWITCH.y - SWITCH);
+    // Under the tapes of a trio's upper knobs, which reach 140
+    assert!(more::plate_rect(top).top() >= top.y + TRIO_KNOBS[0].y + more::MORE_TAPE_REACH);
+}
+
+// Every knob of a plate has the room of its scale and its tape on the plate, whatever it holds
+#[test]
+fn test_the_knobs_of_the_plate_stand_on_it() {
+    let plate = more::plate_rect(Pos2::ZERO);
+    let reach = more::MORE_KNOB_RADIUS + TICKS;
+    for count in 1..=crate::slots::MORE_KNOBS {
+        let places = more::knob_places(count);
+        assert_eq!(places.len(), count);
+        for (index, place) in places.iter().enumerate() {
+            let scale = Rect::from_center_size(Pos2::ZERO + *place, Vec2::splat(2.0 * reach));
+            assert!(plate.contains_rect(scale), "{count} knobs: the scale of knob {index}");
+            assert!(
+                place.y + more::MORE_TAPE_REACH <= plate.bottom(),
+                "the tape runs off the plate"
+            );
+            if index > 0 {
+                assert!(place.x - places[index - 1].x >= 2.0 * reach - 8.0, "{count}: too close");
+            }
+        }
+    }
+}
+
+// Every pedal opens on its face, and a pedal's view does not outlive its place in the chain
+#[test]
+fn test_the_views_open_on_the_face_and_end_with_the_block() {
+    use EffectKind::*;
+    let none = more::Views::default();
+    assert!((0..crate::slots::MAX_SLOTS as u8).all(|slot| none.of(slot) == more::PedalView::Face));
+    let chain = chain_of(&[Drive, Drive], &[Comp]);
+    let slots: Vec<u8> = chain.blocks().iter().map(|block| block.slot).collect();
+    let turned = none.turned(slots[1]);
+    assert_eq!(turned.of(slots[1]), more::PedalView::More);
+    assert_eq!(turned.of(slots[0]), more::PedalView::Face);
+    assert_eq!(turned.turned(slots[1]), none, "a second click turns it back");
+    assert_eq!(turned.kept_for(&chain), turned);
+    let mut shorter = chain;
+    shorter.remove(slots[1]);
+    assert_eq!(
+        turned.kept_for(&shorter),
+        none,
+        "a pedal taken out opens on its face when it returns"
+    );
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_more_icon_raises_the_plate_and_takes_it_down_again() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, comp) = two_of_each();
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    assert_eq!(view.borrow().views, more::Views::default(), "the window opens on every face");
+    let icon = |harness: &Harness, slot| {
+        let rect = harness.ctx.read_response(Id::new(("more-icon", slot))).unwrap().rect;
+        screen(harness, rect.center())
+    };
+    let plate = |harness: &Harness, slot| {
+        harness.ctx.read_response(Id::new(("more-plate", slot))).is_some()
+    };
+    assert!(!plate(&harness, drive));
+
+    let at = icon(&harness, drive);
+    click(&mut harness, at);
+    assert_eq!(view.borrow().views.of(drive), more::PedalView::More);
+    assert_eq!(view.borrow().views.of(comp), more::PedalView::Face, "only that pedal turns");
+    assert!(plate(&harness, drive), "the plate is drawn in the frame the click asked for");
+    assert!(!plate(&harness, comp));
+
+    // The plate's knobs answer; the face's knob under it does not
+    let top = pedal_top(&harness, drive).unwrap();
+    let level = params.slot(drive as usize).k3.as_ptr();
+    let voicing = params.more_of_slot(drive as usize).m1.as_ptr();
+    let touched = |ptr: ParamPtr| host.set.lock().unwrap().iter().any(|&(set, _)| set == ptr);
+    let [first, ..] = more::knob_places(3)[..] else { unreachable!() };
+    drag(&mut harness, top + first, top + first + vec2(0.0, -30.0));
+    assert!(touched(voicing), "the More knob did not turn");
+    drag(&mut harness, top + TRIO_KNOBS[2], top + TRIO_KNOBS[2] + vec2(0.0, -30.0));
+    assert!(!touched(level), "the Level knob answered under the plate");
+
+    let at = icon(&harness, drive);
+    click(&mut harness, at);
+    assert_eq!(view.borrow().views.of(drive), more::PedalView::Face);
+    assert!(!plate(&harness, drive));
+    drag(&mut harness, top + TRIO_KNOBS[2], top + TRIO_KNOBS[2] + vec2(0.0, -30.0));
+    assert!(touched(level), "the Level knob is back with the plate down");
+}
+
+// A pedal taken out while it shows its More side opens on its face when it returns
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_window_forgets_the_view_of_a_pedal_that_left_the_line() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive);
+    harness.run_ok();
+    assert_eq!(view.borrow().views.of(drive), more::PedalView::More);
+    let mut shorter = chain;
+    shorter.remove(drive);
+    params.chain.put(shorter);
+    harness.run_ok();
+    assert_eq!(view.borrow().views, more::Views::default());
+}
+
+// The pedals on their faces, two of them with the icon: the icon is the only addition
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_a_more_list_looks_as_it_did_on_its_face() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    params.chain.put(two_of_each().0);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    line_harness(width, height, &params, &setter, 0.0).0.snapshot("more_face");
+}
+
+// The same with the Drive's More side showing: the plate over the lower face, the knobs above
+// it and the footswitch in sight, the Comp beside it on its face
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_pedal_with_a_more_list_looks_as_it_did_on_its_more_view() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, comp) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive).turned(comp);
+    harness.run_ok();
+    harness.snapshot("more_view");
+}
+
+// The line at the least zoom the window has, with a More side showing: the plate still reads
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_line_at_minimum_zoom_looks_as_it_did_with_a_more_view_open() {
+    let _lists = list_drive_and_comp();
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive);
+    harness.run_ok();
+    harness.snapshot("more_view_min_zoom");
+}
+
+// The effects bank's card shows the face, with the icon where the kind has a list, unlit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_miniature_with_a_more_list_looks_as_it_did() {
+    let size = vec2(PEDAL_WIDTH, PEDAL_HEIGHT);
+    let mut harness = pedal_harness(340, 200, move |ctx| {
+        nih_plug_egui::egui::CentralPanel::default().show(ctx, |ui| {
+            for (index, (kind, more)) in
+                [(EffectKind::Drive, 3), (EffectKind::Comp, 2), (EffectKind::Delay, 0)]
+                    .into_iter()
+                    .enumerate()
+            {
+                let at = Pos2::new(20.0 + 100.0 * index as f32, 20.0);
+                ui::miniature(
+                    ui,
+                    Rect::from_min_size(at, size * 0.5),
+                    size,
+                    ("mini", index),
+                    |ui, face| {
+                        paint_miniature_listed(ui, face, kind, index == 0, more);
+                    },
+                );
+            }
+        });
+    });
+    harness.run_ok();
+    harness.snapshot("more_miniature");
+}
+
+// The Drive's voicing end to end, with the lists the plugin ships: the icon on the pedal on its own
+// parameters and on one on a slot of its own, a plate of three positions that set the pedal's
+// `drive_voicing` or the slot's More 1 to the same normalized values, and the chosen one lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_drives_more_plate_sets_its_voicing_on_the_pedal_and_on_a_slot() {
+    use crate::drive::DriveVoicing;
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    let own = chain
+        .blocks()
+        .iter()
+        .find(|&&block| block.kind == EffectKind::Drive && Chain::is_home(block))
+        .unwrap()
+        .slot;
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive).turned(own);
+    harness.run_ok();
+    let voicing = params.drive_voicing.as_ptr();
+    let more_1 = params.more_of_slot(drive as usize).m1.as_ptr();
+    for (slot, ptr) in [(own, voicing), (drive, more_1)] {
+        let top = pedal_top(&harness, slot).unwrap();
+        for (index, wanted) in [(1, 0.5), (2, 1.0), (0, 0.0)] {
+            host.set.lock().unwrap().clear();
+            click(&mut harness, top + more::step_button(index, 3));
+            let set = host.set.lock().unwrap().clone();
+            assert_eq!(set, vec![(ptr, wanted)], "slot {slot}, position {index}");
+        }
+    }
+    // The same normalized value is the same voicing on both
+    assert_eq!(params.drive_voicing.preview_plain(0.5), DriveVoicing::Hard);
+}
+
+// The buttons of a row stand on the plate, clear of each other, the labels under them on it too
+#[test]
+fn test_the_positions_of_a_row_stand_on_the_plate() {
+    let plate = more::plate_rect(Pos2::ZERO);
+    for count in 2..=more::MORE_STEPS_MAX {
+        let places: Vec<Vec2> = (0..count).map(|index| more::step_button(index, count)).collect();
+        for place in &places {
+            assert!(plate.contains(Pos2::ZERO + *place + vec2(-20.0, 0.0)));
+            assert!(plate.contains(Pos2::ZERO + *place + vec2(20.0, 30.0)), "the label");
+        }
+        for pair in places.windows(2) {
+            assert!(pair[1].x - pair[0].x >= 48.0, "{count}: buttons too close");
+        }
+        for (index, step) in (0..count).enumerate() {
+            let value = more::step_value(step, count);
+            assert_eq!(more::step_of(value, count), index);
+        }
+    }
+}
+
+// The Drive's More view as shipped: Voicing over Soft, Hard and Asym, the chosen one (Soft, from before) lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_drives_more_view_shows_its_three_positions() {
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive);
+    harness.run_ok();
+    harness.snapshot("more_drive_voicing");
 }

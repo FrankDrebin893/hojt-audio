@@ -39,6 +39,21 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   pedal does (`AmpChain::driven`). A pedal absent from the chain is put to rest and not run.
   `slot_report` prints, for each kind and side, whether it is the pedal's sound, its level,
   latency and cost
+- **The More side** (#480 plumbing, #481 the first list): a slot has `MORE_KNOBS` (3) More values after its
+  `KNOBS`, the parameters `slot<n>_m1` to `slot<n>_m3` (`SlotMoreParams`, fields `more1`..`more16`, the very last
+  parameters of `GuitarAmpParams`, named "Slot n More j"; 0.0 to 1.0, default 0.0, the position every kind maps to
+  the sound it had before). `SlotValues::more` carries them through `Memory`, `StoredChain` and a preset's slot line
+  (`<on>:<k1>..<k5>` and `,<m1>,<m2>,<m3>` only when one is not 0.0, so a line without More is the line of before; a
+  line from before reads them 0.0). A kind says how many it uses with `more:` in the table (`more_count`), 0 for
+  every kind but the Drive (1: its voicing): a kind with 0 has none handed out by `params_of`, its `tidy` keeps
+  none, and its `slot:` closure ignores them. A pedal's own More parameters (a block on its own slot) are named
+  in `pedal_more` (`slots.rs`), in the order of its list: the Drive's is `drive_voicing`, whose normalized values
+  0, 0.5 and 1.0 are the positions a slot's `slot<n>_m1` holds as 0.0, 0.5 and 1.0, so `params_of` hands the
+  pedal's and the slot's alike to `Memory`, `StoredChain`, presets and the dial memory, and a duplicate plays as
+  the original. A stepped value is mapped from its 0..1 position by the kind in its `slot:` closure
+  (`p.drive_voicing.preview_plain(m1)`, the nearest position), 0.0 being the sound from before. A new kind with a
+  list: `more:` in the table, `pedal_more` for its own parameters, the list in `editor/more.rs` (`SHIPPED`). The
+  view (face or More) is never a parameter
 - **Drive, wah and pitch shifter behind the cabinet** (#268, the `back` instances
   inside `DriveEffect`, `WahEffect` and `PitchEffect`, played from `AmpChain::homes`): made for the host's rate next to the ones in front, so a pedal that
   changes sides allocates nothing (the pitch shifter's buffers, about 1 MB, once a channel).

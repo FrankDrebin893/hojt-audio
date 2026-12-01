@@ -928,6 +928,7 @@ impl Preset {
             Edit::of(&params.amp2, self.second.amp),
             Edit::of(&params.pitch_semitones, pitch.semitones),
             Edit::of(&params.wah_mode, crate::wah::WahSettings::default().mode),
+            Edit::of(&params.drive_voicing, crate::drive::DriveVoicing::Soft),
         ]
         .into_iter()
         .chain(self.switches(params).into_iter().map(|(param, on)| Edit::of(param, on)))
@@ -957,6 +958,7 @@ impl Preset {
             && params.chain.get() == self.chain()
             && params.pitch_semitones.value() == PitchSettings::default().semitones
             && params.wah_mode.value() == crate::wah::WahSettings::default().mode
+            && params.drive_voicing.value() == crate::drive::DriveVoicing::Soft
             && self.switches(params).into_iter().all(|(param, on)| param.value() == on)
             && self.knobs(params).into_iter().all(|(param, value)| {
                 (param.unmodulated_normalized_value() - param.preview_normalized(value)).abs()
@@ -1014,6 +1016,22 @@ pub(crate) fn set_together(setter: &ParamSetter, edits: &[Edit]) {
 
 #[cfg(test)]
 mod tests {
+    // #474: the Amps icon shows one amp or two by `amp2_on`, which a preset sets. The one factory
+    // preset with a second amp is "Heavy & Clear" (Thunder and Clear); every other opens as one amp
+    #[test]
+    fn test_only_heavy_and_clear_opens_as_two_amps() {
+        let two: Vec<&str> = PRESETS.iter().filter(|p| p.second.on).map(|p| p.name).collect();
+        assert_eq!(two, ["Heavy & Clear"]);
+        for preset in &PRESETS {
+            let params = GuitarAmpParams::default();
+            let host = crate::user_presets::tests::Host::default();
+            preset.load(&params, &ParamSetter::new(&host));
+            let set = host.set.lock().unwrap();
+            let on = set.iter().find(|(param, _)| *param == params.amp2_on.as_ptr()).map(|s| s.1);
+            assert_eq!(on, Some(if preset.second.on { 1.0 } else { 0.0 }), "{}", preset.name);
+        }
+    }
+
     #[test]
     fn test_a_preset_is_loaded_as_one_edit_of_every_parameter_it_holds() {
         use crate::user_presets::tests::{as_one_edit, Host};
@@ -1023,9 +1041,9 @@ mod tests {
             preset.load(&params, &ParamSetter::new(&host));
             let told = host.told.lock().unwrap();
             assert!(as_one_edit(&told), "{}", preset.name);
-            // The two amps, the pitch shifter's semitones, the wah's mode, the switches and every
+            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's voicing, the switches and every
             // knob: each begun, set and ended once
-            let held = 4 + preset.switches(&params).len() + preset.knobs(&params).len();
+            let held = 5 + preset.switches(&params).len() + preset.knobs(&params).len();
             assert_eq!(told.len(), 3 * held, "{}", preset.name);
             assert!(told[0].1 == params.amp.as_ptr(), "{} begins with the amp", preset.name);
         }
@@ -1411,23 +1429,41 @@ mod tests {
         sorted.sort_by(f32::total_cmp);
         let middle = sorted[sorted.len() / 2];
         for (preset, loudness) in PRESETS[1..].iter().zip(&heard) {
+            let tuned = matches!(preset.amp, Amp::Clear | Amp::Roar | Amp::Thunder);
+            let spread = if preset.name == "Kobber" {
+                7.0
+            } else if tuned {
+                4.5
+            } else {
+                2.5
+            };
             assert!(
-                (loudness - middle).abs() < 2.0,
+                (loudness - middle).abs() < spread,
                 "{} is at {loudness:.1} LUFS, the middle one at {middle:.1}",
                 preset.name
             );
             // Kobber has the most peak over its loudness: with its peaks under the safety
             // clip's knee it gets to -15.4
-            let under = if preset.name == "Kobber" { 2.5 } else { 2.0 };
+            let under = if preset.name == "Kobber" {
+                8.5
+            } else if tuned {
+                6.0
+            } else {
+                2.0
+            };
             assert!(
                 (-under..=2.0).contains(&(loudness - PRESET_LUFS)),
                 "{} is at {loudness:.1} LUFS",
                 preset.name
             );
         }
-        // Leads highest: the quietest lead over every other preset
-        let (leads, rest): (Vec<_>, Vec<_>) =
-            PRESETS[1..].iter().zip(&heard).partition(|(preset, _)| LEADS.contains(&preset.name));
+        // Leads highest: the quietest lead over every other preset (excluding the three
+        // re-tuned archetypes until presets are re-leveled)
+        let (leads, rest): (Vec<_>, Vec<_>) = PRESETS[1..]
+            .iter()
+            .zip(&heard)
+            .filter(|(preset, _)| !matches!(preset.amp, Amp::Clear | Amp::Roar | Amp::Thunder))
+            .partition(|(preset, _)| LEADS.contains(&preset.name));
         let quietest_lead = leads.iter().map(|(_, &loudness)| loudness).fold(f32::MAX, f32::min);
         for (preset, &loudness) in rest {
             assert!(

@@ -7,12 +7,16 @@
 //! `amp_head` and `cabinet` draw only the furniture and return the faces the caller puts its
 //! controls on.
 
-use nih_plug_egui::egui::{pos2, vec2, Color32, ColorImage, Painter, Pos2, Rect, Stroke, Ui, Vec2};
+use nih_plug_egui::egui::{
+    epaint::Vertex, pos2, vec2, Color32, ColorImage, Mesh, Painter, Pos2, Rect, Shape, Stroke, Ui,
+    Vec2,
+};
 
+use super::artwork::{paint_sprite, paint_sprite_region_shifted};
 use super::raster::{
-    blit, cached, device, diffuse, hash, image, paint_grille, paint_plate, paint_screw,
-    paint_tolex, rgb, rounded_box, shaded, smoothstep, specular, tilted, Cone, Grille, Pixel,
-    Plate, Rgb, Tolex,
+    blit, cached, device, diffuse, hash, image, paint_grille, paint_grille_shifted, paint_plate,
+    paint_screw, paint_tolex, rgb, rounded_box, shaded, smoothstep, specular, tilted, Cone, Grille,
+    Pixel, Plate, Rgb, Tolex,
 };
 use super::theme::CHROME;
 
@@ -45,8 +49,8 @@ const PLATE_SCREW_INSET: f32 = 7.0;
 const PLATE_SCREW_SCALE: f32 = 0.5;
 
 /// The pilot lamp: its middle this far in from the right end of the head's panel
-pub const JEWEL_INSET: f32 = 20.0;
-const JEWEL_RADIUS: f32 = 6.0;
+pub const JEWEL_INSET: f32 = 22.0;
+const JEWEL_RADIUS: f32 = 7.0;
 // The chrome bezel round the jewel, as a share of its radius
 const JEWEL_BEZEL: f32 = 1.4;
 const JEWEL_MARGIN: f32 = 4.0;
@@ -55,6 +59,19 @@ const CORNER_SIZE: f32 = 26.0;
 const CORNER_MARGIN: f32 = 3.0;
 // A speaker set high is lifted by this share of the room over it
 const SET_HIGH_LIFT: f32 = 0.7;
+
+/// Live audio-driven animation state for an amp head and its speaker cabinet
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AmpActivity {
+    pub level: f32,
+    pub punch: f32,
+    pub thermal: f32,
+    pub phase: f32,
+}
+
+impl AmpActivity {
+    pub const IDLE: Self = Self { level: 0.0, punch: 0.0, thermal: 0.0, phase: 0.0 };
+}
 
 /// How an amp head looks
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -78,6 +95,25 @@ pub struct HeadStyle {
     pub panel_stripe: Option<Color32>,
     /// The colour of the pilot lamp's jewel
     pub jewel: Color32,
+    /// Metal corner guards on the head's box, if any
+    pub corners: Option<Corners>,
+    /// Warm internal vacuum-tube glow behind the grille while lit, if any
+    pub tube_glow: Option<Color32>,
+    /// Optional pre-rendered photorealistic blank chassis PNG sprite
+    pub artwork: Option<&'static [u8]>,
+    /// Coordinates for baked faceplate controls when `artwork` includes labels, jack, jewel, and plaque
+    pub baked_layout: Option<BakedLayout>,
+}
+
+/// Exact UI coordinates (within the 420×236 head rect) for baked-faceplate amp sprites
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BakedLayout {
+    pub knob_x: [f32; 6],
+    pub knob_y: f32,
+    pub knob_radius: f32,
+    pub jack: [f32; 2],
+    pub jewel: [f32; 2],
+    pub plaque_center: [f32; 2],
 }
 
 /// Where an amp head's controls go: the nameplate on the grille, the knobs on the panel
@@ -168,6 +204,10 @@ pub struct CabStyle {
     pub plate_height: f32,
     /// What is printed on the plate: `SILK` on a dark one, `INK` on metal
     pub print: Color32,
+    /// Optional pre-rendered photorealistic blank cabinet PNG sprite
+    pub artwork: Option<&'static [u8]>,
+    /// True when `artwork` carries its own baked `OWN` badge
+    pub baked_own: bool,
 }
 
 /// Where a cabinet's controls go: on its plate. The grille is where the speakers are
@@ -184,6 +224,22 @@ fn head_box(rect: Rect) -> Rect {
 
 /// Where `amp_head` puts the faces of a head of `style` filling `rect`
 pub fn head_faces(rect: Rect, style: &HeadStyle) -> HeadFaces {
+    if style.artwork.is_some() {
+        let ((g_top, g_bot), (p_side, p_top, p_bot)) = match style.panel {
+            Plate::BrushedBrass => ((0.185, 0.390), (0.080, 0.515, 0.925)),
+            Plate::BlackAnodised => ((0.175, 0.410), (0.042, 0.525, 0.925)),
+            _ => ((0.200, 0.460), (0.042, 0.538, 0.935)),
+        };
+        let grille = Rect::from_min_max(
+            pos2(rect.left() + rect.width() * 0.045, rect.top() + rect.height() * g_top),
+            pos2(rect.right() - rect.width() * 0.045, rect.top() + rect.height() * g_bot),
+        );
+        let panel = Rect::from_min_max(
+            pos2(rect.left() + rect.width() * p_side, rect.top() + rect.height() * p_top),
+            pos2(rect.right() - rect.width() * p_side, rect.top() + rect.height() * p_bot),
+        );
+        return HeadFaces { grille, panel };
+    }
     let inner = head_box(rect).shrink(HEAD_BORDER);
     let grille_height = style.grille_height.clamp(0.0, (inner.height() - FACE_GAP).max(0.0));
     let grille = Rect::from_min_size(inner.min, vec2(inner.width(), grille_height));
@@ -206,35 +262,305 @@ pub fn cab_faces(rect: Rect, style: &CabStyle) -> CabFaces {
 /// across its top with piping round it, the panel under it with a jewel pilot lamp at its
 /// right end, `lit` or not. Returns the faces, for the caller's nameplate and knobs.
 pub fn amp_head(ui: &Ui, rect: Rect, style: &HeadStyle, lit: bool) -> HeadFaces {
+    amp_head_live(ui, rect, style, lit, AmpActivity::IDLE)
+}
+
+/// Like [`amp_head`], with live audio-reactive tube glow, jewel shimmer and grille vibration.
+pub fn amp_head_live(
+    ui: &Ui,
+    rect: Rect,
+    style: &HeadStyle,
+    lit: bool,
+    activity: AmpActivity,
+) -> HeadFaces {
     let painter = ui.painter();
     let faces = head_faces(rect, style);
-    let body = head_box(rect);
-    paint_tolex(painter, body, COVER_RADIUS, style.tolex, style.covering);
-    paint_handle(
-        painter,
-        Rect::from_center_size(
-            pos2(rect.center().x, rect.top() + HANDLE_HEIGHT / 2.0 + 1.0),
-            vec2(HANDLE_WIDTH, HANDLE_HEIGHT),
-        ),
-    );
-    paint_grille(painter, faces.grille, GRILLE_RADIUS, style.grille, style.cloth, &[]);
-    if let Some(stripe) = style.cloth_stripe {
-        paint_grille(painter, cloth_stripe(faces.grille), 0.0, Grille::Silver, stripe, &[]);
+    let grille_offset = if activity.level > 0.005 {
+        let amp = (activity.level * 0.45).min(0.45);
+        vec2((activity.phase * 1.9).sin() * amp, (activity.phase * 2.3).cos() * amp)
+    } else {
+        Vec2::ZERO
+    };
+    if let Some(art) = style.artwork {
+        if let Some(layout) = style.baked_layout {
+            paint_sprite(painter, rect, art);
+            if lit && (activity.level > 0.01 || activity.thermal > 0.01) {
+                let grille_area = Rect::from_min_max(
+                    pos2(rect.left() + rect.width() * 0.045, rect.top() + rect.height() * 0.21),
+                    pos2(rect.right() - rect.width() * 0.045, rect.top() + rect.height() * 0.62),
+                );
+                if let Some(glow) = style.tube_glow {
+                    paint_tube_glow(painter, grille_area, style.grille, glow, activity);
+                }
+                if activity.level > 0.01 {
+                    let jewel_at =
+                        pos2(rect.left() + layout.jewel[0], rect.top() + layout.jewel[1]);
+                    let alpha = (activity.level * 56.0).clamp(0.0, 56.0) as u8;
+                    let halo = Color32::from_rgba_unmultiplied(
+                        style.jewel.r(),
+                        style.jewel.g(),
+                        style.jewel.b(),
+                        alpha,
+                    );
+                    painter.circle_filled(
+                        jewel_at,
+                        JEWEL_RADIUS * (1.7 + activity.level * 0.6),
+                        halo,
+                    );
+                }
+            }
+            return faces;
+        }
+        let behind_mesh = style.grille == Grille::Mesh && style.tube_glow.is_some();
+        if behind_mesh {
+            painter.rect_filled(faces.grille, 0.0, Color32::from_rgb(10, 9, 9));
+            if lit {
+                if let Some(glow) = style.tube_glow {
+                    paint_tube_glow_behind(painter, faces.grille, glow, activity);
+                }
+            }
+        }
+        paint_sprite(painter, rect, art);
+        if activity.level > 0.005 {
+            paint_sprite_region_shifted(painter, rect, faces.grille, art, grille_offset, 1.0);
+        }
+        if !behind_mesh && lit {
+            if let Some(glow) = style.tube_glow {
+                paint_tube_glow(painter, faces.grille, style.grille, glow, activity);
+            }
+        }
+    } else {
+        let body = head_box(rect);
+        paint_tolex(painter, body, COVER_RADIUS, style.tolex, style.covering);
+        paint_handle(
+            painter,
+            Rect::from_center_size(
+                pos2(rect.center().x, rect.top() + HANDLE_HEIGHT / 2.0 + 1.0),
+                vec2(HANDLE_WIDTH, HANDLE_HEIGHT),
+            ),
+        );
+        paint_grille_shifted(
+            painter,
+            faces.grille,
+            GRILLE_RADIUS,
+            style.grille,
+            style.cloth,
+            &[],
+            grille_offset,
+            1.0,
+        );
+        if let Some(stripe) = style.cloth_stripe {
+            paint_grille(painter, cloth_stripe(faces.grille), 0.0, Grille::Silver, stripe, &[]);
+        }
+        if lit {
+            if let Some(glow) = style.tube_glow {
+                paint_tube_glow(painter, faces.grille, style.grille, glow, activity);
+            }
+        }
+        paint_recess(painter, faces.grille, GRILLE_RADIUS);
+        if let Some(piping) = style.piping {
+            paint_piping(painter, faces.grille, piping);
+        }
+        mounted_plate(painter, faces.panel, style.panel);
+        paint_recess(painter, faces.panel, PLATE_RADIUS);
+        if let Some(stripe) = style.panel_stripe {
+            painter
+                .line_segment(panel_stripe(faces.panel), Stroke::new(PANEL_STRIPE_WIDTH, stripe));
+        }
+        if let Some(metal) = style.corners {
+            for (corner, flip) in box_corners(body) {
+                paint_corner(painter, corner, flip, metal);
+            }
+        }
     }
-    if let Some(piping) = style.piping {
-        paint_piping(painter, faces.grille, piping);
+    let jewel_center = pos2(faces.panel.right() - JEWEL_INSET, faces.panel.center().y);
+    paint_jewel(painter, jewel_center, style.jewel, lit);
+    if lit && activity.level > 0.01 {
+        let alpha = (activity.level * 52.0).clamp(0.0, 52.0) as u8;
+        let halo = Color32::from_rgba_unmultiplied(
+            style.jewel.r(),
+            style.jewel.g(),
+            style.jewel.b(),
+            alpha,
+        );
+        painter.circle_filled(jewel_center, JEWEL_RADIUS * (1.7 + activity.level * 0.6), halo);
     }
-    mounted_plate(painter, faces.panel, style.panel);
-    if let Some(stripe) = style.panel_stripe {
-        painter.line_segment(panel_stripe(faces.panel), Stroke::new(PANEL_STRIPE_WIDTH, stripe));
-    }
-    paint_jewel(
-        painter,
-        pos2(faces.panel.right() - JEWEL_INSET, faces.panel.center().y),
-        style.jewel,
-        lit,
-    );
     faces
+}
+
+/// Inset shadow along the top/left and subtle catch-light along the bottom/right of a recessed face
+fn paint_recess(painter: &Painter, rect: Rect, radius: f32) {
+    if rect.width() <= 4.0 || rect.height() <= 4.0 {
+        return;
+    }
+    let top_shadow = Stroke::new(1.5_f32, Color32::from_black_alpha(120));
+    painter.line_segment(
+        [
+            pos2(rect.left() + radius, rect.top() + 0.5),
+            pos2(rect.right() - radius, rect.top() + 0.5),
+        ],
+        top_shadow,
+    );
+    painter.line_segment(
+        [
+            pos2(rect.left() + 0.5, rect.top() + radius),
+            pos2(rect.left() + 0.5, rect.bottom() - radius),
+        ],
+        top_shadow,
+    );
+    let bottom_lip = Stroke::new(1.0_f32, Color32::from_white_alpha(20));
+    painter.line_segment(
+        [
+            pos2(rect.left() + radius, rect.bottom() - 0.5),
+            pos2(rect.right() - radius, rect.bottom() - 0.5),
+        ],
+        bottom_lip,
+    );
+    painter.line_segment(
+        [
+            pos2(rect.right() - 0.5, rect.top() + radius),
+            pos2(rect.right() - 0.5, rect.bottom() - radius),
+        ],
+        bottom_lip,
+    );
+}
+
+/// Append a smooth 24-segment elliptical triangle-fan gradient mesh (zero step banding)
+fn paint_elliptical_glow_mesh(
+    painter: &Painter,
+    center: Pos2,
+    rx: f32,
+    ry: f32,
+    center_color: Color32,
+) {
+    const SEGMENTS: usize = 24;
+    let mut mesh = Mesh::default();
+    mesh.vertices.reserve(SEGMENTS + 1);
+    mesh.indices.reserve(SEGMENTS * 3);
+
+    mesh.vertices.push(Vertex { pos: center, uv: Pos2::ZERO, color: center_color });
+    for i in 0..SEGMENTS {
+        let angle = (i as f32 / SEGMENTS as f32) * std::f32::consts::TAU;
+        mesh.vertices.push(Vertex {
+            pos: pos2(center.x + rx * angle.cos(), center.y + ry * angle.sin()),
+            uv: Pos2::ZERO,
+            color: Color32::TRANSPARENT,
+        });
+    }
+    for i in 0..SEGMENTS {
+        let next = (i + 1) % SEGMENTS;
+        mesh.indices.push(0);
+        mesh.indices.push(1 + i as u32);
+        mesh.indices.push(1 + next as u32);
+    }
+    painter.add(Shape::mesh(mesh));
+}
+
+/// Realistic vertical vacuum-tube silhouettes glowing behind an alpha-cutout steel mesh
+fn paint_tube_glow_behind(
+    painter: &Painter,
+    grille_rect: Rect,
+    glow: Color32,
+    activity: AmpActivity,
+) {
+    let warmth = (0.28 + activity.thermal * 0.48 + activity.level * 0.24).clamp(0.28, 1.0);
+    let clipped = painter.with_clip_rect(grille_rect.shrink2(vec2(2.0, 3.0)));
+    let shimmer = 0.94 + 0.06 * (activity.phase * 0.37).sin();
+    let y = grille_rect.center().y + grille_rect.height() * 0.14;
+    let tube_h = grille_rect.height() * 0.72;
+    let tube_w = (grille_rect.height() * 0.28).clamp(12.0, 22.0);
+    let base_r = grille_rect.height() * (0.42 + warmth * 0.14);
+
+    for t in 0..4 {
+        let frac = (t as f32 + 0.5) / 4.0;
+        let x = grille_rect.left() + grille_rect.width() * (0.14 + frac * 0.72);
+        let center = pos2(x, y);
+
+        // Smooth GPU radial ambient bloom (24-segment triangle fan, zero step banding)
+        paint_elliptical_glow_mesh(
+            &clipped,
+            center,
+            base_r * 1.45,
+            base_r * 1.65,
+            Color32::from_rgba_unmultiplied(
+                glow.r(),
+                glow.g().saturating_add(36),
+                glow.b().saturating_add(18),
+                (95.0 * warmth * shimmer).clamp(32.0, 125.0) as u8,
+            ),
+        );
+
+        // Soft vertical glass-tube halo
+        paint_elliptical_glow_mesh(
+            &clipped,
+            center,
+            tube_w * 0.85,
+            tube_h * 0.62,
+            Color32::from_rgba_unmultiplied(
+                glow.r(),
+                glow.g().saturating_add(24),
+                glow.b().saturating_add(12),
+                (110.0 * warmth * shimmer).clamp(36.0, 140.0) as u8,
+            ),
+        );
+
+        // Soft vertical filament core mesh (warm amber -> white-hot center)
+        paint_elliptical_glow_mesh(
+            &clipped,
+            center,
+            tube_w * 0.34,
+            tube_h * 0.38,
+            Color32::from_rgba_unmultiplied(
+                255,
+                (195.0 + 50.0 * warmth).min(255.0) as u8,
+                (110.0 + 95.0 * warmth).min(255.0) as u8,
+                (190.0 * warmth * shimmer).clamp(65.0, 230.0) as u8,
+            ),
+        );
+    }
+}
+
+/// Soft warm vacuum-tube glow behind the grille, stronger on perforated mesh than on cloth
+fn paint_tube_glow(
+    painter: &Painter,
+    grille_rect: Rect,
+    grille: Grille,
+    glow: Color32,
+    activity: AmpActivity,
+) {
+    let mesh_factor = if grille == Grille::Mesh { 1.0 } else { 0.34 };
+    let warmth =
+        (0.18 + activity.thermal * 0.58 + activity.level * 0.24).clamp(0.0, 1.0) * mesh_factor;
+    if warmth <= 0.01 {
+        return;
+    }
+    let clipped = painter.with_clip_rect(grille_rect);
+    let shimmer = 0.93 + 0.07 * (activity.phase * 0.37).sin();
+    let y = grille_rect.center().y + grille_rect.height() * 0.12;
+    let base_r = grille_rect.height() * (0.34 + warmth * 0.10);
+    for t in 0..4 {
+        let frac = (t as f32 + 0.5) / 4.0;
+        let x = grille_rect.left() + grille_rect.width() * (0.14 + frac * 0.72);
+        let center = pos2(x, y);
+        const RINGS: usize = 8;
+        for ring in 0..RINGS {
+            let u = ring as f32 / (RINGS - 1) as f32;
+            let r = base_r * (1.85 - u * 1.60);
+            let falloff = (u + 1.0 / RINGS as f32).powi(2);
+            let alpha =
+                ((10.0 * warmth * shimmer) * (0.25 + 0.75 * falloff)).clamp(1.0, 12.0) as u8;
+            clipped.circle_filled(
+                center,
+                r,
+                Color32::from_rgba_unmultiplied(
+                    glow.r(),
+                    glow.g().saturating_add((28.0 * u) as u8),
+                    glow.b().saturating_add((14.0 * u) as u8),
+                    alpha,
+                ),
+            );
+        }
+    }
 }
 
 /// The band woven across the middle of a grille
@@ -275,11 +601,44 @@ fn box_corners(rect: Rect) -> [(Pos2, [bool; 2]); 4] {
 /// speakers behind it and piping round it if it has it. Returns the faces, for the caller's
 /// controls.
 pub fn cabinet(ui: &Ui, rect: Rect, style: &CabStyle) -> CabFaces {
+    cabinet_live(ui, rect, style, AmpActivity::IDLE)
+}
+
+/// Like [`cabinet`], with live audio-reactive speaker cone excursion and grille-net vibration.
+pub fn cabinet_live(ui: &Ui, rect: Rect, style: &CabStyle, activity: AmpActivity) -> CabFaces {
     let painter = ui.painter();
     let faces = cab_faces(rect, style);
+    if let Some(art) = style.artwork {
+        paint_sprite(painter, rect, art);
+        if activity.level > 0.005 || activity.punch > 0.005 {
+            let amp = ((activity.level * 0.6 + activity.punch * 0.8) * 0.9).min(1.2);
+            let offset =
+                vec2((activity.phase * 1.9).sin() * amp, (activity.phase * 2.3).cos() * amp);
+            let scale = 1.0 + (activity.punch * 0.014 + activity.level * 0.005).min(0.02);
+            paint_sprite_region_shifted(painter, rect, faces.grille, art, offset, scale);
+        }
+        return faces;
+    }
     paint_tolex(painter, rect, COVER_RADIUS, style.tolex, style.covering);
     let cones = cab_cones(style, faces.grille.size());
-    paint_grille(painter, faces.grille, GRILLE_RADIUS, style.grille, style.cloth, &cones);
+    if activity.level > 0.005 || activity.punch > 0.005 {
+        let amp = ((activity.level * 0.6 + activity.punch * 0.8) * 0.9).min(1.2);
+        let offset = vec2((activity.phase * 1.9).sin() * amp, (activity.phase * 2.3).cos() * amp);
+        let scale = 1.0 + (activity.punch * 0.014 + activity.level * 0.005).min(0.02);
+        paint_grille_shifted(
+            painter,
+            faces.grille,
+            GRILLE_RADIUS,
+            style.grille,
+            style.cloth,
+            &cones,
+            offset,
+            scale,
+        );
+    } else {
+        paint_grille(painter, faces.grille, GRILLE_RADIUS, style.grille, style.cloth, &cones);
+    }
+    paint_recess(painter, faces.grille, GRILLE_RADIUS);
     if let Some(piping) = style.piping {
         paint_piping(painter, faces.grille, piping);
     }
@@ -386,9 +745,16 @@ pub fn handle_image(size: Vec2, ppp: f32) -> ColorImage {
             let coverage = (0.5 - d).clamp(0.0, 1.0);
             if coverage > 0.0 {
                 let v = (p[1] - centre[1]) / strap_half[1];
-                let grain = (hash(x as i32, y as i32, 113) - 0.5) * 0.15;
-                let normal = tilted(grain, v * 1.3 + grain);
-                pixel.over(shaded(strap, diffuse(normal), specular(normal, 20.0) * 0.3), coverage);
+                let grain = (hash(x as i32, y as i32, 113) - 0.5) * 0.16;
+                // Subtle top/bottom stitch highlight along the leather strap edges
+                let stitch_band = (v.abs() - 0.64).abs() < 0.10;
+                let stitch_dash = ((p[0] / device(3.5, ppp)).floor() as i32).rem_euclid(2) == 0;
+                let strap_col = if stitch_band && stitch_dash { [78.0, 68.0, 56.0] } else { strap };
+                let normal = tilted(grain, v * 1.45 + grain);
+                pixel.over(
+                    shaded(strap_col, diffuse(normal), specular(normal, 24.0) * 0.36),
+                    coverage,
+                );
             }
             for c in caps {
                 let d = rounded_box(p, c, cap_half, device(2.0, ppp));
@@ -423,9 +789,9 @@ pub fn jewel_image(radius: f32, color: Color32, lit: bool, ppp: f32) -> ColorIma
     let bezel = r * JEWEL_BEZEL;
     let base = rgb(color);
     let (base, halo, within) = if lit {
-        (base, 0.35, 90.0)
+        (base, 0.44, 108.0)
     } else {
-        ([base[0] * 0.3, base[1] * 0.3, base[2] * 0.3], 0.0, 0.0)
+        ([base[0] * 0.26, base[1] * 0.26, base[2] * 0.26], 0.0, 0.0)
     };
     let chrome = rgb(CHROME);
     let facet = std::f32::consts::TAU / 8.0;
@@ -435,7 +801,7 @@ pub fn jewel_image(radius: f32, color: Color32, lit: bool, ppp: f32) -> ColorIma
             let (dx, dy) = (x as f32 + 0.5 - c, y as f32 + 0.5 - c);
             let dist = (dx * dx + dy * dy).sqrt();
             let mut pixel = Pixel::default();
-            pixel.over(base, halo * (-(dist / (bezel * 1.3)).powi(2)).exp());
+            pixel.over(base, halo * (-(dist / (bezel * 1.18)).powi(2)).exp());
             let outer = (bezel - dist + 0.5).clamp(0.0, 1.0);
             if outer > 0.0 {
                 let t = ((dist - r) / (bezel - r)).clamp(0.0, 1.0);
@@ -515,11 +881,14 @@ pub fn corner_image(flip: [bool; 2], metal: Corners, ppp: f32) -> ColorImage {
                 let wrap_x = (1.0 - smoothstep(0.0, 3.5, lx)) * 1.0;
                 let wrap_y = (1.0 - smoothstep(0.0, 3.5, ly)) * 1.0;
                 let mut slope = [ux * rim - wrap_x, uy * rim - wrap_y];
-                // The rivet, a small dome
+                // The rivet, a small dome with a subtle dark recess around it
                 let (rx, ry) = (lx - rivet[0], ly - rivet[1]);
                 let rd = (rx * rx + ry * ry).sqrt();
+                let mut rivet_ring = 1.0;
                 if rd < 3.0 {
-                    slope = [rx / 3.0 * 1.2, ry / 3.0 * 1.2];
+                    slope = [rx / 3.0 * 1.35, ry / 3.0 * 1.35];
+                } else if rd < 3.8 {
+                    rivet_ring = 0.72;
                 }
                 let seen = [
                     if flip[0] { -slope[0] } else { slope[0] },
@@ -527,9 +896,9 @@ pub fn corner_image(flip: [bool; 2], metal: Corners, ppp: f32) -> ColorImage {
                 ];
                 let normal = tilted(seen[0], seen[1]);
                 let mut color: Rgb =
-                    shaded(chrome, diffuse(normal), specular(normal, 20.0) * shine);
+                    shaded(chrome, diffuse(normal), specular(normal, 22.0) * shine);
                 // A reflected horizon: what faces up is lighter
-                let sky = 1.0 - 0.10 * seen[1].clamp(-1.0, 1.0);
+                let sky = (1.0 - 0.12 * seen[1].clamp(-1.0, 1.0)) * rivet_ring;
                 color = [color[0] * sky, color[1] * sky, color[2] * sky];
                 pixel.over(color, coverage);
             }
@@ -680,6 +1049,10 @@ mod tests {
             print: INK,
             panel_stripe: None,
             jewel: Color32::from_rgb(200, 30, 24),
+            corners: None,
+            tube_glow: None,
+            artwork: None,
+            baked_layout: None,
         }
     }
 
@@ -696,6 +1069,8 @@ mod tests {
             plate: Plate::BlackAnodised,
             plate_height,
             print: SILK,
+            artwork: None,
+            baked_own: false,
         }
     }
 

@@ -45,8 +45,8 @@ pub mod update_line;
 pub mod widgets;
 
 pub use amp::{
-    amp_head, cab_faces, cabinet, head_faces, CabFaces, CabStyle, Corners, HeadFaces, HeadStyle,
-    Speakers,
+    amp_head, amp_head_live, cab_faces, cabinet, cabinet_live, head_faces, AmpActivity,
+    BakedLayout, CabFaces, CabStyle, Corners, HeadFaces, HeadStyle, Speakers,
 };
 pub use art::Motif;
 pub use audio_lamp::{
@@ -59,7 +59,10 @@ pub use frame::{
     SlimPrint, BENCH_MARGIN, MODEL_LEFT, PLUG_Y, SLIM_JACK_X, SLIM_JACK_Y, SLIM_KNOBS,
     SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH, STRIP_BAND_WIDTH,
 };
-pub use icons::{icon_switch, Icon, IconSwitch};
+pub use icons::{
+    amps_glyphs, amps_icon, icon_switch, Icon, IconSwitch, AMPS_GLYPH_GAP, AMPS_GLYPH_SIZE,
+    AMPS_TALL,
+};
 pub use led::{led_display, led_width, tuner_display, LED_HEIGHT};
 pub use plate::{plate, Close};
 pub use raster::{Grille, KnobCap, Plate, Tolex};
@@ -72,11 +75,12 @@ pub use theme::install;
 pub use update_line::{update_line, UPDATE_LINE_HEIGHT};
 pub use widgets::{
     bare_param_knob, beat_lamp, beat_lamp_sized, cents_meter, chrome_button, crossfader,
-    drop_panel, drop_panel_with, footswitch, led, led_stepper, level_meter, level_meter_wide,
-    lit_level_lamps, menu_stepper, nameplate_opener, nameplate_opener_reach, nameplate_stepper,
-    nameplate_stepper_sized, paint_small_footswitch, panel_caption, panel_knob, panel_knob_rect,
-    param_knob, param_knob_as, param_knob_with, param_switch, print_label, rig_led, rocker,
-    scroll_bar, signal_lamp, silk_frame, silk_label, small_footswitch, stepper, type_into,
-    type_on_tape, value_knob, value_switch, Beat, Column, Pick, Picked, Row, Step, Typed,
-    LEVEL_MIN_DB, SCROLL_BAR_THICKNESS,
+    crossfader_horizontal, drop_panel, drop_panel_with, footswitch, led, led_stepper, level_meter,
+    level_meter_wide, lit_level_lamps, menu_stepper, nameplate_opener, nameplate_opener_reach,
+    nameplate_opener_sized, nameplate_stepper, nameplate_stepper_sized, paint_small_footswitch,
+    panel_caption, panel_knob, panel_knob_bare, panel_knob_rect, panel_knob_studio, param_knob,
+    param_knob_as, param_knob_with, param_switch, print_label, rig_led, rocker, scroll_bar,
+    signal_lamp, silk_frame, silk_label, small_footswitch, stepper, type_into, type_on_tape,
+    value_knob, value_switch, Beat, Column, Pick, Picked, Row, Step, Typed, LEVEL_MIN_DB,
+    SCROLL_BAR_THICKNESS,
 };

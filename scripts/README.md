@@ -5,6 +5,9 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
 - `install.ps1` - Builds the VST3 bundles from this checkout and installs them on Windows (see Install)
 - `check.sh` - What CI runs, run before a push (see Testing); `quick` is the script modes, format and clippy
 - `make-art.py` - Makes the pedals' artwork in `crates/suite_common/assets/art/`
+- `make_badge.py` - Draws the Højte badge: `site/hojt.svg`, `site/favicon.svg` and, with `--png`, the social image,
+  the apple touch icon and `favicon-32.png` (headless Chrome), from Bebas Neue's outlines and the spacing rules
+  written at its top (needs fontTools); `make-icon.py` takes its geometry
 - `make-icon.py` - Makes the standalone amp's icon, `plugins/amp/assets/amp.ico`, from the badge's geometry, one
   drawing per size (16 to 256); `make-icon.py <out.ico>` also writes a PNG per size beside it, for looking
 - `screenshots.ps1` - Takes the page's screenshots (`site/img/`) of the standalone windows, on Windows
@@ -121,8 +124,16 @@ mode (`== cargo test --workspace --locked (expected about 11 min warm, about 30 
 numbers are constants at the top of `check.sh`.
 `check.sh` and `check.sh quick` always end with one last line on stdout, `CHECK DONE rc=<exit code>` (`rc=0` a pass,
 `rc=1` a failed step or a stop at the disk or target check; the exit code itself is unchanged), quiet or verbose, so a run
-started in the background and redirected to a file is waited on once with `until grep -q 'CHECK DONE' <file>`. `hook`,
+started in the background and redirected to a file is waited on with `scripts/wait-check.sh <file> [seconds]`: it polls
+for the line, prints the last 12 lines and exits 0 on `rc=0`, 1 on any other rc, 2 when it is still running after the limit
+(default 540 s, under the Bash tool's 10 minutes; it prints `STILL RUNNING: <step>` and is called again), 3 when the file
+does not exist (`scripts/test-wait-check.sh` tests it, a step of `check.sh` and CI). `hook`,
 `scope` and the one-line modes do not print it (`scripts/test-check-quiet.sh` holds this).
+`check.sh fmt` formats the workspace (`cargo fmt --all`) with the toolchain `ci.yml` pins; unlike `quick`, which only checks,
+it rewrites files, and `quick`'s failure hint points to it. `scripts/test-check-fmt.sh` tests it and is a step of `check.sh` and CI.
+`check.sh edit-hook` is the second PreToolUse hook (`.claude/settings.json`): it refuses a python, `cat >` or `tee` heredoc
+that rewrites a tracked file (exit 2, "use Edit or Write") and lets everything else, and its own errors, through;
+`scripts/test-edit-hook.sh` tests it and is a step of `check.sh` and CI.
 Measured in a cloud session (`time` around the run): `check.sh quick` takes about 35 s on a cold build cache and
 about 1 s warm. A full run takes about 30 minutes or more cold (re-measured from builder runs, 2026-11-24: a worktree's own
 `target/` is cold on its first run) and about 20 minutes when it works warm-ish, with the amp's optimised tests (674 s for
@@ -137,7 +148,10 @@ nih-plug fork"). `scripts/test-pin-nih-plug.sh` tests it on a copy and is a step
 A branch that changes only light paths (the page, markdown, `.claude/`, the licences and the issue forms, listed once in
 `scripts/light-paths.txt`, which the `changes` job of `ci.yml` reads too) gets from `scripts/check.sh` what CI gives it:
 `quick`, `scripts/page-check.sh links`, and `cargo test -p xtask` when a skill changed. `scripts/check.sh full` forces every
-step; `scripts/check.sh scope` prints `light`, `skills` or `full`. `scripts/test-check-light.sh` tests the choice on a
+step; `scripts/check.sh scope` prints `light`, `skills` or `full`. Rust files under `xtask/tests/` also give `skills`
+(listed in `scripts/xtask-test-paths.txt`, which only `check.sh` reads: CI's `Test` still runs in full for any `.rs` file,
+and `xtask/src/**` stays `full`). Every run's first line is `== Scope: <scope>`, and for `full` `because <first file that is
+neither light nor an xtask test>` (`scripts/check.sh scope-line` prints it). `scripts/test-check-light.sh` tests the choice on a
 temporary repo and checks that neither `ci.yml` nor `check.sh` holds a list of its own; it is a step of `check.sh` and CI.
 **The seed** (`scripts/seed-target.sh`, issue 466): a worktree's own `target/` is cold on a builder's first run. A cloud
 session's start hook therefore starts one detached build of the workspace in the main checkout (`target/`, which no

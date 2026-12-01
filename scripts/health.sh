@@ -7,7 +7,7 @@
 #                                and true peak of every render (ffmpeg), the number of tests.
 #                                Builds everything optimised, so minutes
 #
-#   REPO=owner/name   the repository (default FrankDrebin893/hojt-audio)
+#   REPO=owner/name   the repository (default FrankDrebin893/hojte-audio)
 #
 # What each number is, and the thresholds the Monday digest flags, are in scripts/README.md, Health.
 set -euo pipefail
@@ -15,7 +15,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-repo="${REPO:-FrankDrebin893/hojt-audio}"
+repo="${REPO:-FrankDrebin893/hojte-audio}"
 sound=0
 case "${1:-}" in
 "") ;;

@@ -65,6 +65,18 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - The pedals were matched for a guitar at -24 dBFS RMS (`PEDAL_DI_DB`), the amps' reference
   before #131. The compressor's Level at 5 is as loud as the pedal off (within 0.3 LU at that
   level); Sustain 10 adds at most 20 dB to what is quiet, hiss included
+- The drive's voicing (#481, `DriveVoicing`, `drive_voicing`): Soft is the pedal as it was, to the bit
+  (`fingerprint_report` before and after identical); Hard clips with a knee (`HardClipper` in `dsp/shaper.rs`,
+  `knee + width * u / sqrt(1 + u^2)` past the knee: straight with unit slope to the knee, smooth there, closed-form
+  integrals, second order antialiased like the soft one; its `process_pair` is the two samples one after the other, so
+  it is the same to the bit but no faster); Asymmetric is the soft clipper with limits well apart (0.35 up, 0.7
+  down). `DRIVE_VOICINGS` holds each one's shape and trim in dB across Drive, set by `drive_report` so a voicing is
+  as loud as Soft within 0.3 LU at every Drive (Soft's own is the old trim, in the Level; the others differ from it
+  by `voicing_gain`, exactly 1.0 for Soft). Each voicing has a clipper of its own with its limits fixed for good,
+  and a change of voicing crossfades the two clippers over the pedal's 10 ms fade, the trim gliding with it (a
+  change asked for during a fade waits for it): no click. A pedal that is off takes the voicing at once. On a slot
+  the voicing is More 1 (`slot<n>_m1`, the nearest of three positions, 0.0 Soft); the pedal's own is
+  `drive_voicing`; both are shown by the Drive's More plate (#481)
 - The fuzz has no Level knob: it is as loud as the pedal off for a guitar at `PEDAL_DI_DB`,
   within 0.3 LU at any Fuzz and Tone (within 1 LU held by a test). Everything that is
   not a harmonic is at least 80 dB under the note at any setting and rate (about -92 dB at

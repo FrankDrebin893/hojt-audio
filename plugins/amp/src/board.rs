@@ -16,19 +16,21 @@
 //! (`editor::Fit`). What lives in the window is only where the blocks are drawn while one is
 //! held or gliding to its place.
 
-use nih_plug_egui::egui::{vec2, Id, Painter, Pos2, Rect, Stroke, StrokeKind, Ui};
+use nih_plug_egui::egui::{vec2, Color32, Id, Painter, Pos2, Rect, Stroke, StrokeKind, Ui};
 use suite_common::ui::{self, theme, BENCH_MARGIN, PLUG_Y};
 
 use crate::bank::{self, Kept, Sheet};
-use crate::editor::{Jacks, Pedals, PEDAL_HEIGHT, PEDAL_TOP, PEDAL_WIDTH, STACK_HEIGHT, STACK_TOP};
+use crate::editor::{
+    Jacks, Pedals, LANE_CAB_GAP, LANE_CAB_WIDTH, LANE_HEAD_WIDTH, PEDAL_HEIGHT, PEDAL_TOP,
+    PEDAL_WIDTH, STACK_HEIGHT, STACK_TOP,
+};
 use crate::order::Zone;
 use crate::slots::{Block, Chain, EffectKind, StoredChain, MAX_AMPS, MAX_SLOTS};
 
-/// The two lanes (a head and its cabinet each) and the plate where they meet
-pub const STACK_WIDTH: f32 = 790.0;
-/// The space between two neighbours of the line. What it always was: the old row of thirteen
-/// pedals and the stack filled 3411 points with it (before the cabinets grew by 90: now 3501)
-pub const GAP: f32 = 27.0;
+/// The center divider gap on the floorboard between Pre-Amp and Post-Cab pedals
+pub const STACK_WIDTH: f32 = 64.0;
+/// The space between two neighbours of the floorboard
+pub const GAP: f32 = 20.0;
 
 // Share of its way to its place that a block making room goes in a second, were it to keep its speed
 const GLIDE_PER_SECOND: f32 = 18.0;
@@ -137,12 +139,6 @@ impl Line {
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests draw, and run on Linux alone
     pub(crate) fn pieces_for_test(&self) -> &[Piece] {
         &self.pieces
-    }
-
-    #[cfg(test)]
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests draw, and run on Linux alone
-    pub(crate) fn stack_for_test(&self) -> f32 {
-        self.places()[Piece::Stack.key()]
     }
 
     /// The left edge of the piece at each place of the line, from the left edge of the layer
@@ -311,9 +307,11 @@ struct Board {
 /// `scroll`); `pedals` draws each piece. `sheet` is the effects bank if it is open: the line
 /// opens it from a plus or a cross, and shows the place a card that is dragged out of it will
 /// land in
+#[allow(clippy::too_many_arguments)]
 pub fn board(
     ui: &mut Ui,
     window: Pos2,
+    visible_width: f32,
     pedals: &Pedals,
     chain: &StoredChain,
     sheet: &mut Option<Sheet>,
@@ -323,6 +321,10 @@ pub fn board(
     // Read every frame: a preset or the host may have changed it
     let current = chain.get();
     let line = Line::of_chain(&current);
+    let board_x_offset = ((visible_width - line.width()) / 2.0).max(0.0);
+    let board_window = window + vec2(board_x_offset - scroll, 0.0);
+    let center_x = window.x + visible_width / 2.0;
+
     let id = Id::new("board");
     let mut board: Board = ui.data(|data| data.get_temp(id)).unwrap_or(Board {
         held: None,
@@ -340,10 +342,10 @@ pub fn board(
     // A card from the bank is being dragged: the gap it would land in, if it is over the line
     // and not over the sheet it came from
     let card = sheet.as_ref().and_then(|sheet| sheet.drag);
-    let sheet_top = ui.max_rect().bottom() - bank::SHEET_HEIGHT - window.y;
+    let sheet_top = ui.max_rect().bottom() - bank::SHEET_HEIGHT - board_window.y;
     let target = card
         .filter(|card| card.pointer.y < sheet_top)
-        .and_then(|card| line.drop_target(card.kind, card.pointer.x + scroll));
+        .and_then(|card| line.drop_target(card.kind, card.pointer.x - board_x_offset + scroll));
 
     // The others stand where they would if the held piece were let go now, or where they make
     // room for the card
@@ -375,11 +377,18 @@ pub fn board(
         ui.ctx().request_repaint();
     }
 
-    // The stack first, so that a piece carried across it is in front of it. It keeps its
-    // size while it glides, so nothing of it is drawn anew
-    let jacks = pedals.stack(ui, window + vec2(board.lefts[Piece::Stack.key()], STACK_TOP));
+    // 1. Handcrafted dark-anodized & walnut floorboard deck centered below
+    paint_floorboard_deck(ui.painter(), board_window, &shown, &board.lefts);
 
-    // The held piece last, so it is above the others and the cables
+    // 2. Rear-routed orthogonal cables drawn BEFORE the credenza stack so vertical runs
+    //    to Amp 2 pass cleanly behind the Mix Console Bar and walnut shelf
+    let pre_jacks = pedals.stack_geometry(center_x, window.y + STACK_TOP);
+    rear_cables(ui.painter(), board_window, &shown, &board.lefts, pre_jacks);
+
+    // 3. Upper credenza stack (Amp Head(s), Cabinet(s), Walnut Shelf, Horizontal Mix Bar)
+    let jacks = pedals.stack(ui, center_x, window.y + STACK_TOP);
+
+    // 4. Floorboard pedals (held piece last so it floats above the others and the cables)
     let in_turn = shown
         .pieces
         .iter()
@@ -392,12 +401,14 @@ pub fn board(
     let mut changed = false;
     for piece in in_turn {
         if Some(piece) == held {
-            signal(ui.painter(), window, &shown, &board.lefts, held, jacks);
+            signal(ui.painter(), board_window, &shown, &board.lefts, held, jacks);
             cabled = true;
         }
         let left = board.lefts[piece.key()];
-        let mut rect =
-            Rect::from_min_size(window + vec2(left, PEDAL_TOP), vec2(piece.width(), PEDAL_HEIGHT));
+        let mut rect = Rect::from_min_size(
+            board_window + vec2(left, PEDAL_TOP),
+            vec2(piece.width(), PEDAL_HEIGHT),
+        );
         if Some(piece) == held {
             rect = ui::lifted(ui.painter(), rect);
         }
@@ -461,7 +472,7 @@ pub fn board(
             // Not over the gate and not out of the line
             let leftmost = BENCH_MARGIN + PEDAL_WIDTH + GAP;
             let rightmost = line.width() - BENCH_MARGIN - piece.width();
-            held.left = (pointer.x - window.x - held.grip).clamp(leftmost, rightmost);
+            held.left = (pointer.x - board_window.x - held.grip).clamp(leftmost, rightmost);
             board.lefts[piece.key()] = held.left;
         }
         if grip.drag_stopped() {
@@ -477,7 +488,7 @@ pub fn board(
         }
     }
     if !cabled {
-        signal(ui.painter(), window, &shown, &board.lefts, held, jacks);
+        signal(ui.painter(), board_window, &shown, &board.lefts, held, jacks);
     }
 
     // The pluses, over the couplers: the one in the gap the pointer is over, and the one in the
@@ -486,8 +497,8 @@ pub fn board(
         let origin = sheet.as_ref().map(|sheet| sheet.from);
         let pointer_over = |gap: &Gap| {
             let zone = Rect::from_min_max(
-                window + vec2(gap.left, PEDAL_TOP - 8.0),
-                window + vec2(gap.right, PEDAL_TOP + PEDAL_HEIGHT),
+                board_window + vec2(gap.left, PEDAL_TOP - 8.0),
+                board_window + vec2(gap.right, PEDAL_TOP + PEDAL_HEIGHT),
             );
             ui::pointer_over(ui, zone)
         };
@@ -505,7 +516,7 @@ pub fn board(
                 && ui::pointer_over(
                     ui,
                     Rect::from_center_size(
-                        window + vec2(gap.x, PEDAL_TOP + PLUG_Y),
+                        board_window + vec2(gap.x, PEDAL_TOP + PLUG_Y),
                         vec2(1.0, 1.0) * (2.0 * ui::PLUS_RADIUS + 8.0),
                     ),
                 );
@@ -517,22 +528,22 @@ pub fn board(
             // At the plug's height, or, while the bank stands over it, above the bank
             let plug = PEDAL_TOP + PLUG_Y;
             let lowest = if opened_here { sheet_top - 26.0 } else { plug };
-            let center = window + vec2(gap.x, plug.min(lowest));
+            let center = board_window + vec2(gap.x, plug.min(lowest));
             if !full {
-                let top = window.y + PEDAL_TOP - 4.0;
+                let top = board_window.y + PEDAL_TOP - 4.0;
                 ui::dashed_rule(
                     ui.painter(),
                     center.x,
                     top,
-                    window.y + PEDAL_TOP + PEDAL_HEIGHT + 4.0,
+                    board_window.y + PEDAL_TOP + PEDAL_HEIGHT + 4.0,
                     ui::BRASS.gamma_multiply(0.8),
                 );
             }
             let caption = if full { "All 16 slots in use" } else { "Add here" };
-            let caption_x = center.x.min(window.x + line.width() - 70.0);
+            let caption_x = center.x.min(board_window.x + line.width() - 70.0);
             ui::aside(
                 ui.painter(),
-                Pos2::new(caption_x, window.y + PEDAL_TOP - 20.0),
+                Pos2::new(caption_x, board_window.y + PEDAL_TOP - 20.0),
                 caption,
                 12.0,
             );
@@ -550,23 +561,21 @@ pub fn board(
         }
         board.plus = plus;
     }
-    // The plus under the amps, while the chain has fewer amp lanes than the engine has (two
-    // today, four with #269): it adds one. Amp 1 has no cross, and no lane has one yet, since
-    // taking an amp out waits for the same
+    // The plus over the amp shelf while fewer than MAX_AMPS are active
     if !changed && browsing && current.amps() < MAX_AMPS {
+        let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
         let stack = Rect::from_min_size(
-            window + vec2(board.lefts[Piece::Stack.key()], STACK_TOP),
-            vec2(STACK_WIDTH, STACK_HEIGHT),
+            Pos2::new(center_x - pair_w / 2.0, window.y + STACK_TOP),
+            vec2(pair_w, STACK_HEIGHT),
         );
         if ui::pointer_over(ui, stack) {
             let center = Pos2::new(stack.center().x - 80.0, stack.bottom() - 18.0);
-            // Printed in ink: it stands on the cream head of the second amp
             ui::center_label(
                 ui.painter(),
                 center + vec2(110.0, 0.0),
                 &format!("Add amp ({} of {MAX_AMPS})", current.amps() + 1),
                 15.0,
-                theme::INK,
+                theme::SILK,
             );
             if ui::plus_button(ui, center, ui::PLUS_RADIUS, "amp", true).clicked() {
                 let mut more = chain.get();
@@ -627,31 +636,147 @@ fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     ui::plus_button(ui, plus, SLOT_PLUS_RADIUS, &format!("slot-{zone:?}"), !full).clicked()
 }
 
-/// The signal from piece to piece of `shown`, where they are drawn now (`lefts`): a coupler
-/// between two pieces that stand side by side, a patch cable from the last piece in front
-/// of the amps into the head and one from the cabinet to the first piece behind it. The
-/// piece that is held has no couplers, but the cable to it goes where it is carried
+/// Paints the handcrafted dark-anodized & walnut floorboard enclosure below the pedals.
+fn paint_floorboard_deck(painter: &Painter, board_window: Pos2, shown: &Line, lefts: &[f32; KEYS]) {
+    let first = shown.pieces.first().copied().unwrap_or(Piece::Gate);
+    let last = shown.pieces.last().copied().unwrap_or(Piece::Stack);
+    let left = board_window.x + lefts[first.key()] - 22.0;
+    let right = board_window.x + lefts[last.key()] + last.width() + 22.0;
+    let top = board_window.y + PEDAL_TOP - 28.0;
+    let bottom = board_window.y + PEDAL_TOP + PEDAL_HEIGHT + 16.0;
+    let deck = Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, bottom));
+
+    // Drop shadow onto the wooden studio floor
+    painter.rect_filled(deck.translate(vec2(0.0, 12.0)), 10.0, Color32::from_black_alpha(185));
+    // Dark anodized aluminum deck
+    painter.rect_filled(deck, 10.0, Color32::from_rgb(20, 22, 25));
+    painter.rect_stroke(
+        deck,
+        10.0,
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 232, 200, 32)),
+        StrokeKind::Inside,
+    );
+    // Oiled-walnut side cheeks
+    let cheek_w = 7.0;
+    let walnut = Color32::from_rgb(73, 45, 27);
+    painter.rect_filled(
+        Rect::from_min_max(deck.min, Pos2::new(deck.left() + cheek_w, deck.bottom())),
+        4.0,
+        walnut,
+    );
+    painter.rect_filled(
+        Rect::from_min_max(Pos2::new(deck.right() - cheek_w, deck.top()), deck.max),
+        4.0,
+        walnut,
+    );
+
+    // Subtle brass divider between Pre-Amp and Post-Cab sections
+    let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH / 2.0;
+    painter.line_segment(
+        [Pos2::new(div_x, top + 20.0), Pos2::new(div_x, bottom - 16.0)],
+        Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(208, 173, 114, 95)),
+    );
+}
+
+fn draw_ortho_cable(painter: &Painter, points: &[Pos2]) {
+    let shadow: Vec<Pos2> = points.iter().map(|&p| p + vec2(0.0, 3.0)).collect();
+    painter.add(nih_plug_egui::egui::Shape::line(
+        shadow,
+        Stroke::new(7.0_f32, Color32::from_black_alpha(150)),
+    ));
+    painter
+        .add(nih_plug_egui::egui::Shape::line(points.to_vec(), Stroke::new(4.2_f32, theme::CABLE)));
+    let sheen: Vec<Pos2> = points.iter().map(|&p| p + vec2(0.0, -1.0)).collect();
+    painter.add(nih_plug_egui::egui::Shape::line(
+        sheen,
+        Stroke::new(1.1_f32, Color32::from_rgba_unmultiplied(225, 200, 160, 58)),
+    ));
+}
+
+/// Inter-tier orthogonal cables routed cleanly in two lanes behind the Mix Console Bar.
+fn rear_cables(
+    painter: &Painter,
+    board_window: Pos2,
+    shown: &Line,
+    lefts: &[f32; KEYS],
+    jacks: Jacks,
+) {
+    let plug_y = board_window.y + PEDAL_TOP + PLUG_Y;
+    let board_top = board_window.y + PEDAL_TOP - 28.0;
+    let ch_y = ((jacks.mix_bar.bottom() + board_top) * 0.5).round();
+    let in_ch_y = ch_y - 7.0;
+    let out_ch_y = ch_y + 9.0;
+
+    let before = shown.pieces[shown.stack - 1];
+    let pre_x = board_window.x + lefts[before.key()] + before.width();
+    let rise_x = pre_x + 14.0;
+    let turn1_x = jacks.inputs[0].x - 116.0;
+
+    draw_ortho_cable(
+        painter,
+        &[
+            Pos2::new(pre_x, plug_y),
+            Pos2::new(rise_x, plug_y),
+            Pos2::new(rise_x, in_ch_y),
+            Pos2::new(turn1_x, in_ch_y),
+            Pos2::new(turn1_x, jacks.inputs[0].y),
+            Pos2::new(jacks.inputs[0].x - 86.0, jacks.inputs[0].y),
+        ],
+    );
+
+    if jacks.lanes > 1 {
+        let turn2_x = jacks.inputs[1].x - 116.0;
+        let split = Pos2::new(rise_x, in_ch_y);
+        draw_ortho_cable(
+            painter,
+            &[
+                split,
+                Pos2::new(turn2_x, in_ch_y),
+                Pos2::new(turn2_x, jacks.inputs[1].y),
+                Pos2::new(jacks.inputs[1].x - 86.0, jacks.inputs[1].y),
+            ],
+        );
+        // Metallic splitter junction showing the parallel Y-split into Amp 1 and Amp 2
+        painter.circle_filled(split, 5.5, theme::CHROME_DARK);
+        painter.circle_filled(split, 3.5, theme::CHROME);
+    }
+
+    if let Some(&after) = shown.pieces.get(shown.stack + 1) {
+        let post_x = board_window.x + lefts[after.key()];
+        let drop_x = post_x - 14.0;
+        draw_ortho_cable(
+            painter,
+            &[
+                jacks.output,
+                Pos2::new(jacks.output.x, out_ch_y),
+                Pos2::new(drop_x, out_ch_y),
+                Pos2::new(drop_x, plug_y),
+                Pos2::new(post_x, plug_y),
+            ],
+        );
+    }
+}
+
+/// Foreground couplers between adjacent floorboard pedals and crisp 1/4" jack plugs.
 fn signal(
     painter: &Painter,
-    window: Pos2,
+    board_window: Pos2,
     shown: &Line,
     lefts: &[f32; KEYS],
     held: Option<Piece>,
     jacks: Jacks,
 ) {
-    let plug_y = window.y + PEDAL_TOP + PLUG_Y;
-    let left_of = |piece: Piece| window.x + lefts[piece.key()];
+    let plug_y = board_window.y + PEDAL_TOP + PLUG_Y;
+    let left_of = |piece: Piece| board_window.x + lefts[piece.key()];
     let right_of = |piece: Piece| left_of(piece) + piece.width();
     for pair in shown.pieces.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         if a == Piece::Stack || b == Piece::Stack || held == Some(a) || held == Some(b) {
             continue;
         }
-        // Not while one of them glides past: only once they stand side by side
         let (from, to) = (right_of(a), left_of(b));
         if (to - from - GAP).abs() < 1.0 {
             if matches!(a, Piece::Slot { .. }) || matches!(b, Piece::Slot { .. }) {
-                // A dashed place has no plug: the cable runs on under it
                 painter.line_segment(
                     [Pos2::new(from, plug_y), Pos2::new(to, plug_y)],
                     Stroke::new(4.0_f32, theme::CABLE),
@@ -661,10 +786,21 @@ fn signal(
             }
         }
     }
+
+    let plug = |at: Pos2| {
+        painter.circle_filled(at, 5.0, theme::CHROME);
+        painter.circle_stroke(at, 5.0, Stroke::new(1.5_f32, Color32::from_rgb(24, 26, 30)));
+    };
     let before = shown.pieces[shown.stack - 1];
-    ui::patch_cable(painter, jacks.input, Pos2::new(right_of(before), plug_y), 1.0);
+    plug(Pos2::new(right_of(before), plug_y));
+    for &inp in &jacks.inputs[..jacks.lanes] {
+        // Foreground entry from the amp's left edge into the IN jack socket
+        draw_ortho_cable(painter, &[Pos2::new(inp.x - 116.0, inp.y), inp]);
+        plug(inp);
+    }
     if let Some(&after) = shown.pieces.get(shown.stack + 1) {
-        ui::patch_cable(painter, jacks.output, Pos2::new(left_of(after), plug_y), -1.0);
+        plug(jacks.output);
+        plug(Pos2::new(left_of(after), plug_y));
     }
 }
 
@@ -725,10 +861,10 @@ mod tests {
 
     #[test]
     fn test_the_line_of_a_project_from_before_is_the_old_board_with_the_cabinets_grown() {
-        // The gate, the twelve pedals and the stack filled 3501 points (3411 before the cabinets grew by 90), a gap of 27 between each
+        // The gate, the twelve pedals, the center divider and the gaps fill 2684 points
         let line = default_line();
         assert_eq!(line.pieces.len(), 14);
-        assert_eq!(line.width(), 3501.0);
+        assert_eq!(line.width(), 2684.0);
         let lefts = line.places();
         assert_eq!(lefts[Piece::Gate.key()], BENCH_MARGIN);
         for pair in line.pieces.windows(2) {

@@ -4,7 +4,7 @@
 //! waits for the other, and the sound is the same whether anyone looks or not.
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use suite_common::ui::{lit_level_lamps, LEVEL_MIN_DB};
+use suite_common::ui::{lit_level_lamps, AmpActivity, LEVEL_MIN_DB};
 
 // How long the clip lamp stays lit after the output was last over the knee: long enough to
 // see a single peak
@@ -149,6 +149,10 @@ pub struct LampView {
     levels: [Ballistics; 2],
     shown_levels: [f32; 2],
     levels_shown_at: f64,
+    // Reactive amp/cabinet animation envelopes driven by the output peak
+    anim: AmpActivity,
+    anim_at: f64,
+    anim_shown_at: f64,
 }
 
 impl LampView {
@@ -163,6 +167,9 @@ impl LampView {
             levels: [Ballistics::new(), Ballistics::new()],
             shown_levels: [LEVEL_MIN_DB; 2],
             levels_shown_at: f64::NEG_INFINITY,
+            anim: AmpActivity::IDLE,
+            anim_at: f64::NEG_INFINITY,
+            anim_shown_at: f64::NEG_INFINITY,
         }
     }
 
@@ -189,7 +196,54 @@ impl LampView {
             self.levels_shown_at = now;
             changed = true;
         }
+
+        // Reactive amp/cabinet animation envelopes from the output peak
+        let dt = if self.anim_at.is_finite() { (now - self.anim_at).max(0.0) } else { 0.0 };
+        self.anim_at = now;
+        let peak = output.clamp(0.0, 1.0);
+        let was_active = self.anim.level > 0.0 || self.anim.punch > 0.0 || self.anim.thermal > 0.0;
+        if peak > self.anim.level {
+            self.anim.level = peak;
+        } else if dt > 0.0 {
+            self.anim.level *= (-dt as f32 * 6.0).exp();
+        }
+        if peak > self.anim.punch {
+            self.anim.punch = peak;
+        } else if dt > 0.0 {
+            self.anim.punch *= (-dt as f32 * 12.0).exp();
+        }
+        let target_thermal = (self.anim.level * 0.85 + self.anim.punch * 0.2).clamp(0.0, 1.0);
+        if target_thermal > self.anim.thermal {
+            self.anim.thermal += (target_thermal - self.anim.thermal) * (dt as f32 * 5.0).min(1.0);
+        } else if dt > 0.0 {
+            self.anim.thermal *= (-dt as f32 * 3.0).exp();
+        }
+        if self.anim.level < 0.005 {
+            self.anim.level = 0.0;
+        }
+        if self.anim.punch < 0.005 {
+            self.anim.punch = 0.0;
+        }
+        if self.anim.thermal < 0.005 {
+            self.anim.thermal = 0.0;
+        }
+        let is_active = self.anim.level > 0.0 || self.anim.punch > 0.0 || self.anim.thermal > 0.0;
+        if is_active {
+            self.anim.phase = (self.anim.phase + dt as f32 * 52.0) % std::f32::consts::TAU;
+        } else {
+            self.anim.phase = 0.0;
+        }
+        if (is_active || was_active) && now - self.anim_shown_at >= METER_REPAINT_S {
+            self.anim_shown_at = now;
+            changed = true;
+        }
+
         changed
+    }
+
+    /// Live audio-driven animation state for the amp head and cabinet
+    pub fn amp_activity(&self) -> AmpActivity {
+        self.anim
     }
 
     /// The levels of the input and the output in dBFS as of the last look that asked for
@@ -358,5 +412,24 @@ mod tests {
         let mut hold = ClipHold::new(41);
         assert!(!hold.lit(41, 0.0));
         assert!(hold.lit(42, 0.5));
+    }
+
+    #[test]
+    fn test_amp_activity_rises_on_signal_and_settles_to_idle_when_silent() {
+        let reading = LampReading::new();
+        let mut view = LampView::new(&reading);
+        assert_eq!(view.amp_activity(), AmpActivity::IDLE);
+
+        reading.note_peaks(0.2, 0.8);
+        assert!(view.look(&reading, true, 1.0));
+        let active = view.amp_activity();
+        assert!(active.level > 0.7 && active.punch > 0.7, "{active:?}");
+
+        // Let it decay with silence: settles back to exact IDLE and stops asking for repaints
+        for step in 1..=60 {
+            view.look(&reading, true, 1.0 + step as f64 * 0.04);
+        }
+        assert_eq!(view.amp_activity(), AmpActivity::IDLE);
+        assert!(!view.look(&reading, true, 4.0));
     }
 }

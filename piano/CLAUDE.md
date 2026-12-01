@@ -57,7 +57,7 @@ downloads with their own licenses, and the workflow fails if any are tracked und
 When adding or removing a NuGet package, update `THIRD-PARTY-NOTICES.txt`.
 
 ## Page
-The piano's page is `site/piano/` in the repository (https://hojte.net/hojt-audio/piano/),
+The piano's page is `site/piano/` in the repository (https://hojte.net/hojte-audio/piano/),
 published with the rest of `site/` by the Page workflow. It wears the site's shared look
 (`site/hojt.css`: the plugins' bench, silk and fonts) with the app's scarlet as its paint; its own
 parts are in `site/piano/styles.css`. Its screenshots in `site/piano/screenshots/` are the

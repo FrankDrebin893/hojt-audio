@@ -28,5 +28,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   about the length of the response after a short or built-in cabinet, two blocks after another
   long one. The cabinet before plays on meanwhile
 
+- A built-in cabinet is heard on the tuning bench with `amp_bench --speaker <id>` (to the bit as the chain plays
+  it, a test holds it), and `tools/amp_opt/optimize.py diagnose|run --speaker <id>` (`run` with `--mode cab`)
+  scores or tunes one; the case files are `bench/cases/speaker_*.json`. Against one reference render per family
+  the optimiser added low mids and lows and pulled the cabinets towards each other, so its results were not
+  applied: the cabinets' tightening of #521 is a small hand-set cut (resonance Q, and the filters between 150
+  and 650 Hz). Check a change with `speaker_report`: no pair of cabinets should come 1 dB closer on average
+- Whether recorded responses should ship as cabinets is evaluated in `docs/recorded-cabinets.md` (so far: ship none
+  yet, the shortlist is unheard)
 - The built-in cabinets are designed at 48 kHz and resampled for every other rate (within
   0.05 dB of each other from 60 Hz to 10 kHz). A rate is designed once and kept

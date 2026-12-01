@@ -27,7 +27,7 @@ this public repo, 60 requests an hour), from PowerShell with `Invoke-RestMethod`
 the JSON, or with `curl` and `jq`:
 
 ```powershell
-$api = 'https://api.github.com/repos/FrankDrebin893/hojt-audio'
+$api = 'https://api.github.com/repos/FrankDrebin893/hojte-audio'
 ```
 
 ## 1. Check that main is releasable
@@ -143,16 +143,16 @@ already have fetched it. The usual fix is a new commit and the next patch versio
 The piano page, `site/piano/index.html`, links the zip of one version by its tag (the
 `hero-download-btn` and `primary-zip-link` buttons, and any text naming the version). On a
 branch `release/piano-X.Y.Z`, change them to
-`https://github.com/FrankDrebin893/hojt-audio/releases/download/piano-vX.Y.Z/PianoMidiVisualizationApp-X.Y.Z-win-x64.zip`
+`https://github.com/FrankDrebin893/hojte-audio/releases/download/piano-vX.Y.Z/PianoMidiVisualizationApp-X.Y.Z-win-x64.zip`
 Until the first release here, the page's other release links still go to the old repository
 (`hojt-audio-piano-viz/releases` and `…/releases/latest`): point them at
-`https://github.com/FrankDrebin893/hojt-audio/releases?q=piano-v&expanded=true`. Then open a
+`https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&expanded=true`. Then open a
 pull request with auto-merge; the Page workflow publishes it when it merges. Also update the
 version in `piano/README.md` if it names one.
 
 ## 7. Report
 
 Give the user:
-- the release page, `https://github.com/FrankDrebin893/hojt-audio/releases/tag/piano-vX.Y.Z`
-- the page, `https://hojte.net/hojt-audio/piano/`, once the pull request of step 6 merged
+- the release page, `https://github.com/FrankDrebin893/hojte-audio/releases/tag/piano-vX.Y.Z`
+- the page, `https://hojte.net/hojte-audio/piano/`, once the pull request of step 6 merged
 - the version and a one-line summary of what's new since the last release

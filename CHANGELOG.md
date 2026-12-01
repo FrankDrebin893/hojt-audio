@@ -9,10 +9,14 @@ GitHub release.
 
 ### All plugins
 
+- The page and the source moved to https://hojte.net/hojte-audio/ and https://github.com/FrankDrebin893/hojte-audio. The old
+  addresses forward to the new ones, and the update check looks for releases at the new address
 - Renamed from HØJT to Højte Audio: the plugins are Højte DSP in the installer, its Start menu folder and
   shortcuts, the release notes, the README and the page. The name a DAW lists the plugins under (Hojt Audio), their
   names inside it and the `.vst3` and `.clap` file names are unchanged, so saved projects open as before and an
   update replaces the old install in place.
+- The badge spells Højte now: H Ø J T E in one row on the black plate, the Ø still a knob with its orange pointer. It is
+  printed in every plugin window, on the page's top bar and favicon, the social image and the programs' icons.
 
 ### Guitar Amp
 
@@ -20,6 +24,32 @@ GitHub release.
   LED, knobs and footswitch, in one row of twelve, with how many of it are in the chain under it
   (dimmed when it is not in the chain). The pedal you drag out of the bank is the same small copy.
   Clicking, dragging, the counts and Undo work as before.
+- Glow, Song, Crack and Spark have a small retune: a touch more top end and air, most on Crack and Song, and slightly
+  leaner low mids on Song, Crack and Spark. The Gain
+  dial clips as before, and each is as loud as before, within 1 LU
+- The built-in cabinets are a little tighter: less box between 200 and 450 Hz, and less boom under 150 Hz, on most of them. 1X15 DEEP and FULL RANGE are as they were. Each is as loud as before, within 1 LU. The amps' own
+  cabinets are unchanged
+- Rumble, Sharp and Edge are tighter under the preamp (a steeper low cut in front of the clipping) and have a small
+  retune with a touch more top end. Rumble has a little less under 100 Hz
+  and Edge a little more. Each is as loud as before, within 1 LU
+- Wood and Snap keep the notes of a chord further apart. For two held notes at the level a guitar is recorded at,
+  their preamps add next to nothing between them: Wood stays that way at every Gain, Snap up to Gain 5, above which
+  its power stage starts to round off, still much less than before. Wood's tone controls now sit in front of its
+  preamp, as Clear's do. Their tone moved a little: Snap is a touch brighter with less around 200 Hz, Wood's low
+  mids are slightly leaner. Both are as loud as before, within half a LU
+- The Drive pedal has a voicing, a host parameter "Drive Voicing" with three positions: Soft (the pedal as it was, and
+  the default, so no preset or project sounds different), Hard (a sharper knee and a firmer ceiling) and Asymmetric (the
+  two halves of the wave clip at different levels, for even harmonics). Each is as loud as Soft. The Drive pedal has a
+  More side now: a small icon of three dots at the foot of its face raises a plate with the voicing on it, three
+  buttons labelled Soft, Hard and Asym. A Drive dragged onto a slot of its own has the same plate and plays as the
+  original does. The voicing is also in the host's parameter list for automation; a preset keeps it, and a project
+  saved before opens on Soft. The other pedals show no icon and look as they did.
+- One amp or two is a choice on the amp's window now. An Amps icon at the top of the black plate (two small amp
+  heads, one or two lit) switches the second amp on and off. With one amp, which is what most presets are, the window shows
+  only that amp and its cabinet, centred, and no Blend; adding the second amp moves the first up to make room and
+  brings Blend back. The amp's own On switch on the second head is gone, since the icon is it. Nothing about the
+  sound changes, presets and projects open in the mode they were saved in, and the second amp's dials, cabinet and
+  Blend are as you left them when you switch it back on.
 - A MIDI footcontroller changes presets in the standalone amp. Pick the MIDI input in the Settings plate (the new
   MIDI input row, and MIDI channel, Omni to start with; also `--midi-input`), press Apply and the amp starts again
   listening to it. A program change `n` then loads preset `n` (counted from 0) of the bank showing, in the order the
@@ -39,6 +69,9 @@ GitHub release.
   Limits: the window must be open for a pedal to move a knob (the window paints only when asked), a program change
   needs a host that sends one (VST3 has none; CLAP rarely does), and the MIDI channel is always Omni in a DAW. A DAW
   can also map any CC to a knob without this, with its own parameter mapping.
+- Learning or forgetting a MIDI binding no longer costs the standalone settings. A settings file that cannot be read
+  (cut off, edited by hand) is left as it is and the bindings last until the window closes; saving the settings now
+  goes through a temporary file and a rename, so a write that is cut off cannot leave half a file.
 - The twelve amps have English names, so no name needs a Danish letter. Nothing else about them changed:
   a project, a preset or a saved setting from before opens with the same amp, and the sound is the same.
 
@@ -114,6 +147,10 @@ GitHub release.
 - The piano viz is now called Højte Piano (formerly Piano MIDI Visualization): in its window title and
   title bar, its README and its page. The downloads, the `piano-v` release names and the program's file name
   are unchanged.
+- A **Stage grand** voicing. Settings has a new **Voicing** row: Natural plays your soundbank as it is, Stage
+  grand shapes it like a stage piano's grand (less low-mid, more attack and air, a gentle compressor to even out
+  your playing). It sits on top of whichever `.sf2` or `.sfz` piano you have loaded, so no sound is added to the
+  app, and it is kept between launches. The metronome click is not voiced.
 
 ## 0.5.0
 

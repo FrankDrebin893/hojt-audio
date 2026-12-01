@@ -100,6 +100,8 @@ pub struct MiniStyle {
     pub paint: Color32,
     /// Painted under the controls, in darker tones of the paint and a little cream
     pub motif: Motif,
+    /// Optional pre-rendered photorealistic blank stompbox enclosure PNG sprite
+    pub artwork: Option<&'static [u8]>,
 }
 
 /// Draw the pedal and run `add_controls` on top of it.
@@ -165,16 +167,16 @@ pub fn strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
 }
 
 /// The height of a `slim_strip`'s rectangle: its face and the lower edge of the box
-pub const SLIM_STRIP_HEIGHT: f32 = 64.0;
+pub const SLIM_STRIP_HEIGHT: f32 = 82.0;
 const SLIM_RADIUS: f32 = 16.0;
 /// How far the jacks of a `slim_strip` stand in from the left and the right edge of its face, and
 /// down from its top
 pub const SLIM_JACK_X: f32 = 54.0;
-pub const SLIM_JACK_Y: f32 = 24.0;
+pub const SLIM_JACK_Y: f32 = 30.0;
 /// Where the caption of a jack of a `slim_strip` is, down from the jack
-const SLIM_JACK_CAPTION_DY: f32 = 20.0;
+const SLIM_JACK_CAPTION_DY: f32 = 24.0;
 const SLIM_LOGO_SIZE: f32 = 28.0;
-const SLIM_LOGO_WIDTH: f32 = SLIM_LOGO_SIZE * 2.87;
+const SLIM_LOGO_WIDTH: f32 = SLIM_LOGO_SIZE * super::widgets::BADGE_WIDTH;
 const SLIM_MODEL_WIDTH: f32 = 56.0;
 const SLIM_MODEL_GAP: f32 = 14.0;
 /// The gap between the logo of a `slim_strip` and the jack at the right end, and the model
@@ -243,21 +245,25 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     // wider or narrower never has a new one made
     raster::paint_box_wide(painter, rect, SLIM_RADIUS, EDGE_HEIGHT, style.paint);
     let top = Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT));
-    if let Some(art) = style.art {
+    if style.art == Some(super::artwork::AMP) {
+        super::artwork::paint_sprite(painter, rect, super::artwork::RACK_STRIP);
+    } else if let Some(art) = style.art {
         super::artwork::paint_art_wide(painter, top, SLIM_RADIUS, art);
     }
     let print = slim_print(top, style);
-    for (at, text) in print.jacks.into_iter().zip(style.jacks) {
-        jack_socket(painter, at);
-        spaced_text(
-            painter,
-            at + vec2(0.0, SLIM_JACK_CAPTION_DY),
-            Align2::CENTER_CENTER,
-            &text.to_uppercase(),
-            display(13.0),
-            SILK,
-            0.16,
-        );
+    if style.art != Some(super::artwork::AMP) {
+        for (at, text) in print.jacks.into_iter().zip(style.jacks) {
+            jack_socket(painter, at);
+            spaced_text(
+                painter,
+                at + vec2(0.0, SLIM_JACK_CAPTION_DY),
+                Align2::CENTER_CENTER,
+                &text.to_uppercase(),
+                display(13.0),
+                SILK,
+                0.16,
+            );
+        }
     }
     badge(painter, print.logo.right_bottom(), SLIM_LOGO_SIZE);
     spaced_text(
@@ -333,11 +339,17 @@ pub fn mini_pedal(ui: &Ui, rect: Rect, style: &MiniStyle) -> Rect {
 }
 
 fn titled_box(painter: &Painter, rect: Rect, style: &MiniStyle) -> Rect {
-    let top = painted_box(painter, rect, style.paint, MINI_CORNER_RADIUS);
-    // The print, then the art, go under the screws, the title and the controls
-    super::artwork::paint_art(painter, top, MINI_CORNER_RADIUS, super::artwork::MINI);
-    art::motif(painter, top, style.paint, style.motif);
-    screws(painter, top, MINI_SCREW_INSET, MINI_SCREW_SCALE);
+    let top = if let Some(art) = style.artwork {
+        super::artwork::paint_sprite(painter, rect, art);
+        Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT))
+    } else {
+        let top = painted_box(painter, rect, style.paint, MINI_CORNER_RADIUS);
+        // The print, then the art, go under the screws, the title and the controls
+        super::artwork::paint_art(painter, top, MINI_CORNER_RADIUS, super::artwork::MINI);
+        art::motif(painter, top, style.paint, style.motif);
+        screws(painter, top, MINI_SCREW_INSET, MINI_SCREW_SCALE);
+        top
+    };
     spaced_text(
         painter,
         Pos2::new(top.center().x, top.top() + MINI_TITLE_Y),
@@ -538,7 +550,8 @@ fn print(painter: &Painter, top: Rect, band: Option<(f32, Band)>, flow: Flow, st
         SILK,
         0.16,
     );
-    badge(painter, Pos2::new(top.right() - PRINT_INSET, print_bottom), 22.0);
+    // 20, not 22: the badge has a letter more, and at 22 it would run into a caption beside it
+    badge(painter, Pos2::new(top.right() - PRINT_INSET, print_bottom), 20.0);
 }
 
 /// Jack caption with an arrow for the signal direction, which `flow` says. The arrow sits

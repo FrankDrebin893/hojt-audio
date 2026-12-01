@@ -173,7 +173,7 @@ public class RequestTests
         var result = await UpdateCheck.FetchAsync(FakeHandler.Json(List), "1.0.0");
         Assert.True(result.Answered);
         Assert.Equal("piano-v1.2.0", result.Newer?.Tag);
-        Assert.Equal("https://github.com/FrankDrebin893/hojt-audio/releases/tag/piano-v1.2.0", result.Newer?.DownloadUrl);
+        Assert.Equal("https://github.com/FrankDrebin893/hojte-audio/releases/tag/piano-v1.2.0", result.Newer?.DownloadUrl);
     }
 
     [Fact]

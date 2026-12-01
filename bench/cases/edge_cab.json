@@ -1,0 +1,16 @@
+[
+  {
+    "name": "edge_cab_gain3",
+    "di": "bench/di/di_metal.wav",
+    "ref": "bench/ref/fx_metal.wav",
+    "cab_off": false,
+    "gain": 0.3
+  },
+  {
+    "name": "edge_cab_gain8",
+    "di": "bench/di/di_metal.wav",
+    "ref": "bench/ref/fx_metal.wav",
+    "cab_off": false,
+    "gain": 0.8
+  }
+]

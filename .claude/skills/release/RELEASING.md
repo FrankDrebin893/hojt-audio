@@ -1,6 +1,6 @@
 # Releasing
 
-The rules `/release` and `/page` follow. The page is https://hojte.net/hojt-audio/ and the downloads are GitHub releases.
+The rules `/release` and `/page` follow. The page is https://hojte.net/hojte-audio/ and the downloads are GitHub releases.
 The code is GPL-3.0-or-later, which the VST3 bindings require of a VST3 binary that is handed
 out; the Højte name and logo are kept out of it (`NOTICE.md`).
 
