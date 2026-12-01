@@ -84,13 +84,6 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: cargo test --workspace --locked
 
-      - name: Upload failed snapshots
-        if: failure() && runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: linux-snapshots
-          path: plugins/amp/tests/snapshots/*.new.png
-
       # Only the skills changed: the tests that read them (approval rules, release cycle)
       - uses: dtolnay/rust-toolchain@stable
         if: needs.changes.outputs.code != 'true' && needs.changes.outputs.skills == 'true' && runner.os == 'Linux'
