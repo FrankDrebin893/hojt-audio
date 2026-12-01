@@ -75,7 +75,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   by `voicing_gain`, exactly 1.0 for Soft). Each voicing has a clipper of its own with its limits fixed for good,
   and a change of voicing crossfades the two clippers over the pedal's 10 ms fade, the trim gliding with it (a
   change asked for during a fade waits for it): no click. A pedal that is off takes the voicing at once. On a slot
-  the voicing is Soft until the Drive's More side exists (#480, the wiring is #481's second milestone)
+  the voicing is More 1 (`slot<n>_m1`, the nearest of three positions, 0.0 Soft); the pedal's own is
+  `drive_voicing`; both are shown by the Drive's More plate (#481)
 - The fuzz has no Level knob: it is as loud as the pedal off for a guitar at `PEDAL_DI_DB`,
   within 0.3 LU at any Fuzz and Tone (within 1 LU held by a test). Everything that is
   not a harmonic is at least 80 dB under the note at any setting and rate (about -92 dB at

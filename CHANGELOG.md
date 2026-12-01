@@ -33,8 +33,11 @@ GitHub release.
   mids are slightly leaner. Both are as loud as before, within half a LU
 - The Drive pedal has a voicing, a host parameter "Drive Voicing" with three positions: Soft (the pedal as it was, and
   the default, so no preset or project sounds different), Hard (a sharper knee and a firmer ceiling) and Asymmetric (the
-  two halves of the wave clip at different levels, for even harmonics). Each is as loud as Soft. It has no control in
-  the window yet, so for now it is set from the host's parameter list or its automation; a preset keeps it.
+  two halves of the wave clip at different levels, for even harmonics). Each is as loud as Soft. The Drive pedal has a
+  More side now: a small icon of three dots at the foot of its face raises a plate with the voicing on it, three
+  buttons labelled Soft, Hard and Asym. A Drive dragged onto a slot of its own has the same plate and plays as the
+  original does. The voicing is also in the host's parameter list for automation; a preset keeps it, and a project
+  saved before opens on Soft. The other pedals show no icon and look as they did.
 - One amp or two is a choice on the amp's window now. An Amps icon at the top of the black plate (two small amp
   heads, one or two lit) switches the second amp on and off. With one amp, which is what most presets are, the window shows
   only that amp and its cabinet, centred, and no Blend; adding the second amp moves the first up to make room and

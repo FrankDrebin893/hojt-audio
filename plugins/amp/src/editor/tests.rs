@@ -4299,7 +4299,10 @@ fn list_drive_and_comp() -> ListedKinds {
             _ => "More",
         }
     }
-    MORE.with(|lists| lists.set(more::MoreLists { count, caption }));
+    fn steps(_: EffectKind, _: usize) -> &'static [&'static str] {
+        &[]
+    }
+    MORE.with(|lists| lists.set(more::MoreLists { count, caption, steps }));
     ListedKinds
 }
 
@@ -4344,7 +4347,7 @@ fn screen(harness: &Harness, at: Pos2) -> Pos2 {
 
 #[test]
 #[cfg(target_os = "linux")]
-fn test_a_pedal_with_no_more_list_has_no_icon() {
+fn test_a_pedal_with_no_more_list_has_no_icon_and_only_the_drive_has_one() {
     let params = GuitarAmpParams::default();
     params.chain.put(sixteen_blocks());
     let host = NoHost;
@@ -4353,12 +4356,14 @@ fn test_a_pedal_with_no_more_list_has_no_icon() {
     let chain = params.chain.get();
     assert_eq!(chain.blocks().len(), 16);
     for block in chain.blocks() {
-        assert!(pedal_top(&harness, block.slot).is_none(), "{:?} shows an icon", block.kind);
+        let has = block.kind == EffectKind::Drive;
+        assert_eq!(pedal_top(&harness, block.slot).is_some(), has, "{:?}", block.kind);
         assert!(harness.ctx.read_response(Id::new(("more-plate", block.slot))).is_none());
     }
 }
 
-// With a list the icon is on the pedal, but not on the one that stands on its own parameters
+// With a list the icon is on the pedal, on a slot's and on the one that stands on its own
+// parameters if it has some (the Drive's voicing; the test's Comp has none)
 #[test]
 #[cfg(target_os = "linux")]
 fn test_a_pedal_with_a_more_list_has_the_icon() {
@@ -4371,7 +4376,7 @@ fn test_a_pedal_with_a_more_list_has_the_icon() {
     let setter = ParamSetter::new(&host);
     let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
     for block in blocks {
-        let wanted = !Chain::is_home(block);
+        let wanted = !Chain::is_home(block) || block.kind == EffectKind::Drive;
         assert_eq!(pedal_top(&harness, block.slot).is_some(), wanted, "{block:?}");
     }
 }
@@ -4582,4 +4587,76 @@ fn test_a_miniature_with_a_more_list_looks_as_it_did() {
     });
     harness.run_ok();
     harness.snapshot("more_miniature");
+}
+
+// The Drive's voicing end to end, with the lists the plugin ships: the icon on the pedal on its own
+// parameters and on one on a slot of its own, a plate of three positions that set the pedal's
+// `drive_voicing` or the slot's More 1 to the same normalized values, and the chosen one lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_drives_more_plate_sets_its_voicing_on_the_pedal_and_on_a_slot() {
+    use crate::drive::DriveVoicing;
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    let own = chain
+        .blocks()
+        .iter()
+        .find(|&&block| block.kind == EffectKind::Drive && Chain::is_home(block))
+        .unwrap()
+        .slot;
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive).turned(own);
+    harness.run_ok();
+    let voicing = params.drive_voicing.as_ptr();
+    let more_1 = params.more_of_slot(drive as usize).m1.as_ptr();
+    for (slot, ptr) in [(own, voicing), (drive, more_1)] {
+        let top = pedal_top(&harness, slot).unwrap();
+        for (index, wanted) in [(1, 0.5), (2, 1.0), (0, 0.0)] {
+            host.set.lock().unwrap().clear();
+            click(&mut harness, top + more::step_button(index, 3));
+            let set = host.set.lock().unwrap().clone();
+            assert_eq!(set, vec![(ptr, wanted)], "slot {slot}, position {index}");
+        }
+    }
+    // The same normalized value is the same voicing on both
+    assert_eq!(params.drive_voicing.preview_plain(0.5), DriveVoicing::Hard);
+}
+
+// The buttons of a row stand on the plate, clear of each other, the labels under them on it too
+#[test]
+fn test_the_positions_of_a_row_stand_on_the_plate() {
+    let plate = more::plate_rect(Pos2::ZERO);
+    for count in 2..=more::MORE_STEPS_MAX {
+        let places: Vec<Vec2> = (0..count).map(|index| more::step_button(index, count)).collect();
+        for place in &places {
+            assert!(plate.contains(Pos2::ZERO + *place + vec2(-20.0, 0.0)));
+            assert!(plate.contains(Pos2::ZERO + *place + vec2(20.0, 30.0)), "the label");
+        }
+        for pair in places.windows(2) {
+            assert!(pair[1].x - pair[0].x >= 48.0, "{count}: buttons too close");
+        }
+        for (index, step) in (0..count).enumerate() {
+            let value = more::step_value(step, count);
+            assert_eq!(more::step_of(value, count), index);
+        }
+    }
+}
+
+// The Drive's More view as shipped: Voicing over Soft, Hard and Asym, the chosen one (Soft, from before) lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_drives_more_view_shows_its_three_positions() {
+    let params = GuitarAmpParams::default();
+    let (chain, drive, _) = two_of_each();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(drive);
+    harness.run_ok();
+    harness.snapshot("more_drive_voicing");
 }
