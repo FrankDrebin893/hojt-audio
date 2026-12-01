@@ -80,6 +80,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: needs.changes.outputs.code == 'true'
 
+      - name: Generate missing 3 snapshots
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        env:
+          UPDATE_SNAPSHOTS: "1"
+        run: cargo test -p amp --lib --locked -- test_sixteen_blocks_and_both_amps_look_as_they_did test_sixteen_blocks_scroll_in_the_smallest_window test_the_narrowest_strip_with_and_without_the_no_audio_lamp_looks_as_it_did
+
+      - name: Upload 3 snapshots
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-snapshots-3
+          path: |
+            plugins/amp/tests/snapshots/line_two_amps_scrolled.png
+            plugins/amp/tests/snapshots/line_scrolled_end.png
+            plugins/amp/tests/snapshots/line_small_audio.png
+
       - name: Test
         if: needs.changes.outputs.code == 'true'
         run: cargo test --workspace --locked
