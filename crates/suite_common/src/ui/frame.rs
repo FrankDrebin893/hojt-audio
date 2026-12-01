@@ -167,14 +167,14 @@ pub fn strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
 }
 
 /// The height of a `slim_strip`'s rectangle: its face and the lower edge of the box
-pub const SLIM_STRIP_HEIGHT: f32 = 64.0;
+pub const SLIM_STRIP_HEIGHT: f32 = 82.0;
 const SLIM_RADIUS: f32 = 16.0;
 /// How far the jacks of a `slim_strip` stand in from the left and the right edge of its face, and
 /// down from its top
 pub const SLIM_JACK_X: f32 = 54.0;
-pub const SLIM_JACK_Y: f32 = 24.0;
+pub const SLIM_JACK_Y: f32 = 30.0;
 /// Where the caption of a jack of a `slim_strip` is, down from the jack
-const SLIM_JACK_CAPTION_DY: f32 = 20.0;
+const SLIM_JACK_CAPTION_DY: f32 = 24.0;
 const SLIM_LOGO_SIZE: f32 = 28.0;
 const SLIM_LOGO_WIDTH: f32 = SLIM_LOGO_SIZE * super::widgets::BADGE_WIDTH;
 const SLIM_MODEL_WIDTH: f32 = 56.0;
@@ -247,6 +247,25 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     let top = Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT));
     if style.art == Some(super::artwork::AMP) {
         super::artwork::paint_sprite(painter, rect, super::artwork::RACK_STRIP);
+        // Oiled-walnut studio side cheeks on the 1U rack strip
+        let cheek_w = 14.0;
+        let walnut_dark = Color32::from_rgb(45, 27, 16);
+        let walnut_light = Color32::from_rgb(78, 48, 29);
+        let rim = Color32::from_rgba_unmultiplied(255, 220, 180, 32);
+        let left_cheek = Rect::from_min_max(top.min, Pos2::new(top.left() + cheek_w, top.bottom()));
+        let right_cheek = Rect::from_min_max(Pos2::new(top.right() - cheek_w, top.top()), top.max);
+        painter.rect_filled(left_cheek, 0.0, walnut_dark);
+        painter.rect_filled(left_cheek.shrink2(vec2(2.0, 0.0)), 0.0, walnut_light);
+        painter.line_segment(
+            [left_cheek.right_top(), left_cheek.right_bottom()],
+            Stroke::new(1.0_f32, rim),
+        );
+        painter.rect_filled(right_cheek, 0.0, walnut_dark);
+        painter.rect_filled(right_cheek.shrink2(vec2(2.0, 0.0)), 0.0, walnut_light);
+        painter.line_segment(
+            [right_cheek.left_top(), right_cheek.left_bottom()],
+            Stroke::new(1.0_f32, rim),
+        );
     } else if let Some(art) = style.art {
         super::artwork::paint_art_wide(painter, top, SLIM_RADIUS, art);
     }

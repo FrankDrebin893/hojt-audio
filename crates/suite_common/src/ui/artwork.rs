@@ -81,9 +81,10 @@ pub const CAB_2X12_CHIME: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12
 pub const CAB_FULL_RANGE: &[u8] = include_bytes!("../../assets/art/cabs/cab_full_range.png");
 pub const CAB_FILE_CAB: &[u8] = include_bytes!("../../assets/art/cabs/cab_file_cab.png");
 
-/// Photorealistic studio UI plates (center mix plate and top rack strip)
+/// Photorealistic studio UI plates (center mix plate, top rack strip, and studio wall)
 pub const MIX_PLATE: &[u8] = include_bytes!("../../assets/art/ui/mix_plate.png");
 pub const RACK_STRIP: &[u8] = include_bytes!("../../assets/art/ui/rack_strip.png");
+pub const STUDIO_WALL: &[u8] = include_bytes!("../../assets/art/ui/studio_wall.png");
 
 struct Picture {
     width: usize,

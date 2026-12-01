@@ -417,6 +417,99 @@ pub fn crossfader<P: Param>(
     cap
 }
 
+/// Horizontal crossfader: a horizontal slot `length` points long from `left` (the middle of the
+/// slot's left end), ticks above and below, and a chrome cap that slides left to right.
+pub fn crossfader_horizontal<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    left: Pos2,
+    length: f32,
+    print: Color32,
+) -> Rect {
+    let id = Id::new(("crossfader_h", param.name()));
+    let normalized = param.unmodulated_normalized_value();
+    let cap_size = vec2(FADER_CAP_SIZE.y, FADER_CAP_SIZE.x);
+    let slot = Rect::from_min_size(
+        Pos2::new(left.x, left.y - FADER_SLOT_WIDTH / 2.0),
+        vec2(length, FADER_SLOT_WIDTH),
+    );
+    let at = |position: f32| left.x + length * position;
+    let touch = Rect::from_min_max(
+        Pos2::new(left.x - cap_size.x / 2.0, left.y - cap_size.y / 2.0 - 2.0),
+        Pos2::new(left.x + length + cap_size.x / 2.0, left.y + cap_size.y / 2.0 + 2.0),
+    );
+    let response = ui.interact(touch, id, Sense::click_and_drag());
+    if response.drag_started() {
+        setter.begin_set_parameter(param);
+        let grabbed =
+            response.interact_pointer_pos().map_or(0.0, |pointer| pointer.x - at(normalized));
+        let held = if grabbed.abs() <= cap_size.x / 2.0 { grabbed } else { 0.0 };
+        ui.data_mut(|data| data.insert_temp(id, (held, normalized)));
+    }
+    if response.dragged() {
+        let fine = ui.input(|input| input.modifiers.shift);
+        let (held, position) = ui.data_mut(|data| *data.get_temp_mut_or(id, (0.0, normalized)));
+        let position = if fine {
+            position + response.drag_delta().x / length * FINE_DRAG_FACTOR
+        } else if let Some(pointer) = response.interact_pointer_pos() {
+            (pointer.x - held - left.x) / length
+        } else {
+            position
+        };
+        let position = position.clamp(0.0, 1.0);
+        ui.data_mut(|data| data.insert_temp(id, (held, position)));
+        setter.set_parameter_normalized(param, position);
+    }
+    if response.drag_stopped() {
+        setter.end_set_parameter(param);
+    }
+    if response.double_clicked() {
+        setter.begin_set_parameter(param);
+        setter.set_parameter_normalized(param, param.default_normalized_value());
+        setter.end_set_parameter(param);
+    }
+
+    let painter = ui.painter();
+    painter.rect_filled(slot, 4.0, Color32::from_rgb(8, 8, 8));
+    painter.rect_stroke(slot, 4.0, Stroke::new(1.0_f32, CHROME_DARK), StrokeKind::Outside);
+    for tick in 0..=FADER_TICKS {
+        let x = at(tick as f32 / FADER_TICKS as f32);
+        let long = tick % (FADER_TICKS / 2) == 0;
+        let reach = if long { 10.0 } else { 5.0 };
+        for side in [-1.0, 1.0] {
+            painter.line_segment(
+                [
+                    Pos2::new(x, left.y + side * FADER_TICK_GAP),
+                    Pos2::new(x, left.y + side * (FADER_TICK_GAP + reach)),
+                ],
+                Stroke::new(1.5_f32, print),
+            );
+        }
+    }
+    let x = at(normalized);
+    let cap = Rect::from_center_size(Pos2::new(x, left.y), cap_size);
+    painter.rect_filled(cap.translate(vec2(1.0, 3.0)), 3.0, Color32::from_black_alpha(120));
+    painter.rect_filled(cap, 3.0, CHROME);
+    painter.rect_filled(
+        Rect::from_min_max(cap.min, Pos2::new(cap.right(), left.y)).shrink2(vec2(1.0, 1.0)),
+        3.0,
+        CHROME_LIGHT,
+    );
+    painter.rect_stroke(cap, 3.0, Stroke::new(1.0_f32, CHROME_DARK), StrokeKind::Inside);
+    for grip in [-4.0, 4.0] {
+        painter.line_segment(
+            [Pos2::new(x + grip, cap.top() + 5.0), Pos2::new(x + grip, cap.bottom() - 5.0)],
+            Stroke::new(1.0_f32, CHROME_DARK),
+        );
+    }
+    painter.line_segment(
+        [Pos2::new(x, cap.top() + 3.0), Pos2::new(x, cap.bottom() - 3.0)],
+        Stroke::new(2.0_f32, INK),
+    );
+    cap
+}
+
 // A rocker's slot, its cap (a ribbed treadle, wider than a fader's) and its ticks
 const ROCKER_SLOT_WIDTH: f32 = 16.0;
 const ROCKER_CAP_SIZE: Vec2 = vec2(64.0, 34.0);

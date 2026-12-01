@@ -276,7 +276,9 @@ pub(crate) fn show(
             // Let go over the sheet it came from, it goes back
             if window.y + pointer.y < risen_top && !full {
                 let line = crate::board::Line::of_chain(&chain);
-                if let Some(gap) = line.drop_target(kind, pointer.x + scroll) {
+                // A line narrower than the window is centred in it
+                let centred = ((visible - line.width()) / 2.0).max(0.0);
+                if let Some(gap) = line.drop_target(kind, pointer.x - centred + scroll) {
                     if pedals.put_in(kind, gap.zone, gap.place).is_some() {
                         sheet.from = (gap.zone, gap.place + 1);
                         sheet.kept = None;
