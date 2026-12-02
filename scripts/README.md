@@ -115,6 +115,11 @@ that are missing. A hook (`.claude/settings.json`) runs `scripts/check.sh quick`
 `check.sh notes` (part of `quick` and a step of CI's lint job) holds that every `plugins/amp/notes/*.md` is linked from
 the amp's router, `plugins/amp/CLAUDE.md`, and every `notes/` link there exists (`scripts/test-check-notes.sh` tests its
 failures on copies and is a step of `check.sh` and CI).
+`check.sh quick` also runs the page's two Node checks (a step of CI's lint job too, skipped with a line where Node is
+missing): `scripts/check-guitar-chords.js` (every fingering of the Guitar Chord Atlas, read from
+`site/resources/guitar-chords/data.js`) and `scripts/check-progressions.js` (the theory of the Chord Progressions tool,
+`site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, mood presets, the share link, and an atlas
+shape for every chord in all 12 keys).
 Every tracked `scripts/*.sh` must be mode 100755 in git's index (`check.sh modes`, part of `quick` and a step of
 CI's lint job): make a new one so with `git update-index --chmod=+x scripts/<name>.sh`. `check.sh` prints
 `== <command>` as each step starts, so a session waiting on it reads the output file with one `tail` and does not

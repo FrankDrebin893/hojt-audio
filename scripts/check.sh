@@ -183,6 +183,17 @@ script_modes() {
 
 # The amp's router (plugins/amp/CLAUDE.md) and its topic files (plugins/amp/notes/*.md, issue 370): every
 # topic file is named in the router, and every `notes/<name>.md` the router names is there.
+# The page's data checks (plain Node, no packages): the guitar chord atlas's fingerings and the chord
+# progressions tool's theory (issue 533). Skipped, with a line saying so, where Node is not installed.
+site_data() {
+    if ! command -v node > /dev/null; then
+        echo "== Node is not installed: skipping scripts/check-guitar-chords.js and scripts/check-progressions.js"
+        return 0
+    fi
+    step node scripts/check-guitar-chords.js
+    step node scripts/check-progressions.js
+}
+
 amp_notes() {
     local dir="${AMP_NOTES_DIR:-plugins/amp}" bad=0 f name router
     router="$dir/CLAUDE.md" # AMP_NOTES_DIR: a copy, for scripts/test-check-notes.sh
@@ -219,6 +230,7 @@ quick() {
     check_linux_packages
     script_modes
     amp_notes
+    site_data
     tc="$(lint_toolchain)"
     # $tc is `+1.100.0` or empty, so it stays unquoted
     # shellcheck disable=SC2086

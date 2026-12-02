@@ -191,6 +191,13 @@ jobs:
       - name: Amp notes
         run: bash scripts/check.sh notes
 
+      # Plain Node on the runner, no packages, so it runs for every change, code or not
+      - name: Guitar chord atlas data
+        run: node scripts/check-guitar-chords.js
+
+      - name: Chord progressions theory
+        run: node scripts/check-progressions.js
+
       - name: Format
         if: needs.changes.outputs.code == 'true'
         run: cargo fmt --all --check
