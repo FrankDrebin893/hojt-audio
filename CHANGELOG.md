@@ -5,6 +5,16 @@ GitHub release.
 
 ## Unreleased
 
+### Resources
+
+- Chord Progressions, a third tool on the Resources shelf: pick a key and a mode (Major, Minor, Dorian or Mixolydian), tap
+  chords into a row of up to 16 bars and move, repeat or remove each one, hold a chord for one to four bars, and see which
+  chords usually come next, tagged tonic, subdominant or dominant. Five moods (Bright, Sad, Tense, Dreamy, Driving) put a
+  stock progression on the row and reorder that list; they are presets, not analysis. Every bar and the chord under the
+  pointer show their guitar shape from the Guitar Chord Atlas, with a link to its card there. Tempo, bars per chord and the
+  row are in the address, so a copied link opens the same row. It runs in the browser and sends nothing anywhere; it only
+  remembers your last key, mode and tempo in that browser. It has no sound yet
+
 ### Guitar Amp
 
 - The EQ pedal has a Low cut and a High cut on its More side (the dots left of the footswitch). Each is a dial that is

@@ -59,6 +59,10 @@
   if (state.fam !== 'all' && !FAMILIES.some(function (f) { return f.id === state.fam; })) state.fam = 'all';
   if (['fingers', 'intervals', 'notes'].indexOf(state.show) === -1) state.show = 'fingers';
   if (state.voicings !== 'essential') state.voicings = 'all';
+  // A link from the Chord Progressions page, #c=<root pitch class>.<chord type>: that chord's
+  // card, for this visit only (nothing is saved)
+  var want = chordFromHash(location.hash);
+  if (want) { state.root = want.root; state.fam = want.fam; }
 
   // ---------- controls ----------
   var ROOT_LABELS = ['C', ['C♯', 'D♭'], 'D', 'E♭', 'E', 'F', ['F♯', 'G♭'], 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -128,6 +132,7 @@
         });
         var card = document.createElement('article');
         card.className = 'card';
+        card.id = 'chord-' + t.id;
         var h3 = document.createElement('h3');
         h3.textContent = sp.rootName + (t.sym ? ' ' + t.sym : '');
         card.appendChild(h3);
@@ -166,4 +171,8 @@
   }
   syncControls();
   render();
+  if (want) {
+    var target = document.getElementById('chord-' + want.type);
+    if (target) target.scrollIntoView();
+  }
 })();

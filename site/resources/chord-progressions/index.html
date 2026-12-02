@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord Progressions: build a row of chords with the guitar shapes</title>
+<meta name="description" content="Pick a key and a mode, tap chords into a row of up to 16 bars, see what usually comes next and the guitar shape of every chord, and share the row as a link. Free, from Højte.">
+<meta property="og:title" content="Chord Progressions">
+<meta property="og:description" content="Build a row of chords in any key, see what usually comes next, read the guitar shapes and share it as a link.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
+<meta name="theme-color" content="#121110">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../hojt.css">
+<link rel="stylesheet" href="../resources.css">
+<link rel="stylesheet" href="../guitar-chords/atlas.css">
+<link rel="stylesheet" href="progressions.css">
+</head>
+<body>
+
+<header class="site-bar">
+  <div class="wrap">
+    <a class="home" href="../../"><img src="../../hojt.svg" width="66" height="34" alt="Højte, home"></a>
+    <nav aria-label="Products">
+      <a class="dsp" href="../../dsp/">Højte DSP</a>
+      <a class="piano" href="../../piano/">Højte Piano</a>
+      <a class="resources" href="../" aria-current="page">Resources</a>
+      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio/tree/main/site/resources">Source</a>
+    </nav>
+  </div>
+</header>
+
+<div class="tool-top">
+  <div class="wrap">
+    <p class="crumb"><a href="../">Resources</a></p>
+    <div class="titlerow">
+      <h1>Chord Progressions<small>Guitar, standard tuning</small></h1>
+    </div>
+  </div>
+</div>
+
+<main class="wrap bench">
+
+  <section class="setup" aria-label="Key, mode and mood">
+    <div class="line" role="group" aria-label="Key">
+      <span class="label">Key</span>
+      <div class="tabs" id="keys"></div>
+    </div>
+    <div class="line" role="group" aria-label="Mode">
+      <span class="label">Mode</span>
+      <div class="tabs" id="modes"></div>
+    </div>
+    <div class="line" role="group" aria-label="Mood">
+      <span class="label">Mood</span>
+      <div class="tabs" id="moods"></div>
+      <span class="hint">Presets, not analysis</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="row-h">
+    <h2 class="hl" id="row-h">Your row in <span id="keyname"></span> <span class="label" id="count"></span></h2>
+    <ol class="seq" id="row" aria-label="The row of bars"></ol>
+  </section>
+
+  <section aria-labelledby="add-h">
+    <h2 class="hl" id="add-h">Add a chord</h2>
+    <div class="addgrid">
+      <div>
+        <div class="palette" id="palette" role="group" aria-label="Chords of the key"></div>
+        <p class="hint" id="full" hidden>The row is full at 16 bars. Remove a chord or use fewer bars per chord to add more.</p>
+        <p class="lead" id="nextLead"></p>
+        <ul class="next" id="next" aria-label="Chords that usually follow"></ul>
+        <p class="hint tonic-note">Tonic means a chord that feels like home. The table counts the first chord of the key and also the third and sixth, which share two notes with it.</p>
+        <p class="hint">The list is a hand-written table of what often follows what, not a rule. The moods are fixed
+          presets: one puts its own four chords on the row and moves the chords it uses to the front of the list.</p>
+      </div>
+      <div class="preview" id="preview" aria-live="off"></div>
+    </div>
+  </section>
+
+  <section class="deck" aria-labelledby="deck-h">
+    <h2 class="hl" id="deck-h">Tempo, length and link</h2>
+    <div class="deckbody">
+      <div class="lcd"><b id="tempoOut"></b><span id="perOut"></span></div>
+      <div class="field">
+        <span class="label" id="tempo-l">Tempo</span>
+        <div class="tape-slider" id="tempo" role="slider" tabindex="0" aria-labelledby="tempo-l"><span class="track"></span><span class="thumb"></span></div>
+      </div>
+      <div class="field" role="group" aria-label="Bars per chord">
+        <span class="label">Bars per chord</span>
+        <div class="tabs" id="per"></div>
+      </div>
+      <div class="field">
+        <span class="label">Share</span>
+        <div class="tabs"><button class="tab" type="button" id="copy"><i class="led on"></i><span>Copy link</span></button><span class="hint" id="copyNote" role="status"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="about">Pick a key and a mode, then tap chords to build a row of up to 16 bars: each chord can be moved,
+    repeated or removed, and held for one to four bars. The seven chords of the key are the keys under the row,
+    named by numeral and by letter. The lit ones are those that usually follow the last chord, and the list says
+    which part of the key each belongs to: tonic, subdominant or dominant. Every chord shows the shape the Guitar
+    Chord Atlas gives it, with a link to its card there. The row, key, mode, tempo and bars per chord are in the
+    address of the page, so a copied link opens the same row; nothing is sent anywhere. Your last key, mode and tempo are remembered in this browser only.</p>
+</main>
+
+<footer class="bottom">
+  <div class="wrap">
+    <nav aria-label="Project">
+      <a href="../">All resources</a>
+      <a href="../guitar-chords/">Guitar Chord Atlas</a>
+      <a href="../piano-chords/">Piano Chord Atlas</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem</a>
+    </nav>
+    <p>© 2026 Rasmus Højte. Part of <a href="https://github.com/FrankDrebin893/hojte-audio">Højte</a>;
+      the name Højte and its logo are not part of any licence:
+      <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
+  </div>
+</footer>
+
+<script src="theory.js"></script>
+<script src="../guitar-chords/data.js"></script>
+<script src="../guitar-chords/diagram.js"></script>
+<script src="progressions.js"></script>
+</body>
+</html>

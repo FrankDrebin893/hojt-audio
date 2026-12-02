@@ -295,3 +295,14 @@ function degreesOf(type) {
   if (type.opt) d = d.concat(type.opt.split(' ').map(function (l) { var p = parseDeg(l); p.optional = true; return p; }));
   return d;
 }
+
+// A link from the Chord Progressions page, #c=<root pitch class>.<chord type>: which chord's card
+// to open, or null for anything that is not a chord of the atlas.
+function chordFromHash(hash) {
+  var m = /^#c=(\d+)\.([^&]+)$/.exec(hash || '');
+  if (!m || +m[1] > 11) return null;
+  var id;
+  try { id = decodeURIComponent(m[2]); } catch (e) { return null; }
+  var t = TYPES.filter(function (x) { return x.id === id; })[0];
+  return t ? { root: +m[1], type: t.id, fam: t.fam } : null;
+}
