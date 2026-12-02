@@ -13,7 +13,13 @@ GitHub release.
   stock progression on the row and reorder that list; they are presets, not analysis. Every bar and the chord under the
   pointer show their guitar shape from the Guitar Chord Atlas, with a link to its card there. Tempo, bars per chord and the
   row are in the address, so a copied link opens the same row. It runs in the browser and sends nothing anywhere; it only
-  remembers your last key, mode and tempo in that browser. It has no sound yet
+  remembers your last key, mode and tempo, and whether the click and the loop are on, in that browser.
+- Chord Progressions plays: a footswitch Play button loops the row at the chosen tempo, each chord a strum of its atlas shape,
+  with a click you can switch off and a Loop switch. The bar that sounds is lit. Changing the row or the tempo while it plays
+  restarts it from the first bar. It starts only when you press it, and says what to check if the browser keeps the sound
+  muted. Two downloads, WAV (one pass of the loop with a short tail, 44.1 kHz, 16 bit, mono) and MIDI (the same notes, with the
+  tempo and the exact length of the row), both made in the browser and both without the click. A short note says how to
+  play along through the amp's looper (the amp has no audio import)
 
 ### Guitar Amp
 

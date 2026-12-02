@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chord Progressions: build a row of chords with the guitar shapes</title>
-<meta name="description" content="Pick a key and a mode, tap chords into a row of up to 16 bars, see what usually comes next and the guitar shape of every chord, and share the row as a link. Free, from Højte.">
+<meta name="description" content="Pick a key and a mode, tap chords into a row of up to 16 bars, see what usually comes next and the guitar shape of every chord, hear it as a loop, download it as WAV or MIDI and share the row as a link. Free, from Højte.">
 <meta property="og:title" content="Chord Progressions">
-<meta property="og:description" content="Build a row of chords in any key, see what usually comes next, read the guitar shapes and share it as a link.">
+<meta property="og:description" content="Build a row of chords in any key, see what usually comes next, read the guitar shapes, play it as a loop and save it as WAV or MIDI.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
 <meta name="theme-color" content="#121110">
@@ -81,9 +81,13 @@
   </section>
 
   <section class="deck" aria-labelledby="deck-h">
-    <h2 class="hl" id="deck-h">Tempo, length and link</h2>
+    <h2 class="hl" id="deck-h">Play, tempo and files</h2>
+    <div class="face">
+      <button type="button" class="fs" id="play" aria-pressed="false" aria-label="Play the row"></button>
+      <div class="lcd"><b id="tempoOut"></b><span id="perOut"></span><span id="where" aria-hidden="true">&nbsp;</span></div>
+      <p class="hint" id="playNote" role="status"></p>
+    </div>
     <div class="deckbody">
-      <div class="lcd"><b id="tempoOut"></b><span id="perOut"></span></div>
       <div class="field">
         <span class="label" id="tempo-l">Tempo</span>
         <div class="tape-slider" id="tempo" role="slider" tabindex="0" aria-labelledby="tempo-l"><span class="track"></span><span class="thumb"></span></div>
@@ -92,11 +96,33 @@
         <span class="label">Bars per chord</span>
         <div class="tabs" id="per"></div>
       </div>
+      <div class="field" role="group" aria-label="Playback">
+        <span class="label">Playback</span>
+        <div class="tabs"><button class="tab" type="button" id="clickTab"></button><button class="tab" type="button" id="loopTab"></button></div>
+      </div>
+    </div>
+    <div class="deckbody files">
       <div class="field">
         <span class="label">Share</span>
         <div class="tabs"><button class="tab" type="button" id="copy"><i class="led on"></i><span>Copy link</span></button><span class="hint" id="copyNote" role="status"></span></div>
       </div>
+      <div class="field">
+        <span class="label">Download one pass of the loop</span>
+        <div class="tabs"><button class="tab" type="button" id="wav"><i class="led on"></i><span>WAV</span></button><button class="tab" type="button" id="mid"><i class="led on"></i><span>MIDI</span></button><span class="hint" id="fileNote" role="status"></span></div>
+      </div>
     </div>
+  </section>
+
+  <section class="amp" aria-labelledby="amp-h">
+    <h2 class="hl" id="amp-h">Take it to the amp</h2>
+    <ol class="steps">
+      <li>Put on headphones, so only your guitar reaches the amp's input, and press Play here.</li>
+      <li>In the Guitar Amp, set the metronome to the tempo above. On the looper pick the Bars that match your row (1, 2, 4 or 8, or Free for other lengths), and a Count-in if you want one.</li>
+      <li>Play along through the amp and press Record on the looper on the first bar of the row.</li>
+    </ol>
+    <p class="hint">The amp has no audio import, so the loop here is a guide to play over, not something the looper plays back.
+      The WAV is the loop played once with a short tail, the MIDI file the same notes with the tempo and the length of the row,
+      both without the click, for a DAW.</p>
   </section>
 
   <p class="about">Pick a key and a mode, then tap chords to build a row of up to 16 bars: each chord can be moved,
@@ -104,7 +130,7 @@
     named by numeral and by letter. The lit ones are those that usually follow the last chord, and the list says
     which part of the key each belongs to: tonic, subdominant or dominant. Every chord shows the shape the Guitar
     Chord Atlas gives it, with a link to its card there. The row, key, mode, tempo and bars per chord are in the
-    address of the page, so a copied link opens the same row; nothing is sent anywhere. Your last key, mode and tempo are remembered in this browser only.</p>
+    address of the page, so a copied link opens the same row; nothing is sent anywhere. Play sounds each chord as a strum of its shape, made in your browser the moment you press it; the WAV and MIDI files are made there too. Your last key, mode and tempo, and whether the click and the loop are on, are remembered in this browser only.</p>
 </main>
 
 <footer class="bottom">
@@ -124,6 +150,7 @@
 <script src="theory.js"></script>
 <script src="../guitar-chords/data.js"></script>
 <script src="../guitar-chords/diagram.js"></script>
+<script src="audio.js"></script>
 <script src="progressions.js"></script>
 </body>
 </html>

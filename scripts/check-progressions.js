@@ -3,7 +3,8 @@
 // against the Guitar Chord Atlas data (site/resources/guitar-chords/data.js): every key and mode
 // gives seven diatonic chords made of notes of the scale, the next-chord table names chords of
 // its mode and has every function, the mood presets stay inside their mode and the row limit,
-// the share fragment round-trips and a broken one falls back, and every chord the page can name
+// the share fragment round-trips and a broken one falls back, the MIDI file matches known bytes, the WAV header and the
+// look-ahead scheduling (audio.js) hold, and every chord the page can name
 // has a guitar shape in the chosen key. Exits non-zero and says which one fails.
 //   node scripts/check-progressions.js
 'use strict';
@@ -116,5 +117,107 @@ T.MODES.forEach((mode) => {
   check(T.decodeShare('k=A&m=maj&b=1&p=' + new Array(16).join('I,') + 'I').row.length === 16, 'share: a row of exactly the limit is refused');
 })();
 
+// ---------- sound and files (chord-progressions/audio.js) ----------
+const P = require(path.join(site, 'chord-progressions', 'audio.js'));
+const hex = (bytes) => Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+// The tuning the voices use is the atlas's: every open string agrees with OPEN_PC.
+(function () {
+  const open = new Function(fs.readFileSync(path.join(site, 'guitar-chords', 'data.js'), 'utf8') + '\nreturn OPEN_PC;')();
+  check(P.OPEN_MIDI.length === 6 && P.OPEN_MIDI.every((m, i) => m % 12 === open[i]), 'audio: open-string pitches differ from the atlas OPEN_PC');
+})();
+
+// MIDI: a known row, byte for byte. Two chords of one bar at 120 BPM (a bar is 1920 ticks, the
+// strum offset of 25 ms is 24 ticks): A and high E open, then low E fret 3 and D open.
+(function () {
+  const shapes = [{ frets: [null, 0, null, null, null, 1] }, { frets: [3, null, 0, null, null, null] }];
+  const expected = [
+    '4d 54 68 64 00 00 00 06 00 00 00 01 01 e0',
+    '4d 54 72 6b 00 00 00 47',
+    '00 ff 03 0b 50 72 6f 67 72 65 73 73 69 6f 6e',
+    '00 ff 51 03 07 a1 20', '00 ff 58 04 04 02 18 08', '00 c0 19',
+    '00 90 2d 5a', '18 90 41 5a',
+    '8e 68 80 2d 40', '00 80 41 40', '00 90 2b 5a', '18 90 32 5a',
+    '8e 68 80 2b 40', '00 80 32 40', '00 ff 2f 00'
+  ].join(' ');
+  check(hex(P.midiFile(P.plan(shapes, 1, 120))) === expected, 'midi: bytes for the known row differ:\n' + hex(P.midiFile(P.plan(shapes, 1, 120))) + '\n' + expected);
+  // the same row held two bars each at 90 BPM: the end of track is exactly four bars after the start
+  const m = P.midiFile(P.plan(shapes, 2, 90));
+  check(hex(m.slice(-3)) === 'ff 2f 00', 'midi: no end of track');
+  check(hex(m.slice(0, 14)) === '4d 54 68 64 00 00 00 06 00 00 00 01 01 e0', 'midi: header differs at 90 BPM');
+  check(hex(m.slice(37, 44)) === '00 ff 51 03 0a 2c 2b', 'midi: 90 BPM is not 666667 microseconds a quarter note: ' + hex(m.slice(37, 44)));
+  check(P.vlq(0).join() === '0' && P.vlq(127).join() === '127' && P.vlq(128).join() === '129,0' && P.vlq(1896).join() === '142,104', 'midi: variable length numbers are wrong');
+})();
+
+// MIDI: every row the page can make has a track whose length field is its real length, and whose
+// notes balance (each on has its off).
+(function () {
+  for (const mode of T.MODES) for (const per of [1, 2, 3, 4]) {
+    const row = T.moodRow(mode.id, 'sad').slice(0, Math.floor(16 / per));
+    const cs = T.diatonic(9, mode.id);
+    const shapes = row.map((d) => { const l = A.shapesFor(cs[d - 1].typeId, cs[d - 1].rootPc, false); return l[l.length - 1].open ? l[l.length - 1] : l[0]; });
+    const m = P.midiFile(P.plan(shapes, per, 100));
+    const len = (m[18] << 24) | (m[19] << 16) | (m[20] << 8) | m[21];
+    check(m.length === 22 + len, 'midi: ' + mode.id + ' x' + per + ': track length field is wrong');
+    check(m[m.length - 3] === 0xff && m[m.length - 2] === 0x2f && m[m.length - 1] === 0, 'midi: ' + mode.id + ' x' + per + ': does not end with an end of track');
+    const p = P.plan(shapes, per, 100);
+    check(p.notes.length > 0 && p.notes.every((n) => n.midi >= 40 && n.midi <= 64 + 24), 'audio: ' + mode.id + ' x' + per + ': a note is outside the guitar');
+    check(near(p.seconds, row.length * per * 4 * 60 / 100), 'audio: ' + mode.id + ' x' + per + ': the loop length is not bars x 4 beats');
+  }
+})();
+
+// WAV: the header (RIFF, 16 bit mono, lengths) and the samples of a short render
+(function () {
+  const w = P.encodeWav([0, 1, -1, 0.5, 2, -2], 44100);
+  check(w.length === 44 + 12, 'wav: length is not header plus two bytes a sample');
+  check(String.fromCharCode(...w.slice(0, 4)) === 'RIFF' && String.fromCharCode(...w.slice(8, 16)) === 'WAVEfmt ' && String.fromCharCode(...w.slice(36, 40)) === 'data', 'wav: chunk names are wrong');
+  const dv = new DataView(w.buffer);
+  check(dv.getUint32(4, true) === w.length - 8, 'wav: RIFF size is not the file length minus 8');
+  check(dv.getUint32(16, true) === 16 && dv.getUint16(20, true) === 1 && dv.getUint16(22, true) === 1, 'wav: not PCM mono');
+  check(dv.getUint32(24, true) === 44100 && dv.getUint32(28, true) === 88200 && dv.getUint16(32, true) === 2 && dv.getUint16(34, true) === 16, 'wav: rate, byte rate, block align or 16 bit is wrong');
+  check(dv.getUint32(40, true) === 12, 'wav: data size is wrong');
+  check([0, 1, 2, 3, 4, 5].map((i) => dv.getInt16(44 + i * 2, true)).join() === '0,32767,-32768,16384,32767,-32768', 'wav: samples are not scaled and clipped to 16 bit');
+  const p = P.plan([{ frets: [0, 0, 0, 0, 0, 0] }], 1, 120);
+  check(P.wavFrames(p) === Math.ceil((2 + P.TAIL_S) * 44100), 'wav: one pass at 120 BPM plus the tail is not 2.5 seconds of frames');
+  check(P.fileName('Fs', 'min', 133, 'wav') === 'chord-progression-Fs-min-133bpm.wav', 'audio: file name');
+})();
+
+// Scheduling arithmetic: two minutes of a 4 bar loop at 97 BPM, the scheduler waking every 25 ms
+// but up to 40 ms late (a busy page), looking 100 ms ahead. Every event is handed over exactly
+// once, at its exact time, and the last click sits on the beat grid: nothing drifts.
+(function () {
+  const shapes = [{ frets: [null, 0, 2, 2, 1, 0] }, { frets: [1, 3, 3, 2, 1, 1] }];
+  const p = P.plan(shapes, 2, 97), start = 0.08;
+  let from = start, now = 0, seed = 7;
+  const got = [];
+  while (now < 120) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    now += P.TICK_MS / 1000 + (seed % 41) / 1000;
+    const to = now + P.LOOKAHEAD_S;
+    if (to <= from) continue;
+    P.windowEvents(p, start, from, to).forEach((e) => got.push(e));
+    from = to;
+  }
+  const passes = Math.floor((from - start) / p.seconds);
+  const want = [];
+  for (let n = 0; n <= passes + 1; n++) for (const kind of ['note', 'click']) for (const ev of (kind === 'note' ? p.notes : p.clicks)) {
+    const time = start + n * p.seconds + ev.t;
+    if (time < from) want.push(time);
+  }
+  check(got.length === want.length && got.length > 0, 'schedule: ' + got.length + ' events handed over, ' + want.length + ' expected');
+  check(got.every((e) => e.time >= start && e.time < from), 'schedule: an event outside the window');
+  const clicks = got.filter((e) => e.kind === 'click'), beat = 60 / 97;
+  clicks.sort((a, b) => a.time - b.time);
+  check(clicks.every((e, i) => near(e.time, start + i * beat)), 'schedule: a click is off the beat grid (drift)');
+  check(clicks.length > 190, 'schedule: fewer clicks than two minutes at 97 BPM hold');
+  check(clicks.filter((e) => e.ev.accent).length === Math.ceil(clicks.length / 4), 'schedule: the accent is not on every fourth click');
+  check(P.windowEvents(p, start, start, start + 1000, 1).filter((e) => e.kind === 'click').length === 16, 'schedule: one pass of 4 bars is not 16 clicks');
+  check(P.windowEvents(p, 0, 0, 1e9, 1).every((e) => e.pass === 0), 'schedule: a single pass runs twice');
+  const pos = P.position(p, 2 * 4 * 60 / 97 + 0.01, true);
+  check(pos && pos.chord === 1 && pos.bar === 2 && pos.beat === 0, 'schedule: position after two bars is not the second chord');
+  check(P.position(p, p.seconds + 1, false) === null && P.position(p, -1, true) === null, 'schedule: position outside a single pass is not null');
+})();
+
 if (errors.length) { console.error(errors.join('\n')); console.error(errors.length + ' problem(s)'); process.exit(1); }
-console.log('chord progressions: ' + checks + ' checks (4 modes x 12 keys x 7 chords, 5 moods, the share link), all fine');
+console.log('chord progressions: ' + checks + ' checks (4 modes x 12 keys x 7 chords, 5 moods, the share link, the MIDI and WAV files, the scheduling), all fine');

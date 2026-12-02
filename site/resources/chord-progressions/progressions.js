@@ -256,6 +256,96 @@
     return b;
   });
 
+  // ---------- play, click, loop ----------
+  var playBtn = document.getElementById('play'), playNote = document.getElementById('playNote'), whereEl = document.getElementById('where');
+  var clickTab = document.getElementById('clickTab'), loopTab = document.getElementById('loopTab');
+  var clickOn = load('cp-click', '1') !== '0', loopOn = load('cp-loop', '1') !== '0';
+  [[clickTab, 'Click'], [loopTab, 'Loop']].forEach(function (p) {
+    p[0].appendChild(el('i', 'led'));
+    p[0].appendChild(el('span', '', p[1]));
+  });
+  clickTab.addEventListener('click', function () { clickOn = !clickOn; save('cp-click', clickOn ? '1' : '0'); update(); });
+  loopTab.addEventListener('click', function () { loopOn = !loopOn; save('cp-loop', loopOn ? '1' : '0'); update(); });
+
+  function shapes() { var cs = chords(); return state.row.map(function (d) { return shapeOf(cs[d - 1]); }); }
+  function currentPlan() { return ProgAudio.plan(shapes(), state.perChord, state.tempo); }
+  var engine = ProgAudio.makeEngine({
+    getPlan: currentPlan,
+    clickOn: function () { return clickOn; },
+    loopOn: function () { return loopOn; },
+    onStop: function () { setPlaying(false); },
+    onSuspended: function () {
+      playNote.textContent = 'No sound? Your browser is holding the audio back. On an iPhone, check that the silent switch is off and the volume is up, then press Play again.';
+    }
+  });
+  var playingSig = '';
+  function sig() { return [state.keyPc, state.modeId, state.tempo, state.perChord, state.row.join(',')].join('|'); }
+  var raf = 0;
+  function frame() {
+    var pos = engine.position();
+    markNow(pos ? pos.chord : -1);
+    whereEl.textContent = pos ? 'Bar ' + (pos.bar + 1) + ' of ' + state.row.length * state.perChord + ', beat ' + (pos.beat + 1) : '\u00a0';
+    raf = engine.isPlaying() ? requestAnimationFrame(frame) : 0;
+  }
+  function markNow(i) {
+    var cells = rowEl.children;
+    for (var k = 0; k < cells.length; k++) cells[k].classList.toggle('now', k === i);
+  }
+  function setPlaying(on) {
+    playBtn.setAttribute('aria-pressed', String(on));
+    playBtn.setAttribute('aria-label', on ? 'Stop' : 'Play the row');
+    if (!on) { markNow(-1); whereEl.textContent = '\u00a0'; }
+  }
+  playBtn.addEventListener('click', function () {
+    if (engine.isPlaying()) { engine.stop(); setPlaying(false); return; }
+    if (!state.row.length) return;
+    playNote.textContent = '';
+    playingSig = sig();
+    engine.play();
+    setPlaying(true);
+    if (!raf) raf = requestAnimationFrame(frame);
+  });
+  var replanTimer = 0;
+  function playbackChanged() {
+    if (!engine.isPlaying()) return;
+    if (!state.row.length) { engine.stop(); setPlaying(false); return; }
+    if (sig() === playingSig) return;
+    playingSig = sig();
+    clearTimeout(replanTimer);
+    replanTimer = setTimeout(function () { engine.replan(); }, 120);
+  }
+
+  // ---------- the files ----------
+  var fileNote = document.getElementById('fileNote'), wavBtn = document.getElementById('wav'), midBtn = document.getElementById('mid');
+  function download(name, bytes, type) {
+    var url = URL.createObjectURL(new Blob([bytes], { type: type }));
+    var a = el('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function fname(ext) { return ProgAudio.fileName(Theory.KEYS[state.keyPc].token, state.modeId, state.tempo, ext); }
+  midBtn.addEventListener('click', function () {
+    if (!state.row.length) return;
+    download(fname('mid'), ProgAudio.midiFile(currentPlan()), 'audio/midi');
+    fileNote.textContent = 'MIDI saved: the guitar at ' + state.tempo + ' BPM, ' + state.row.length * state.perChord + ' bars';
+  });
+  wavBtn.addEventListener('click', function () {
+    if (!state.row.length) return;
+    fileNote.textContent = 'Rendering the WAV';
+    wavBtn.disabled = true;
+    var name = fname('wav');
+    ProgAudio.renderWav(currentPlan()).then(function (bytes) {
+      download(name, bytes, 'audio/wav');
+      fileNote.textContent = 'WAV saved: one pass of ' + state.row.length * state.perChord + ' bars and a short tail';
+    }, function () {
+      fileNote.textContent = 'This browser cannot render the WAV. The MIDI file works.';
+    }).then(function () { wavBtn.disabled = !state.row.length; });
+  });
+
   // ---------- the share link ----------
   var copyBtn = document.getElementById('copy'), copyNote = document.getElementById('copyNote');
   function fragment() { return Theory.encodeShare(state); }
@@ -295,12 +385,23 @@
     var full = !canAdd();
     document.getElementById('full').hidden = !full;
     drawRow();
+    if (engine.isPlaying()) { var ps = engine.position(); markNow(ps ? ps.chord : -1); }
     drawPreview();
     var pct = (state.tempo - Theory.MIN_TEMPO) / (Theory.MAX_TEMPO - Theory.MIN_TEMPO) * 100;
     thumb.style.left = pct + '%';
     slider.style.setProperty('--pos', pct + '%');
     slider.setAttribute('aria-valuenow', state.tempo);
     slider.setAttribute('aria-valuetext', state.tempo + ' beats per minute');
+    var has = state.row.length > 0;
+    playBtn.disabled = !has && !engine.isPlaying();
+    wavBtn.disabled = !has;
+    midBtn.disabled = !has;
+    setOn(clickTab, clickOn);
+    setOn(loopTab, loopOn);
+    if (!has) playNote.textContent = 'Add a chord to the row, then Play.';
+    else if (playNote.textContent === 'Add a chord to the row, then Play.') playNote.textContent = '';
+    fileNote.textContent = '';
+    playbackChanged();
     tempoOut.textContent = state.tempo + ' BPM';
     document.getElementById('perOut').textContent = state.perChord + (state.perChord === 1 ? ' bar' : ' bars') + ' per chord';
     try { history.replaceState(null, '', '#' + fragment()); } catch (e) { /* file:// in some browsers */ }
