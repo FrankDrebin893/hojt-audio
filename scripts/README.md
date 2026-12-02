@@ -119,7 +119,8 @@ failures on copies and is a step of `check.sh` and CI).
 unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guitar Chord Atlas, read from
 `site/resources/guitar-chords/data.js`) and `scripts/check-progressions.js` (the theory of the Chord Progressions tool,
 `site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, mood presets, the share link, and an atlas
-shape for every chord in all 12 keys).
+shape for every chord in all 12 keys; and `chord-progressions/audio.js`: the MIDI file byte for byte for a known row, the WAV header
+and samples, and the look-ahead scheduling over two minutes with late wake-ups, which must hand over every event once on the beat grid).
 Every tracked `scripts/*.sh` must be mode 100755 in git's index (`check.sh modes`, part of `quick` and a step of
 CI's lint job): make a new one so with `git update-index --chmod=+x scripts/<name>.sh`. `check.sh` prints
 `== <command>` as each step starts, so a session waiting on it reads the output file with one `tail` and does not
