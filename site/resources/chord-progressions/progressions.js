@@ -316,6 +316,7 @@
   }
 
   // ---------- the files ----------
+  var fileSig = '';
   var fileNote = document.getElementById('fileNote'), wavBtn = document.getElementById('wav'), midBtn = document.getElementById('mid');
   function download(name, bytes, type) {
     var url = URL.createObjectURL(new Blob([bytes], { type: type }));
@@ -400,7 +401,7 @@
     setOn(loopTab, loopOn);
     if (!has) playNote.textContent = 'Add a chord to the row, then Play.';
     else if (playNote.textContent === 'Add a chord to the row, then Play.') playNote.textContent = '';
-    fileNote.textContent = '';
+    if (sig() !== fileSig) { fileNote.textContent = ''; fileSig = sig(); }
     playbackChanged();
     tempoOut.textContent = state.tempo + ' BPM';
     document.getElementById('perOut').textContent = state.perChord + (state.perChord === 1 ? ' bar' : ' bars') + ' per chord';
