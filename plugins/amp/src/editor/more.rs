@@ -67,7 +67,7 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
 }
 
 /// The pedal's own parameter that a More knob of the plate stands for, where the pedal has one
-/// that is a knob (the Drive's voicing is a row of positions and has none): it is what the knob
+/// that is a knob (the Drive's and the Fuzz's voicing are rows of positions and have none): it is what the knob
 /// of a pedal's own slot turns, and what a slot's knob reads its value as (`Off`, 0.0 to 10.0)
 fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<&FloatParam> {
     match (kind, index) {
@@ -222,7 +222,7 @@ impl Pedals<'_> {
     /// list gets nothing. `face` is the pedal's top face
     ///
     /// The controls are the parameters of `GuitarAmpParams::more_params_of`: the slot's More
-    /// values, or on a pedal's own slot the pedal's own (the Drive's voicing). A knob is drawn
+    /// values, or on a pedal's own slot the pedal's own (the Drive's or the Fuzz's voicing). A knob is drawn
     /// for a slot's value only; a pedal's own is a row of positions
     pub(super) fn more_layer(&self, ui: &mut Ui, src: Src, block: Block, face: Rect) {
         // A slot has all its More values, whatever the kind says it uses (a test lists more);

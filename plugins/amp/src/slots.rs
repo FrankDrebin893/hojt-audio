@@ -779,9 +779,9 @@ impl PersistentField<'_, Vec<String>> for LegacyOrder {
     }
 }
 
-// The parameters of a pedal's More side that are the pedal's own (#481): the Drive's voicing, as
-// its normalized positions 0, 0.5 and 1.0 that a slot's `slot<n>_m1` holds as 0.0, 0.5 and 1.0,
-// and the EQ's two cuts (#482), plain 0.0 to 1.0 dials like a slot's More 1 and 2.
+// The parameters of a pedal's More side that are the pedal's own (#481, #483): the Drive's and the
+// Fuzz's voicing, as their normalized positions 0, 0.5 and 1.0 that a slot's `slot<n>_m1` holds
+// as 0.0, 0.5 and 1.0, and the EQ's two cuts (#482), plain 0.0 to 1.0 dials like a slot's More 1 and 2.
 // Every kind that has `more:` in the table names them here, in the order of its More list
 fn pedal_more(params: &GuitarAmpParams, kind: EffectKind) -> Vec<ParamPtr> {
     match kind {
@@ -1581,8 +1581,8 @@ mod tests {
 
     /// A kind without a More list plays the same whatever its More values are, so a duplicate with
     /// More values set plays as the pedal's own, to the bit, and a chain with every More value
-    /// at its default is the chain from before. The Drive's voicing (#481) and the EQ's two cuts
-    /// (#482) are the lists so far
+    /// at its default is the chain from before. The Drive's and the Fuzz's voicing (#481, #483) and
+    /// the EQ's two cuts (#482) are the lists so far
     #[test]
     fn test_more_values_play_as_the_default_for_every_kind_that_has_no_more_list() {
         let params = GuitarAmpParams::default();
