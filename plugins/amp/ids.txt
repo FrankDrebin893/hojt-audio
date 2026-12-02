@@ -48,6 +48,7 @@ param flanger_rate
 param fuzz_fuzz
 param fuzz_on
 param fuzz_tone
+param fuzz_voicing
 param gain
 param gate_on
 param gate_release

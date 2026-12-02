@@ -949,7 +949,7 @@ fn whole_board(amp: Amp) -> AmpSettings {
 }
 
 fn fuzz_on(fuzz: f32, tone: f32) -> FuzzSettings {
-    FuzzSettings { on: true, fuzz, tone }
+    FuzzSettings { on: true, fuzz, tone, voicing: crate::fuzz::FuzzVoicing::Smooth }
 }
 
 #[test]
@@ -7186,6 +7186,47 @@ fn test_a_slot_drives_voicing_plays_as_the_pedals_own_to_the_bit_on_each_side() 
     for zone in 0..per {
         assert!(heard[zone].1 != heard[per + zone].1, "Hard plays as Soft");
         assert!(heard[per + zone].1 != heard[2 * per + zone].1, "Asymmetric plays as Hard");
+    }
+}
+
+/// The Fuzz's voicing (#483) read from a slot's More 1 plays as the pedal's own `fuzz_voicing`
+/// does, to the bit, on each side of the amp, for each of the three positions; and the three
+/// differ from each other, so the test is not comparing silence
+#[test]
+fn test_a_slot_fuzzs_voicing_plays_as_the_pedals_own_to_the_bit_on_each_side() {
+    use crate::fuzz::FuzzVoicing;
+    let params = crate::GuitarAmpParams::default();
+    let input = power_chords(SAMPLE_RATE, 1.0);
+    let mut heard = Vec::new();
+    for (position, voicing) in
+        [(0.0, FuzzVoicing::Smooth), (0.5, FuzzVoicing::Gated), (1.0, FuzzVoicing::WideOpen)]
+    {
+        let block = params.block_settings_from(
+            EffectKind::Fuzz,
+            true,
+            [0.8, 0.4, 0.0, 0.0, 0.0],
+            [position, 0.0, 0.0],
+            None,
+        );
+        assert!(
+            matches!(block, BlockSettings::Fuzz(FuzzSettings { voicing: v, .. }) if v == voicing)
+        );
+        for zone in zones_of(EffectKind::Fuzz) {
+            let slot = on_the_spare_slot(line_of(EffectKind::Fuzz, zone, false), block);
+            let own = on_its_own(
+                AmpSettings { layout: line_of(EffectKind::Fuzz, zone, true), ..slot_base() },
+                block,
+            );
+            let (from_slot, from_own) =
+                (run_stereo(&slot, &input, SAMPLE_RATE), run_stereo(&own, &input, SAMPLE_RATE));
+            assert!(from_slot == from_own, "{voicing:?} {zone:?}: not the pedal's sound");
+            heard.push((zone, from_own));
+        }
+    }
+    let per = heard.len() / 3;
+    for zone in 0..per {
+        assert!(heard[zone].1 != heard[per + zone].1, "Gated plays as Smooth");
+        assert!(heard[per + zone].1 != heard[2 * per + zone].1, "Wide open plays as Gated");
     }
 }
 

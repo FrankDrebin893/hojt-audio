@@ -23,6 +23,10 @@ GitHub release.
 
 ### Guitar Amp
 
+- The Fuzz pedal has a voicing on its More side (the dots left of the footswitch), three buttons: Smooth (the pedal as it
+  was, and the default, so no saved sound changes), Gated (the note cuts off sharply as it dies and the last of it spits)
+  and Wide open (more of an octave-like top and a looser low end). Each is as loud as Smooth. It works on either side of
+  the amp and on a copy of the pedal, is saved with presets and projects, and is `fuzz_voicing` in the host's parameter list
 - The EQ pedal has a Low cut and a High cut on its More side (the dots left of the footswitch). Each is a dial that is
   Off at 0 and cuts more as it is turned up: the Low cut sweeps its corner from 30 Hz to 400 Hz, the High cut from
   16 kHz down to 2 kHz, 12 dB an octave. Off leaves the signal untouched, so no saved sound changes. They work on either
