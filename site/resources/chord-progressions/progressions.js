@@ -153,7 +153,7 @@
       cell.appendChild(ctl);
       frag.appendChild(cell);
     });
-    var empty = el('li', 'step empty', state.row.length ? '' : 'Tap a chord below to start the row');
+    var empty = el('li', 'step empty', state.row.length ? '' : 'Nothing in the row yet. Tap the lit chord below, or pick a mood to start with four chords.');
     if (!state.row.length) frag.appendChild(empty);
     rowEl.replaceChildren(frag);
     document.getElementById('count').textContent = barsUsed() + ' of ' + Theory.MAX_BARS + ' bars';

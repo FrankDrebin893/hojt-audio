@@ -61,11 +61,8 @@
   if (state.voicings !== 'essential') state.voicings = 'all';
   // A link from the Chord Progressions page, #c=<root pitch class>.<chord type>: that chord's
   // card, for this visit only (nothing is saved)
-  var want = /^#c=(\d+)\.([^&]+)$/.exec(location.hash);
-  if (want && +want[1] < 12) {
-    var wt = TYPES.filter(function (t) { return t.id === decodeURIComponent(want[2]); })[0];
-    if (wt) { state.root = +want[1]; state.fam = wt.fam; } else want = null;
-  } else want = null;
+  var want = chordFromHash(location.hash);
+  if (want) { state.root = want.root; state.fam = want.fam; }
 
   // ---------- controls ----------
   var ROOT_LABELS = ['C', ['C♯', 'D♭'], 'D', 'E♭', 'E', 'F', ['F♯', 'G♭'], 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -175,7 +172,7 @@
   syncControls();
   render();
   if (want) {
-    var target = document.getElementById('chord-' + decodeURIComponent(want[2]));
+    var target = document.getElementById('chord-' + want.type);
     if (target) target.scrollIntoView();
   }
 })();

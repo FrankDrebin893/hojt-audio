@@ -12,8 +12,8 @@ GitHub release.
   chords usually come next, tagged tonic, subdominant or dominant. Five moods (Bright, Sad, Tense, Dreamy, Driving) put a
   stock progression on the row and reorder that list; they are presets, not analysis. Every bar and the chord under the
   pointer show their guitar shape from the Guitar Chord Atlas, with a link to its card there. Tempo, bars per chord and the
-  row are in the address, so a copied link opens the same row. It runs in the browser and sends nothing anywhere. It has no
-  sound yet
+  row are in the address, so a copied link opens the same row. It runs in the browser and sends nothing anywhere; it only
+  remembers your last key, mode and tempo in that browser. It has no sound yet
 
 ## 0.6.0
 

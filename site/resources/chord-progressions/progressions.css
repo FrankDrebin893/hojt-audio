@@ -134,6 +134,11 @@ button:focus-visible,
   border-color: var(--silk);
   box-shadow: inset 0 0 0 1px var(--silk);
 }
+.tonic-note {
+  margin: var(--space-2xs) 0 0;
+  color: var(--silk-dim);
+  font-size: var(--step--1);
+}
 .step.empty {
   grid-column: 1 / -1;
   place-items: center;
@@ -141,9 +146,10 @@ button:focus-visible,
   padding: var(--space-m);
   border-style: dashed;
   background: transparent;
-  color: var(--silk-dim);
-  font-family: var(--mono);
-  font-size: var(--step--2);
+  color: var(--silk);
+  font-family: var(--body);
+  font-size: var(--step-1);
+  text-align: center;
 }
 .step .no {
   grid-column: 1 / -1;
@@ -419,9 +425,9 @@ button:focus-visible,
   }
   .setup .tabs {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
+  }
+  .tab {
+    padding-inline: 10px;
   }
   .palette {
     grid-template-columns: repeat(4, minmax(0, 1fr));
