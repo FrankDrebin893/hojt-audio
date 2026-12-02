@@ -816,7 +816,7 @@ pub fn index_or_first(stored: u32) -> usize {
 
 impl Preset {
     /// Every continuous parameter the preset holds, with the value it gets
-    fn knobs<'a>(&self, params: &'a GuitarAmpParams) -> [(&'a FloatParam, f32); 46] {
+    fn knobs<'a>(&self, params: &'a GuitarAmpParams) -> [(&'a FloatParam, f32); 48] {
         let [gain, bass, mid, treble, presence, master] = self.dials;
         let (_, gate_thresh_db, gate_release_ms) = self.gate;
         let (_, [drive_gain, drive_tone, drive_level]) = self.drive;
@@ -876,6 +876,8 @@ impl Preset {
             (&params.eq_mid, eq.mid),
             (&params.eq_freq, eq.freq),
             (&params.eq_high, eq.high),
+            (&params.eq_low_cut, eq.low_cut),
+            (&params.eq_high_cut, eq.high_cut),
             // Nor the wah: off, with the rocker in the middle
             (&params.wah_pedal, wah.pedal),
             (&params.wah_q, wah.bite),

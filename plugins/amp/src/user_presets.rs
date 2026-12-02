@@ -306,7 +306,7 @@ fn enum_index<T: Enum>(id: &str) -> Option<usize> {
 
 /// Every parameter a preset holds, by its id: all of them but `LEFT_ALONE`. The amp comes
 /// first, so the host hears it change before its dials do
-fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 69] {
+fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 71] {
     use Control::{Knob, Mic, Note, Switch, Voicing, Wah, Whole};
     [
         ("amp", Control::Amp(&params.amp)),
@@ -377,6 +377,9 @@ fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 69] {
         ("eq_mid", Knob(&params.eq_mid)),
         ("eq_freq", Knob(&params.eq_freq)),
         ("eq_high", Knob(&params.eq_high)),
+        // The EQ's cuts (#482): a file from before names neither, and loads with both Off
+        ("eq_low_cut", Knob(&params.eq_low_cut)),
+        ("eq_high_cut", Knob(&params.eq_high_cut)),
         // The wah: likewise
         ("wah_on", Switch(&params.wah_on)),
         ("wah_pedal", Knob(&params.wah_pedal)),
@@ -878,7 +881,7 @@ pub(crate) mod tests {
         }
         // Every parameter is written out, also those at their defaults, and the pedal order, the chain and
         // the two cabinets after them
-        assert_eq!(text.lines().filter(|line| line.contains(" = ")).count(), 73);
+        assert_eq!(text.lines().filter(|line| line.contains(" = ")).count(), 75);
         assert_eq!(UserPreset::parse(&params, &text), saved);
     }
 
@@ -1022,6 +1025,22 @@ pub(crate) mod tests {
             assert_ne!(moved, now, "{line}");
             assert!(!moved.matches(&params), "{line}");
         }
+    }
+
+    /// A preset from before the EQ's cuts (#482) plays both Off, and a new one keeps them
+    #[test]
+    fn test_a_preset_from_before_the_cuts_plays_both_off_and_a_new_one_keeps_them() {
+        let params = GuitarAmpParams::default();
+        let old = UserPreset::parse(&params, SAVED);
+        assert_eq!(old.value(&params, "eq_low_cut"), 0.0);
+        assert_eq!(old.value(&params, "eq_high_cut"), 0.0);
+        let cut =
+            UserPreset::parse(&params, &format!("{SAVED}eq_low_cut = 0.3\neq_high_cut = 0.8\n"));
+        assert_eq!(cut.value(&params, "eq_low_cut"), 0.3);
+        assert_eq!(cut.value(&params, "eq_high_cut"), 0.8);
+        let written = cut.to_text(&params);
+        assert!(written.lines().any(|line| line == "eq_low_cut = 0.3"), "{written}");
+        assert_eq!(UserPreset::parse(&params, &written), cut);
     }
 
     #[test]
@@ -1372,6 +1391,17 @@ pub(crate) mod tests {
         assert_eq!(other.chain.get(), Chain::from_ids(RIG));
         assert!(read.matches(&other));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An EQ on a slot of its own keeps both cuts (More 1 and 2) in a saved preset's line
+    #[test]
+    fn test_a_slot_eqs_cuts_survive_a_saved_preset_line() {
+        use crate::slots::{EffectKind, SlotValues};
+        let eq = Block { slot: 12, kind: EffectKind::Eq };
+        let values = SlotValues { on: true, more: [0.4, 0.9, 1.0], ..SlotValues::DEFAULT };
+        let kept = tidy(eq, values);
+        assert_eq!(kept.more, [0.4, 0.9, 0.0]);
+        assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
     }
 
     /// A Drive on a slot of its own keeps its voicing (More 1) in a saved preset's line, and the

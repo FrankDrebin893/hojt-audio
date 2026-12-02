@@ -303,6 +303,8 @@ fn test_the_eq_allocates_nothing() {
                             mid: 1.0 - dial,
                             freq: dial,
                             high: dial,
+                            low_cut: dial,
+                            high_cut: 1.0 - dial,
                         },
                         _ => EqSettings {
                             on: block % 2 == 0,
@@ -310,6 +312,8 @@ fn test_the_eq_allocates_nothing() {
                             mid: 0.1,
                             freq: dial,
                             high: 0.0,
+                            low_cut: 0.6,
+                            high_cut: dial,
                         },
                     };
                     let settings =
@@ -576,6 +580,8 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             mid: 1.0 - dial,
             freq: dial,
             high: 1.0 - dial,
+            low_cut: dial,
+            high_cut: 1.0 - dial,
         }),
         EffectKind::Chorus => {
             BlockSettings::Chorus(ChorusSettings { on, rate_hz: 0.1 + 5.0 * dial, depth: dial })
