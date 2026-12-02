@@ -359,11 +359,15 @@ effects! {
         pedal: Some(Pedal::Comp), effect: Comp, settings: CompSettings, home: |s, _| s.comp
     },
     Fuzz {
-        id: "fuzz", knobs: 2, more: 0,
-        slot: |p, on, [k1, k2, ..], _, _| FuzzSettings {
+        id: "fuzz", knobs: 2, more: 1,
+        slot: |p, on, [k1, k2, ..], [m1, ..], _| FuzzSettings {
             on,
             fuzz: p.fuzz_fuzz.preview_plain(k1),
             tone: p.fuzz_tone.preview_plain(k2),
+            // The voicing is the first thing on the Fuzz's More side (#483): a stepped value
+            // mapped from its 0..1 position by the kind, 0.0 being Smooth, so a slot from
+            // before plays as it did (the Drive's pattern)
+            voicing: p.fuzz_voicing.preview_plain(m1),
         },
         pedal: Some(Pedal::Fuzz), effect: Fuzz, settings: FuzzSettings, home: |s, _| s.fuzz
     },
@@ -539,9 +543,9 @@ mod tests {
         for (kind, id, knobs) in ids {
             assert_eq!((id_of(kind), knobs_of(kind)), (id, knobs), "{kind:?}");
             assert!(knobs <= KNOBS);
-            // Only the Drive (#481: its voicing) and the EQ (#482: its two cuts) have a More side
+            // Only the Drive and the Fuzz (#481, #483: their voicing) and the EQ (#482: its two cuts) have a More side
             let more = match kind {
-                EffectKind::Drive => 1,
+                EffectKind::Drive | EffectKind::Fuzz => 1,
                 EffectKind::Eq => 2,
                 _ => 0,
             };

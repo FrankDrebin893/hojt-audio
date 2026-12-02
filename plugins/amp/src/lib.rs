@@ -54,7 +54,7 @@ use delay::{DelaySettings, FEEDBACK_MAX, TIME_MAX_MS, TIME_MIN_MS};
 use dial_memory::DialMemory;
 use drive::DriveVoicing;
 use eq::EqSettings;
-use fuzz::FuzzSettings;
+use fuzz::{FuzzSettings, FuzzVoicing};
 use gate::{GATE_RELEASE_MS, GATE_THRESHOLD_DB};
 use layout::Layout;
 use looper::{CountInPlan, Looper, LooperSettings};
@@ -553,6 +553,11 @@ pub struct GuitarAmpParams {
 
     #[id = "eq_high_cut"]
     pub eq_high_cut: FloatParam,
+
+    // How the fuzz pedal sounds (#483). After every other parameter, so none moves. Part of a
+    // sound: presets hold it
+    #[id = "fuzz_voicing"]
+    pub fuzz_voicing: EnumParam<FuzzVoicing>,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -853,6 +858,7 @@ impl Default for GuitarAmpParams {
             drive_voicing: EnumParam::new("Drive Voicing", defaults.drive_voicing),
             eq_low_cut: cut_param("EQ Low Cut", defaults.eq.low_cut),
             eq_high_cut: cut_param("EQ High Cut", defaults.eq.high_cut),
+            fuzz_voicing: EnumParam::new("Fuzz Voicing", defaults.fuzz.voicing),
         }
     }
 }
@@ -914,6 +920,7 @@ impl GuitarAmpParams {
                 on: self.fuzz_on.value(),
                 fuzz: self.fuzz_fuzz.value(),
                 tone: self.fuzz_tone.value(),
+                voicing: self.fuzz_voicing.value(),
             },
             comp: CompSettings {
                 on: self.comp_on.value(),
@@ -2365,7 +2372,10 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The EQ's cuts (#482) are the very last of all, after the drive's voicing (#481)
+        // The fuzz's voicing (#483) is the very last of all, after the EQ's cuts (#482)
+        assert_eq!(ids[ids.len() - 1], "fuzz_voicing");
+        ids.truncate(ids.len() - 1);
+        // The EQ's cuts (#482) come after the drive's voicing (#481)
         assert_eq!(ids[ids.len() - 2..], ["eq_low_cut", "eq_high_cut"]);
         ids.truncate(ids.len() - 2);
         assert_eq!(ids[ids.len() - 1], "drive_voicing");

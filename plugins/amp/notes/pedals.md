@@ -86,6 +86,19 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   change asked for during a fade waits for it): no click. A pedal that is off takes the voicing at once. On a slot
   the voicing is More 1 (`slot<n>_m1`, the nearest of three positions, 0.0 Soft); the pedal's own is
   `drive_voicing`; both are shown by the Drive's More plate (#481)
+- The fuzz's voicing (#483): `FuzzVoicing` (Smooth, Gated, Wide open; ids `smooth`, `gated`, `wide_open`) is a row of
+  `FuzzTuning` in `FUZZ_VOICINGS` (limits, bias pull, rectifier mix, gate threshold, trim across Fuzz). Smooth is the pedal
+  as it was, to the bit (`test_smooth_is_the_pedal_that_was`; `fingerprint_report` before and after identical): do not touch
+  it. Gated is the same clipper behind a downward expander on the driven signal (a peak follower, 1 ms attack, 40 ms
+  release; a smoothstep gain under `gate_threshold`, soft knee) and a higher bias pull, so a dying note is cut off and
+  starves through the clipper. Wide open has limits far apart (0.2 up, 1.0 down), a low bias pull and a part of the
+  rectified conditioned input (`RECTIFY_DB` louder than the input, not the whole Fuzz gain: a rectified wave at the full
+  gain is too steep and folds back, -38 dB at 4 kHz) added in front of the clipper, which turns it into even harmonics.
+  Each voicing has its own `AsymClipper`; a change crossfades the two over the pedal's 10 ms, the trim moving with it,
+  and a pedal that is off takes the voicing at once. Every voicing is within 0.3 LU of Smooth at any Fuzz and Tone, and
+  folds back no more than Smooth's floor. `fuzz_voicing_report` prints the numbers the trims and limits were set from.
+  On a slot the voicing is More 1 (`slot<n>_m1`), the pedal's own is `fuzz_voicing`; the More plate shows it as
+  Smooth / Gated / Wide open
 - The fuzz has no Level knob: it is as loud as the pedal off for a guitar at `PEDAL_DI_DB`,
   within 0.3 LU at any Fuzz and Tone (within 1 LU held by a test). Everything that is
   not a harmonic is at least 80 dB under the note at any setting and rate (about -92 dB at

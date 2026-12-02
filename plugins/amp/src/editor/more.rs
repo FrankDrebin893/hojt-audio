@@ -58,7 +58,7 @@ pub(crate) const SHIPPED: MoreLists =
 
 fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
     match (kind, index) {
-        (EffectKind::Drive, _) => "Voicing",
+        (EffectKind::Drive | EffectKind::Fuzz, _) => "Voicing",
         // The EQ's cuts (#482)
         (EffectKind::Eq, 0) => "Low cut",
         (EffectKind::Eq, 1) => "High cut",
@@ -77,11 +77,13 @@ fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<
     }
 }
 
-/// The Drive's voicing: the positions in the order of `DriveVoicing`, whose normalized values
+/// The Drive's and the Fuzz's voicing: the positions in the order of `DriveVoicing` and `FuzzVoicing`, whose normalized values
 /// (0, 0.5 and 1.0) are what a position holds on the pedal's own parameter and in a slot's More 1
 fn shipped_steps(kind: EffectKind, _: usize) -> &'static [&'static str] {
     match kind {
         EffectKind::Drive => &["Soft", "Hard", "Asym"],
+        // The Fuzz's voicing (#483): the positions in the order of `FuzzVoicing`
+        EffectKind::Fuzz => &["Smooth", "Gated", "Wide open"],
         _ => &[],
     }
 }

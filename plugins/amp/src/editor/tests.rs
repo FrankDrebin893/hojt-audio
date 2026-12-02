@@ -4347,7 +4347,7 @@ fn screen(harness: &Harness, at: Pos2) -> Pos2 {
 
 #[test]
 #[cfg(target_os = "linux")]
-fn test_a_pedal_with_no_more_list_has_no_icon_and_only_the_drive_and_the_eq_have_one() {
+fn test_a_pedal_with_no_more_list_has_no_icon_and_only_the_drive_the_fuzz_and_the_eq_have_one() {
     let params = GuitarAmpParams::default();
     params.chain.put(sixteen_blocks());
     let host = NoHost;
@@ -4356,7 +4356,7 @@ fn test_a_pedal_with_no_more_list_has_no_icon_and_only_the_drive_and_the_eq_have
     let chain = params.chain.get();
     assert_eq!(chain.blocks().len(), 16);
     for block in chain.blocks() {
-        let has = matches!(block.kind, EffectKind::Drive | EffectKind::Eq);
+        let has = matches!(block.kind, EffectKind::Drive | EffectKind::Fuzz | EffectKind::Eq);
         assert_eq!(pedal_top(&harness, block.slot).is_some(), has, "{:?}", block.kind);
         assert!(harness.ctx.read_response(Id::new(("more-plate", block.slot))).is_none());
     }
@@ -4727,4 +4727,60 @@ fn test_the_eqs_more_view_looks_as_it_did_with_the_cuts_off() {
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
     harness.snapshot("more_eq_off");
+}
+
+// The Fuzz's voicing end to end (#483), with the lists the plugin ships: a plate of three positions
+// that set the pedal's `fuzz_voicing` or the slot's More 1 to the same normalized values, and the
+// More view with Smooth lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_fuzzs_more_plate_sets_its_voicing_on_the_pedal_and_on_a_slot() {
+    use crate::fuzz::FuzzVoicing;
+    let params = GuitarAmpParams::default();
+    let chain = chain_of(&[EffectKind::Fuzz, EffectKind::Fuzz], &[]);
+    let slot_of = |home: bool| {
+        chain
+            .blocks()
+            .iter()
+            .find(|&&block| block.kind == EffectKind::Fuzz && Chain::is_home(block) == home)
+            .unwrap()
+            .slot
+    };
+    let (own, duplicate) = (slot_of(true), slot_of(false));
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(duplicate).turned(own);
+    harness.run_ok();
+    let voicing = params.fuzz_voicing.as_ptr();
+    let more_1 = params.more_of_slot(duplicate as usize).m1.as_ptr();
+    for (slot, ptr) in [(own, voicing), (duplicate, more_1)] {
+        let top = pedal_top(&harness, slot).unwrap();
+        for (index, wanted) in [(1, 0.5), (2, 1.0), (0, 0.0)] {
+            host.set.lock().unwrap().clear();
+            click(&mut harness, top + more::step_button(index, 3));
+            let set = host.set.lock().unwrap().clone();
+            assert_eq!(set, vec![(ptr, wanted)], "slot {slot}, position {index}");
+        }
+    }
+    assert_eq!(params.fuzz_voicing.preview_plain(0.5), FuzzVoicing::Gated);
+    assert_eq!(params.fuzz_voicing.preview_plain(1.0), FuzzVoicing::WideOpen);
+}
+
+// The Fuzz's More view as shipped: Voicing over Smooth, Gated and Wide open, Smooth lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_fuzzs_more_view_shows_its_three_positions() {
+    let params = GuitarAmpParams::default();
+    let chain = chain_of(&[EffectKind::Fuzz], &[]);
+    let fuzz = chain.blocks()[0].slot;
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(fuzz);
+    harness.run_ok();
+    harness.snapshot("more_fuzz_voicing");
 }

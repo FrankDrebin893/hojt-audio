@@ -931,6 +931,7 @@ impl Preset {
             Edit::of(&params.pitch_semitones, pitch.semitones),
             Edit::of(&params.wah_mode, crate::wah::WahSettings::default().mode),
             Edit::of(&params.drive_voicing, crate::drive::DriveVoicing::Soft),
+            Edit::of(&params.fuzz_voicing, crate::fuzz::FuzzVoicing::Smooth),
         ]
         .into_iter()
         .chain(self.switches(params).into_iter().map(|(param, on)| Edit::of(param, on)))
@@ -961,6 +962,7 @@ impl Preset {
             && params.pitch_semitones.value() == PitchSettings::default().semitones
             && params.wah_mode.value() == crate::wah::WahSettings::default().mode
             && params.drive_voicing.value() == crate::drive::DriveVoicing::Soft
+            && params.fuzz_voicing.value() == crate::fuzz::FuzzVoicing::Smooth
             && self.switches(params).into_iter().all(|(param, on)| param.value() == on)
             && self.knobs(params).into_iter().all(|(param, value)| {
                 (param.unmodulated_normalized_value() - param.preview_normalized(value)).abs()
@@ -1043,9 +1045,9 @@ mod tests {
             preset.load(&params, &ParamSetter::new(&host));
             let told = host.told.lock().unwrap();
             assert!(as_one_edit(&told), "{}", preset.name);
-            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's voicing, the switches and every
+            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's and the fuzz's voicing, the switches and every
             // knob: each begun, set and ended once
-            let held = 5 + preset.switches(&params).len() + preset.knobs(&params).len();
+            let held = 6 + preset.switches(&params).len() + preset.knobs(&params).len();
             assert_eq!(told.len(), 3 * held, "{}", preset.name);
             assert!(told[0].1 == params.amp.as_ptr(), "{} begins with the amp", preset.name);
         }
@@ -1121,7 +1123,12 @@ mod tests {
                     master: master2,
                 },
                 blend: dial(self.second.blend),
-                fuzz: FuzzSettings { on: self.fuzz.0, fuzz, tone: fuzz_tone },
+                fuzz: FuzzSettings {
+                    on: self.fuzz.0,
+                    fuzz,
+                    tone: fuzz_tone,
+                    voicing: crate::fuzz::FuzzVoicing::Smooth,
+                },
                 comp: CompSettings { on: self.comp.0, sustain: comp_sustain, level: comp_level },
                 chorus: ChorusSettings {
                     on: chorus.0,

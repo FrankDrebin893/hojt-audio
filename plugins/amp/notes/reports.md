@@ -66,6 +66,7 @@ cargo test -p amp --release eq_report -- --ignored --nocapture
 # three Bite settings, the level through the sweep, Auto mode's opening and return, and cost.
 cargo test -p amp --release wah_report -- --ignored --nocapture
 cargo test -p amp --release fuzz_report -- --ignored --nocapture
+cargo test -p amp --release fuzz_voicing_report -- --ignored --nocapture
 cargo test -p amp --release mods_report -- --ignored --nocapture
 
 # The metronome's three sounds, in 4/4 and 6/8, at -12 and 0 dB, as WAV files in

@@ -786,6 +786,8 @@ impl PersistentField<'_, Vec<String>> for LegacyOrder {
 fn pedal_more(params: &GuitarAmpParams, kind: EffectKind) -> Vec<ParamPtr> {
     match kind {
         EffectKind::Drive => vec![params.drive_voicing.as_ptr()],
+        // The Fuzz's voicing (#483), a row of positions as the Drive's
+        EffectKind::Fuzz => vec![params.fuzz_voicing.as_ptr()],
         // The EQ's cuts (#482): the same 0.0 to 1.0 dials as a slot's More 1 and 2 hold
         EffectKind::Eq => vec![params.eq_low_cut.as_ptr(), params.eq_high_cut.as_ptr()],
         _ => Vec::new(),
@@ -1586,7 +1588,7 @@ mod tests {
         let params = GuitarAmpParams::default();
         for kind in EffectKind::ALL {
             let listed = match kind {
-                EffectKind::Drive => 1,
+                EffectKind::Drive | EffectKind::Fuzz => 1,
                 EffectKind::Eq => 2,
                 _ => 0,
             };
@@ -1746,6 +1748,54 @@ mod tests {
         let old = StoredChain::new();
         PersistentField::set(&old, vec!["mem:drive:1:0.2,0.9,0,0.5,0.25".to_string()]);
         assert_eq!(old.memory().recall(EffectKind::Drive).unwrap().more, [0.0; MORE_KNOBS]);
+    }
+
+    /// A slot's Fuzz reads its voicing from More 1 (#483): 0.0 is Smooth, so a slot from before
+    /// plays as it did, and the three positions are the pedal's own parameter's normalized
+    /// values; written to the pedal or to a duplicate it is the same value, and the memory of a
+    /// Fuzz taken out keeps it
+    #[test]
+    fn test_a_slot_fuzz_reads_its_voicing_from_more_1_and_writes_it_like_the_pedal() {
+        use crate::fuzz::FuzzVoicing;
+        let params = GuitarAmpParams::default();
+        let voicing_of = |position: f32| match params.block_settings_from(
+            EffectKind::Fuzz,
+            true,
+            [0.5; KNOBS],
+            [position, 0.0, 0.0],
+            None,
+        ) {
+            BlockSettings::Fuzz(fuzz) => fuzz.voicing,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(voicing_of(0.0), FuzzVoicing::Smooth);
+        assert_eq!(voicing_of(0.5), FuzzVoicing::Gated);
+        assert_eq!(voicing_of(1.0), FuzzVoicing::WideOpen);
+        for voicing in [FuzzVoicing::Smooth, FuzzVoicing::Gated, FuzzVoicing::WideOpen] {
+            assert_eq!(voicing_of(params.fuzz_voicing.preview_normalized(voicing)), voicing);
+        }
+        let host = crate::user_presets::tests::Host::default();
+        let setter = nih_plug::prelude::ParamSetter::new(&host);
+        let live = Live { params: &params, setter: &setter };
+        let home = block(EffectKind::Fuzz, EffectKind::Fuzz.home().unwrap() as u8);
+        let duplicate = block(EffectKind::Fuzz, SPARE as u8);
+        let values = SlotValues { more: [0.5, 0.0, 0.0], ..SlotValues::DEFAULT };
+        for (target, ptr) in [
+            (home, params.fuzz_voicing.as_ptr()),
+            (duplicate, params.more_of_slot(SPARE).m1.as_ptr()),
+        ] {
+            host.set.lock().unwrap().clear();
+            live.write(target, values);
+            let set = host.set.lock().unwrap().clone();
+            assert!(set.contains(&(ptr, 0.5)), "{target:?}: {set:?}");
+        }
+        let chain = StoredChain::new();
+        chain.memory().remember(EffectKind::Fuzz, values);
+        assert_eq!(chain.memory().recall(EffectKind::Fuzz), Some(values));
+        // A project from before has no More values and reads Smooth
+        let old = StoredChain::new();
+        PersistentField::set(&old, vec!["mem:fuzz:1:0.2,0.9,0,0.5,0.25".to_string()]);
+        assert_eq!(old.memory().recall(EffectKind::Fuzz).unwrap().more, [0.0; MORE_KNOBS]);
     }
 
     /// The EQ's cuts (#482) are More 1 and 2: a slot's EQ plays them as the pedal's own do, both
