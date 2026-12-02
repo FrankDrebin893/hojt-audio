@@ -24,6 +24,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   up again), so the guitar comes out of it band-limited to 21 kHz. Cost: 3 to 5 % of a core
   over the amp (shift 0: nothing), in a frame every 2.7 ms that takes about a tenth of a
   64-sample block at 48 kHz and half of one at 192 kHz; the report is `pitch_report`
+- The EQ's cuts (#482, `EqSettings::low_cut` and `high_cut`, on its More side: `eq_low_cut`/`eq_high_cut`, a slot's
+  More 1 and 2): a high-pass and a low-pass of Q 0.707 (12 dB an octave) in front of the three bands, run in that
+  order, Off at a dial under 0.01 and then skipped, so with every band flat and both cuts Off the pedal is still
+  bit-identical to the signal. The corner is `low_cut_hz` (30 to 400 Hz) and `high_cut_hz` (16 kHz to 2 kHz) on a log scale,
+  the High cut's falling as the dial rises. A cut comes in and goes out by a 20 ms crossfade between the signal and
+  the filter standing at its corner, not by gliding its coefficients from the identity: a 30 Hz high-pass or a 2 kHz
+  low-pass has its poles so near the unit circle that the glide let the filter's state out as a step larger than the
+  signal's own (1.7 times for the low-pass thrown on at 192 kHz); the crossfade stays under it (a test holds it at 44.1
+  and 192 kHz, both ends, from Off and to Off). A cut that moves while on glides its corner like the bands
 - The EQ (`eq.rs`) is three biquads of `dsp/filters.rs` in f64, each gliding to a new setting
   over 20 ms so a dial turned while playing does not click: Low a shelf at 100 Hz, Mid a bell of
   Q 0.9 centred 200 Hz to 5 kHz on a log scale (Freq 5 is 1 kHz), High a shelf at 4 kHz, each

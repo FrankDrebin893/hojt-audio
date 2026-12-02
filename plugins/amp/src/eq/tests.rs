@@ -4,7 +4,7 @@ use crate::test_util::*;
 const FS: f32 = 48_000.0;
 
 fn on(low: f32, mid: f32, freq: f32, high: f32) -> EqSettings {
-    EqSettings { on: true, low, mid, freq, high }
+    EqSettings { on: true, low, mid, freq, high, ..EqSettings::default() }
 }
 
 fn run_mono(eq: &mut Eq, settings: &EqSettings, input: &[f32], block: usize) -> Vec<f32> {
@@ -51,10 +51,7 @@ fn test_dials_map_to_db_and_hz() {
     assert!((mid_hz(0.5) - 1000.0).abs() < 1e-2, "{}", mid_hz(0.5));
     let defaults = EqSettings::default();
     assert!(!defaults.on);
-    assert_eq!(
-        (defaults.low, defaults.mid, defaults.freq, defaults.high),
-        (0.5, 0.5, 0.5, 0.5)
-    );
+    assert_eq!((defaults.low, defaults.mid, defaults.freq, defaults.high), (0.5, 0.5, 0.5, 0.5));
 }
 
 #[test]
@@ -235,12 +232,8 @@ fn test_dials_turned_while_playing_do_not_click() {
             let share = (index as f32 / (blocks as f32 * 0.5)).min(1.0);
             let mix = |a: f32, b: f32| lerp(a, b, share);
             let (a, b) = (ends[from], ends[to]);
-            let settings = on(
-                mix(a.low, b.low),
-                mix(a.mid, b.mid),
-                mix(a.freq, b.freq),
-                mix(a.high, b.high),
-            );
+            let settings =
+                on(mix(a.low, b.low), mix(a.mid, b.mid), mix(a.freq, b.freq), mix(a.high, b.high));
             eq.process_mono(&settings, block);
         }
         let step = largest_step(&output[2_000..]);
@@ -319,6 +312,254 @@ fn test_moved_to_the_other_side_it_starts_from_rest() {
     assert!(!eq.is_idle());
     eq.set_sample_rate(192_000.0);
     assert!(eq.is_idle());
+}
+
+// The cuts (#482)
+
+fn with_cuts(low_cut: f32, high_cut: f32) -> EqSettings {
+    EqSettings { low_cut, high_cut, ..on(0.5, 0.5, 0.5, 0.5) }
+}
+
+const RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];
+
+#[test]
+fn test_the_cut_dials_map_to_their_corners_and_are_off_at_the_bottom() {
+    assert_eq!(low_cut_hz(0.0), None);
+    assert_eq!(low_cut_hz(0.0099), None, "Under 0.01 of a turn is Off");
+    assert!(low_cut_hz(0.01).is_some());
+    assert!((low_cut_hz(1.0).unwrap() - 400.0).abs() < 1e-2);
+    assert!((low_cut_hz(0.01).unwrap() - 30.0 * (400.0f32 / 30.0).powf(0.01)).abs() < 1e-3);
+    assert_eq!(high_cut_hz(0.0), None);
+    assert_eq!(high_cut_hz(0.0099), None);
+    assert!((high_cut_hz(1.0).unwrap() - 2_000.0).abs() < 1e-2);
+    // The corner moves in as the dial goes up: the Low cut up in Hz, the High cut down
+    let (mut low, mut high) = (0.0, f32::MAX);
+    for step in 1..=10 {
+        let dial = step as f32 / 10.0;
+        assert!(low_cut_hz(dial).unwrap() > low);
+        assert!(high_cut_hz(dial).unwrap() < high);
+        (low, high) = (low_cut_hz(dial).unwrap(), high_cut_hz(dial).unwrap());
+    }
+    assert!(low_cut_hz(0.01).unwrap() < 31.0 && high_cut_hz(0.01).unwrap() > 15_600.0);
+    let defaults = EqSettings::default();
+    assert_eq!((defaults.low_cut, defaults.high_cut), (0.0, 0.0));
+}
+
+#[test]
+fn test_a_cut_is_3_db_down_at_its_corner_12_db_an_octave_away_and_flat_inside() {
+    for rate in RATES {
+        for dial in [0.01, 0.5, 1.0] {
+            let low = low_cut_hz(dial).unwrap();
+            let settings = with_cuts(dial, 0.0);
+            let corner = measured_db(&settings, low, rate);
+            assert!((corner + 3.0).abs() < 0.5, "Low cut {dial} at {low} Hz, {rate}: {corner} dB");
+            let octave = measured_db(&settings, low / 2.0, rate);
+            assert!((octave + 12.0).abs() < 1.5, "Low cut {dial} octave below, {rate}: {octave}");
+            // Two decades inside, or as far in as the rate allows
+            let inside = (low * 100.0).min(rate * 0.3);
+            let flat = measured_db(&settings, inside, rate);
+            assert!(flat.abs() < 0.1, "Low cut {dial} at {inside} Hz, {rate}: {flat} dB");
+
+            let high = high_cut_hz(dial).unwrap();
+            let settings = with_cuts(0.0, dial);
+            let corner = measured_db(&settings, high, rate);
+            assert!((corner + 3.0).abs() < 0.5, "High cut {dial} at {high} Hz, {rate}: {corner}");
+            if high * 2.0 <= rate * 0.15 {
+                let octave = measured_db(&settings, high * 2.0, rate);
+                assert!(
+                    (octave + 12.0).abs() < 1.5,
+                    "High cut {dial} octave above, {rate}: {octave}"
+                );
+            }
+            let flat = measured_db(&settings, (high / 100.0).max(20.0), rate);
+            assert!(flat.abs() < 0.1, "High cut {dial}, {rate}: {flat} dB");
+        }
+    }
+}
+
+#[test]
+fn test_the_cuts_and_the_other_bands_add_in_db() {
+    let everything = EqSettings { low_cut: 0.6, high_cut: 0.5, ..on(0.8, 0.2, 0.6, 0.9) };
+    let parts = [
+        with_cuts(0.6, 0.0),
+        with_cuts(0.0, 0.5),
+        on(0.8, 0.5, 0.5, 0.5),
+        on(0.5, 0.2, 0.6, 0.5),
+        on(0.5, 0.5, 0.5, 0.9),
+    ];
+    for rate in [48_000.0, 192_000.0] {
+        for freq in [40.0, 100.0, 250.0, 800.0, 2_000.0, 4_000.0, 8_000.0] {
+            let sum: f32 = parts.iter().map(|part| measured_db(part, freq, rate)).sum();
+            let whole = measured_db(&everything, freq, rate);
+            assert!((whole - sum).abs() < 0.2, "{freq} Hz at {rate}: {whole} against {sum} dB");
+        }
+    }
+}
+
+#[test]
+fn test_a_cut_off_is_the_pedal_without_it_and_the_cut_dials_leave_the_rest_alone() {
+    let input = guitar_di(FS)[..48_000].to_vec();
+    // Both Off with every band flat: untouched, to the bit, in front and behind
+    let flat = with_cuts(0.0, 0.0);
+    for block in [1, 64, 480] {
+        assert_eq!(run_mono(&mut at(FS), &flat, &input, block), input);
+    }
+    let (left, right) = run_stereo(&mut at(FS), &flat, &input, 64);
+    assert!(left == input && right == input);
+    // Off with the other bands moved: the same as before there were cuts (the cuts' own dials
+    // read 0.0 and the bands run alone)
+    let moved = on(0.9, 0.2, 0.7, 0.1);
+    let reference = run_mono(&mut at(FS), &moved, &input, 64);
+    assert_eq!(run_mono(&mut at(FS), &with_cuts_of(moved, 0.0, 0.0), &input, 64), reference);
+    // Switched off the pedal is as it goes in, whatever the cuts say
+    let off = EqSettings { on: false, ..with_cuts(1.0, 1.0) };
+    assert_eq!(run_mono(&mut at(FS), &off, &input, 64), input);
+    // A cut and its band: a cut alters the sound, but the sound with it stays finite
+    let cut = run_mono(&mut at(FS), &with_cuts(1.0, 1.0), &input, 64);
+    assert_ne!(cut, input);
+    assert!(cut.iter().all(|sample| sample.is_finite()));
+}
+
+fn with_cuts_of(settings: EqSettings, low_cut: f32, high_cut: f32) -> EqSettings {
+    EqSettings { low_cut, high_cut, ..settings }
+}
+
+#[test]
+fn test_a_cut_let_go_back_to_off_ends_up_as_a_pedal_that_never_had_it() {
+    for rate in [44_100.0, 192_000.0] {
+        let input = guitar_di(rate)[..(rate as usize)].to_vec();
+        let flat = on(0.5, 0.5, 0.5, 0.5);
+        let mut eq = at(rate);
+        let mut output = input.clone();
+        let half = output.len() / 2;
+        let (first, rest) = output.split_at_mut(half);
+        for block in first.chunks_mut(64) {
+            eq.process_mono(&with_cuts(1.0, 1.0), block);
+        }
+        for block in rest.chunks_mut(64) {
+            eq.process_mono(&flat, block);
+        }
+        // The glide is 20 ms and the flush a few samples after it
+        let after = half + (0.05 * rate) as usize;
+        assert!(output[after..] == input[after..], "{rate}");
+        assert_ne!(output[..half], input[..half]);
+        // And with the other bands moved: the same as a pedal that never had the cuts
+        let moved = on(0.9, 0.2, 0.7, 0.1);
+        let reference = run_mono(&mut at(rate), &moved, &input, 64);
+        let mut eq = at(rate);
+        let mut output = input.clone();
+        let (first, rest) = output.split_at_mut(half);
+        for block in first.chunks_mut(64) {
+            eq.process_mono(&with_cuts_of(moved, 1.0, 1.0), block);
+        }
+        for block in rest.chunks_mut(64) {
+            eq.process_mono(&moved, block);
+        }
+        // (the bands that stay on carry the cut's history in their state for a while: it rings
+        // out, but is not zero)
+        let later = half + (0.5 * rate) as usize;
+        let worst = output[later..]
+            .iter()
+            .zip(&reference[later..])
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(worst < 1e-4, "{rate}: with the bands moved, {worst} apart");
+    }
+}
+
+#[test]
+fn test_a_cut_turned_while_playing_does_not_click() {
+    // A tone low and a tone high, so that both cuts have something to cut; the dial goes from Off
+    // up to an end of its sweep and back to Off, a step in each block of 64 samples
+    for rate in [44_100.0, 192_000.0] {
+        let len = (2.0 * rate) as usize;
+        let tones: Vec<f32> = sine(120.0, 0.2, rate, len)
+            .iter()
+            .zip(sine(5_000.0, 0.1, rate, len))
+            .map(|(a, b)| a + b)
+            .collect();
+        let own = largest_step(&tones);
+        for (name, make) in [
+            ("Low cut", (|dial| with_cuts(dial, 0.0)) as fn(f32) -> EqSettings),
+            ("High cut", |dial| with_cuts(0.0, dial)),
+        ] {
+            for end in [0.01, 1.0] {
+                let mut eq = at(rate);
+                let mut output = tones.clone();
+                let blocks = output.len() / 64;
+                for (index, block) in output.chunks_mut(64).enumerate() {
+                    // Off for the first quarter, a ramp to the end and back, then Off again
+                    let along = index as f32 / blocks as f32;
+                    let dial = if along < 0.25 || along >= 0.85 {
+                        0.0
+                    } else if along < 0.5 {
+                        end * (along - 0.25) / 0.25
+                    } else {
+                        end * (0.85 - along) / 0.35
+                    };
+                    // The first step off Off is a jump to the least dial that is on
+                    let dial = if dial > 0.0 { dial.max(0.01) } else { 0.0 };
+                    eq.process_mono(&make(dial), block);
+                }
+                let step = largest_step(&output[2_000..]);
+                assert!(
+                    step < 1.05 * own,
+                    "{name} to {end} at {rate}: a step of {step}, the signal's own is {own}"
+                );
+                // Switched straight to the end and straight back (a host's automation)
+                let mut eq = at(rate);
+                let mut output = tones.clone();
+                for (index, block) in output.chunks_mut(64).enumerate() {
+                    let dial = if index % 400 < 200 { 0.0 } else { end };
+                    eq.process_mono(&make(dial), block);
+                }
+                let step = largest_step(&output[2_000..]);
+                assert!(
+                    step < 1.05 * own,
+                    "{name} thrown to {end} at {rate}: a step of {step}, the signal's own is {own}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_a_cut_is_stable_when_it_glides_in_from_off_at_the_ends_of_its_sweep() {
+    for rate in [44_100.0, 192_000.0] {
+        // A loud broadband signal through a cut that comes in and goes out again, twice
+        let noise: Vec<f32> = (0..(rate as usize))
+            .map(|index| {
+                let mut seed = (index as u32).wrapping_mul(2_654_435_761).wrapping_add(12_345);
+                seed ^= seed >> 15;
+                seed = seed.wrapping_mul(2_246_822_519);
+                seed ^= seed >> 13;
+                (seed as f32 / u32::MAX as f32 - 0.5) * 1.6
+            })
+            .collect();
+        for (low, high) in [(0.01, 0.0), (1.0, 0.0), (0.0, 0.01), (0.0, 1.0), (1.0, 1.0)] {
+            let mut eq = at(rate);
+            let mut output = noise.clone();
+            for (index, block) in output.chunks_mut(64).enumerate() {
+                let settings =
+                    if index % 100 < 50 { with_cuts(0.0, 0.0) } else { with_cuts(low, high) };
+                eq.process_mono(&settings, block);
+            }
+            let peak = output.iter().fold(0.0f32, |peak, sample| peak.max(sample.abs()));
+            assert!(peak < 1.5, "{low} {high} at {rate}: peak {peak}");
+            assert!(output.iter().all(|sample| sample.is_finite()));
+        }
+    }
+}
+
+#[test]
+fn test_the_cuts_are_the_same_behind_the_cabinet_on_two_channels_as_in_front_on_one() {
+    for rate in [48_000.0, 192_000.0] {
+        let input = guitar_di(rate)[..(rate as usize)].to_vec();
+        let settings = EqSettings { low_cut: 0.7, high_cut: 0.4, ..on(0.8, 0.3, 0.6, 0.2) };
+        let one = run_mono(&mut at(rate), &settings, &input, 64);
+        let (left, right) = run_stereo(&mut at(rate), &settings, &input, 64);
+        assert!(left == one && right == one, "{rate}");
+    }
 }
 
 /// Prints what the pedal does at the dials' ends and middle, and what it costs. Run before
@@ -441,8 +682,8 @@ fn eq_report() {
     println!("cabinet on two at the host's rate. Blocks of 64 samples of the host.");
     println!();
     println!(
-        "{:>10}{:>12}{:>18}{:>18}",
-        "rate Hz", "side", "all flat (on)", "every band moved"
+        "{:>10}{:>12}{:>18}{:>18}{:>18}{:>18}",
+        "rate Hz", "side", "all flat (on)", "every band moved", "cuts only", "all five moved"
     );
     for rate in [48_000.0f32, 96_000.0, 192_000.0] {
         let factor = if rate < 88_200.0 { 4 } else { 2 };
@@ -451,7 +692,12 @@ fn eq_report() {
             let chords = power_chords(run_rate, 2.0);
             let block_len = if front { 64 * factor } else { 64 };
             let mut cells = Vec::new();
-            for settings in [on(0.5, 0.5, 0.5, 0.5), on(0.9, 0.2, 0.7, 0.1)] {
+            for settings in [
+                on(0.5, 0.5, 0.5, 0.5),
+                on(0.9, 0.2, 0.7, 0.1),
+                with_cuts(0.6, 0.6),
+                with_cuts_of(on(0.9, 0.2, 0.7, 0.1), 0.6, 0.6),
+            ] {
                 let mut eq = at(run_rate);
                 let (mut left, mut right) = (chords.clone(), chords.clone());
                 for (l, r) in left.chunks_mut(block_len).zip(right.chunks_mut(block_len)) {
@@ -482,7 +728,10 @@ fn eq_report() {
                     100.0 * times[times.len() * 99 / 100] / lasts
                 ));
             }
-            println!("{rate:>10.0}{side:>12}{:>18}{:>18}", cells[0], cells[1]);
+            println!(
+                "{rate:>10.0}{side:>12}{:>18}{:>18}{:>18}{:>18}",
+                cells[0], cells[1], cells[2], cells[3]
+            );
         }
     }
 }

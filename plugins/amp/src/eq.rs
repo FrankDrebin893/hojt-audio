@@ -1,7 +1,9 @@
 //! EQ pedal: three bands to shape the tone, Low and High as shelves and Mid as a bell whose
-//! centre Freq sweeps. Each dial is 0.0 to 1.0 (shown 0 to 10) around a flat middle, a band
-//! at its middle is skipped, and with all three flat the signal passes untouched. Runs in
-//! front of the amp on one channel or behind the cabinet on two, and sounds the same in both
+//! centre Freq sweeps, and a Low cut and a High cut in front of them. Each band's dial is 0.0 to
+//! 1.0 (shown 0 to 10) around a flat middle, a band at its middle is skipped; each cut's dial is
+//! Off at 0.0 and cuts more as it goes up, and a cut that is Off is skipped too. With all three
+//! bands flat and both cuts Off the signal passes untouched. Runs in front of the amp on one
+//! channel or behind the cabinet on two, and sounds the same in both
 
 use crate::dsp::filters::{BiquadCoeffs, GlidingBiquad};
 use crate::dsp::lerp;
@@ -17,6 +19,16 @@ pub const HIGH_HZ: f32 = 4000.0;
 
 /// Where Mid is centred with Freq at either end, in Hz. The sweep is by octaves
 pub const MID_HZ: [f32; 2] = [200.0, 5000.0];
+
+/// Where the corner of the Low cut (a high-pass) is with its dial at the top, and just above Off,
+/// in Hz, and likewise the High cut (a low-pass). The sweep is by octaves
+pub const LOW_CUT_HZ: [f32; 2] = [30.0, 400.0];
+pub const HIGH_CUT_HZ: [f32; 2] = [16_000.0, 2_000.0];
+
+// The cuts have the slope of a Butterworth filter, 12 dB an octave, as the shelves do
+const CUT_Q: f32 = 0.707;
+// A cut dial under this is Off
+const CUT_OFF: f32 = 0.01;
 
 // Shelves with the slope of a Butterworth filter: no bump before the corner. The bell is
 // wide enough to be a tone control and not a notch
@@ -49,6 +61,21 @@ pub fn mid_hz(dial: f32) -> f32 {
     MID_HZ[0] * (MID_HZ[1] / MID_HZ[0]).powf(dial.clamp(0.0, 1.0))
 }
 
+/// Where Low cut (0.0 to 1.0) puts its corner, in Hz: None while it is Off (under 0.01)
+pub fn low_cut_hz(dial: f32) -> Option<f32> {
+    cut_hz(dial, LOW_CUT_HZ)
+}
+
+/// Where High cut (0.0 to 1.0) puts its corner, in Hz: None while it is Off (under 0.01)
+pub fn high_cut_hz(dial: f32) -> Option<f32> {
+    cut_hz(dial, HIGH_CUT_HZ)
+}
+
+fn cut_hz(dial: f32, [first, last]: [f32; 2]) -> Option<f32> {
+    let dial = dial.clamp(0.0, 1.0);
+    (dial >= CUT_OFF).then(|| first * (last / first).powf(dial))
+}
+
 /// What the knobs say, read once per call. The EQ follows the values itself
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EqSettings {
@@ -59,11 +86,14 @@ pub struct EqSettings {
     /// The centre of Mid, 0.0 to 1.0: see `mid_hz`
     pub freq: f32,
     pub high: f32,
+    /// The cuts, 0.0 to 1.0, Off at 0.0 and cutting more as they go up: see `low_cut_hz`
+    pub low_cut: f32,
+    pub high_cut: f32,
 }
 
 impl Default for EqSettings {
     fn default() -> Self {
-        Self { on: false, low: 0.5, mid: 0.5, freq: 0.5, high: 0.5 }
+        Self { on: false, low: 0.5, mid: 0.5, freq: 0.5, high: 0.5, low_cut: 0.0, high_cut: 0.0 }
     }
 }
 
@@ -73,6 +103,17 @@ pub struct Eq {
     // What the filters were designed for: the gain of each band in dB, and the centre of Mid.
     // NaN until designed, so that the first design is made
     designed: [f32; 4],
+    // The Low cut and the High cut, each with a filter for either channel, in front of the bands.
+    // A cut comes in and goes out by a crossfade of 20 ms between the signal and what the
+    // filter makes of it (`cut_mix`), the filter standing at its corner all the while: a
+    // glide of the coefficients between the identity and a corner near the lowest or the
+    // highest end of the sweep lets the filter's state out as a bump
+    cuts: [[GlidingBiquad; 2]; 2],
+    // The corner each cut was designed for in Hz, 0.0 for Off; NaN until designed
+    cut_designed: [f32; 2],
+    // Whether the cut is asked for, and how much of it is heard (0.0 to 1.0)
+    cut_on: [bool; 2],
+    cut_mix: [f32; 2],
     // A band whose filter is the identity, and how many samples it still has to run before it
     // can be left out
     flat: [bool; 3],
@@ -81,6 +122,7 @@ pub struct Eq {
     mix: f32,
     fade_step: f32,
     glide_steps: u32,
+    cut_step: f32,
     rate: f32,
     // Off and faded out: the signal is left alone
     idle: bool,
@@ -92,11 +134,16 @@ impl Eq {
         let mut eq = Self {
             bands: [[GlidingBiquad::new(); 2]; 3],
             designed: [f32::NAN; 4],
+            cuts: [[GlidingBiquad::new(); 2]; 2],
+            cut_designed: [f32::NAN; 2],
+            cut_on: [false; 2],
+            cut_mix: [0.0; 2],
             flat: [true; 3],
             keep: [0; 3],
             mix: 0.0,
             fade_step: 1.0,
             glide_steps: 1,
+            cut_step: 1.0,
             rate: 48_000.0,
             idle: true,
         };
@@ -110,6 +157,7 @@ impl Eq {
         self.rate = sample_rate;
         self.fade_step = 1.0 / (FADE_MS * 0.001 * sample_rate);
         self.glide_steps = ((GLIDE_MS * 0.001 * sample_rate).round() as u32).max(1);
+        self.cut_step = 1.0 / self.glide_steps as f32;
         self.reset();
     }
 
@@ -169,6 +217,47 @@ impl Eq {
             }
         }
         self.designed = [low, mid, if mid != 0.0 { hz } else { self.designed[2] }, high];
+        self.design_cuts(settings, steps);
+    }
+
+    /// Designs the cuts whose dials have moved. A cut that comes in starts from rest at its
+    /// corner and is faded in; one that goes out is left at its corner and faded out; one that
+    /// stays moves its corner in `steps` samples. With no steps (the pedal wakes) it is at once
+    /// as the dial says
+    fn design_cuts(&mut self, settings: &EqSettings, steps: u32) {
+        let rate = self.rate;
+        let hzs = [low_cut_hz(settings.low_cut), high_cut_hz(settings.high_cut)];
+        for (cut, hz) in hzs.into_iter().enumerate() {
+            let hz = hz.unwrap_or(0.0);
+            if hz == self.cut_designed[cut] {
+                continue;
+            }
+            self.cut_designed[cut] = hz;
+            self.cut_on[cut] = hz != 0.0;
+            if hz == 0.0 {
+                if steps == 0 {
+                    self.cut_mix[cut] = 0.0;
+                }
+                continue;
+            }
+            let coeffs = if cut == 0 {
+                BiquadCoeffs::highpass(hz, CUT_Q, rate)
+            } else {
+                BiquadCoeffs::lowpass(hz, CUT_Q, rate)
+            };
+            let running = self.cut_mix[cut] > 0.0 && steps > 0;
+            for filter in &mut self.cuts[cut] {
+                if running {
+                    filter.set(coeffs, steps);
+                } else {
+                    filter.reset();
+                    filter.set(coeffs, 0);
+                }
+            }
+            if steps == 0 {
+                self.cut_mix[cut] = 1.0;
+            }
+        }
     }
 
     /// False if the block is to be left alone. Wakes a pedal that was idle and is switched on
@@ -182,6 +271,8 @@ impl Eq {
                 filter.reset();
             }
             self.designed = [f32::NAN; 4];
+            self.cut_designed = [f32::NAN; 2];
+            self.cut_mix = [0.0; 2];
             self.design(settings, 0);
             self.keep = [0; 3];
             self.mix = 0.0;
@@ -202,6 +293,9 @@ impl Eq {
         for keep in &mut self.keep {
             *keep = keep.saturating_sub(len as u32);
         }
+        // The cuts that are asked for or still fading out
+        let run_cut: [bool; 2] =
+            std::array::from_fn(|cut| self.cut_on[cut] || self.cut_mix[cut] > 0.0);
         let target = if settings.on { 1.0 } else { 0.0 };
         for index in 0..len {
             if self.mix != target {
@@ -212,12 +306,28 @@ impl Eq {
                 self.idle = true;
                 return;
             }
-            if !run.contains(&true) {
+            for cut in 0..2 {
+                if run_cut[cut] {
+                    let aim = if self.cut_on[cut] { 1.0 } else { 0.0 };
+                    let mix = &mut self.cut_mix[cut];
+                    if *mix != aim {
+                        *mix = (*mix + self.cut_step.copysign(aim - *mix)).clamp(0.0, 1.0);
+                    }
+                }
+            }
+            if !run.contains(&true) && !run_cut.contains(&true) {
                 continue;
             }
             for (channel, samples) in channels.iter_mut().enumerate() {
                 let dry = samples[index];
                 let mut wet = dry as f64;
+                for cut in 0..2 {
+                    if run_cut[cut] {
+                        let cut_wet = self.cuts[cut][channel].process(wet);
+                        let share = self.cut_mix[cut] as f64;
+                        wet = if share >= 1.0 { cut_wet } else { wet + share * (cut_wet - wet) };
+                    }
+                }
                 for (band, filters) in self.bands.iter_mut().enumerate() {
                     if run[band] {
                         wet = filters[channel].process(wet);
