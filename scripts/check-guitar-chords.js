@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks every fingering of the Guitar Chord Atlas (site/resources/guitar-chords/atlas.js) in all
+// Checks every fingering of the Guitar Chord Atlas (site/resources/guitar-chords/data.js) in all
 // 12 keys: each sounding note belongs to the chord, every defining tone is there, the root is
 // there, the frets are on the neck, and the hand can play it (four fingers, a barre only
 // over strings that are pressed). Exits non-zero and says which shape if one fails.
@@ -8,9 +8,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'site/resources/guitar-chords/atlas.js'), 'utf8');
-const data = src.slice(src.indexOf('// @@DATA_START'), src.indexOf('// @@DATA_END'));
-const A = new Function(data + '\nreturn { OPEN_PC, TYPES, FAMILIES, shapesFor, degreesOf };')();
+const src = fs.readFileSync(path.join(__dirname, '..', 'site/resources/guitar-chords/data.js'), 'utf8');
+const A = new Function(src + '\nreturn { OPEN_PC, TYPES, FAMILIES, shapesFor, degreesOf };')();
 
 let shapes = 0;
 const errors = [];
