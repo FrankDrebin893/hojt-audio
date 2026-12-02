@@ -37,7 +37,9 @@ param drive_tone
 param drive_voicing
 param eq_freq
 param eq_high
+param eq_high_cut
 param eq_low
+param eq_low_cut
 param eq_mid
 param eq_on
 param flanger_depth

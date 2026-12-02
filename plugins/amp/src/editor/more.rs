@@ -56,10 +56,24 @@ pub(crate) struct MoreLists {
 pub(crate) const SHIPPED: MoreLists =
     MoreLists { count: EffectKind::more_count, caption: shipped_caption, steps: shipped_steps };
 
-fn shipped_caption(kind: EffectKind, _: usize) -> &'static str {
-    match kind {
-        EffectKind::Drive => "Voicing",
+fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
+    match (kind, index) {
+        (EffectKind::Drive, _) => "Voicing",
+        // The EQ's cuts (#482)
+        (EffectKind::Eq, 0) => "Low cut",
+        (EffectKind::Eq, 1) => "High cut",
         _ => "More",
+    }
+}
+
+/// The pedal's own parameter that a More knob of the plate stands for, where the pedal has one
+/// that is a knob (the Drive's voicing is a row of positions and has none): it is what the knob
+/// of a pedal's own slot turns, and what a slot's knob reads its value as (`Off`, 0.0 to 10.0)
+fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<&FloatParam> {
+    match (kind, index) {
+        (EffectKind::Eq, 0) => Some(&params.eq_low_cut),
+        (EffectKind::Eq, 1) => Some(&params.eq_high_cut),
+        _ => None,
     }
 }
 
@@ -241,16 +255,40 @@ impl Pedals<'_> {
                 let steps = (self.more.steps)(block.kind, index);
                 if !steps.is_empty() {
                     self.paint_steps(ui, block, top, caption, steps, controls[index]);
-                } else if let Src::Slot(..) = src {
-                    param_knob(
-                        ui,
-                        self.setter,
-                        knobs[index],
-                        top + offset,
-                        MORE_KNOB_RADIUS,
-                        caption,
-                        None,
-                    );
+                } else {
+                    let own = own_knob(self.params, block.kind, index);
+                    let at = top + offset;
+                    match (src, own) {
+                        // A pedal's own slot turns the pedal's own parameter
+                        (Src::Own, Some(own)) => {
+                            param_knob(ui, self.setter, own, at, MORE_KNOB_RADIUS, caption, None);
+                        }
+                        // A slot's value, told as the pedal's own would be
+                        (Src::Slot(..), Some(own)) => {
+                            ui::param_knob_as(
+                                ui,
+                                self.setter,
+                                knobs[index],
+                                own,
+                                at,
+                                MORE_KNOB_RADIUS,
+                                caption,
+                                None,
+                            );
+                        }
+                        (Src::Slot(..), None) => {
+                            param_knob(
+                                ui,
+                                self.setter,
+                                knobs[index],
+                                at,
+                                MORE_KNOB_RADIUS,
+                                caption,
+                                None,
+                            );
+                        }
+                        (Src::Own, None) => {}
+                    }
                 }
             }
         }

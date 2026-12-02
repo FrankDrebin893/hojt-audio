@@ -15,6 +15,13 @@ GitHub release.
   row are in the address, so a copied link opens the same row. It runs in the browser and sends nothing anywhere; it only
   remembers your last key, mode and tempo in that browser. It has no sound yet
 
+### Guitar Amp
+
+- The EQ pedal has a Low cut and a High cut on its More side (the dots left of the footswitch). Each is a dial that is
+  Off at 0 and cuts more as it is turned up: the Low cut sweeps its corner from 30 Hz to 400 Hz, the High cut from
+  16 kHz down to 2 kHz, 12 dB an octave. Off leaves the signal untouched, so no saved sound changes. They work on either
+  side of the amp, on a copy of the pedal, and are saved with presets and projects (`eq_low_cut`, `eq_high_cut` for a host to automate)
+
 ## 0.6.0
 
 ### All plugins

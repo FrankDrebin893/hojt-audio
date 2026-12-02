@@ -390,13 +390,17 @@ effects! {
         }
     },
     Eq {
-        id: "eq", knobs: 4, more: 0,
-        slot: |p, on, [k1, k2, k3, k4, _], _, _| EqSettings {
+        id: "eq", knobs: 4, more: 2,
+        slot: |p, on, [k1, k2, k3, k4, _], [m1, m2, _], _| EqSettings {
             on,
             low: p.eq_low.preview_plain(k1),
             mid: p.eq_mid.preview_plain(k2),
             freq: p.eq_freq.preview_plain(k3),
             high: p.eq_high.preview_plain(k4),
+            // The cuts are the first two things on the EQ's More side (#482): the same dials as
+            // the pedal's own parameters, Off at 0.0, so a slot from before plays both Off
+            low_cut: p.eq_low_cut.preview_plain(m1),
+            high_cut: p.eq_high_cut.preview_plain(m2),
         },
         pedal: Some(Pedal::Eq), effect: Eq, settings: EqSettings, home: |s, _| s.eq
     },
@@ -535,8 +539,13 @@ mod tests {
         for (kind, id, knobs) in ids {
             assert_eq!((id_of(kind), knobs_of(kind)), (id, knobs), "{kind:?}");
             assert!(knobs <= KNOBS);
-            // Only the Drive has a More side so far (#481): the voicing
-            assert_eq!(more_of(kind), usize::from(kind == EffectKind::Drive), "{kind:?}");
+            // Only the Drive (#481: its voicing) and the EQ (#482: its two cuts) have a More side
+            let more = match kind {
+                EffectKind::Drive => 1,
+                EffectKind::Eq => 2,
+                _ => 0,
+            };
+            assert_eq!(more_of(kind), more, "{kind:?}");
             assert!(more_of(kind) <= MORE_KNOBS);
         }
         for pedal in Pedal::ALL {

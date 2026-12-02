@@ -18,7 +18,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `CabLoader` (reads the chosen file on a background task)
 - `src/delay.rs`, `src/reverb.rs` - Stereo delay; stereo reverb (8-line feedback delay network)
 - `src/comp.rs` - Compressor pedal
-- `src/eq.rs` - EQ pedal: Low and High shelves, Mid bell with a sweepable centre (`Eq`, `EqSettings`)
+- `src/eq.rs` - EQ pedal: Low cut and High cut, Low and High shelves, Mid bell with a sweepable centre (`Eq`, `EqSettings`); its tests are in `src/eq/tests.rs`
 - `src/wah.rs` - Wah pedal: a resonant band-pass (`Wah`, `WahSettings`, `WahMode`), the rocker by
   hand or by the playing (Auto)
 - `src/pitch.rs` - Pitch shifter pedal: `suite_common::dsp::pitch::PitchShifter` (the Pitch Shifter

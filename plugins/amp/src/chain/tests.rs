@@ -576,7 +576,8 @@ fn test_eq_changes_the_sound_in_front_of_the_amp_and_behind_the_cabinet() {
     let input = power_chords(SAMPLE_RATE, 0.5);
     // A clean amp at a low gain, so that what the pedal does is read through it
     let plain = with_amp(Amp::Clear, 0.1);
-    let cut = EqSettings { on: true, low: 0.0, mid: 0.5, freq: 0.5, high: 1.0 };
+    let cut =
+        EqSettings { on: true, low: 0.0, mid: 0.5, freq: 0.5, high: 1.0, ..EqSettings::default() };
     for zone in [Zone::Front, Zone::Back] {
         let order = ChainOrder::default().moved(Pedal::Eq, zone, 0);
         let with = AmpSettings { eq: cut, layout: order.into(), ..plain };
@@ -1991,7 +1992,14 @@ fn test_pedals_off_and_dials_centred_is_the_amp_alone() {
                 drive_level: 1.0,
                 delay: DelaySettings { on: false, ..delay_on(20.0, 0.9, 1.0) },
                 reverb: ReverbSettings { on: false, ..reverb_on(6.0, 1.0) },
-                eq: EqSettings { on: false, low: 1.0, mid: 0.0, freq: 0.2, high: 1.0 },
+                eq: EqSettings {
+                    on: false,
+                    low: 1.0,
+                    mid: 0.0,
+                    freq: 0.2,
+                    high: 1.0,
+                    ..EqSettings::default()
+                },
                 wah: WahSettings {
                     on: false,
                     mode: WahMode::Auto,
@@ -7034,9 +7042,15 @@ fn block_on(kind: EffectKind) -> BlockSettings {
         EffectKind::Fuzz => BlockSettings::Fuzz(fuzz_on(0.8, 0.4)),
         EffectKind::Pitch => BlockSettings::Pitch(pitch_on(-5)),
         EffectKind::Wah => BlockSettings::Wah(wah_at(0.2)),
-        EffectKind::Eq => {
-            BlockSettings::Eq(EqSettings { on: true, low: 0.9, mid: 0.2, freq: 0.4, high: 0.1 })
-        }
+        EffectKind::Eq => BlockSettings::Eq(EqSettings {
+            on: true,
+            low: 0.9,
+            mid: 0.2,
+            freq: 0.4,
+            high: 0.1,
+            low_cut: 0.3,
+            high_cut: 0.4,
+        }),
         EffectKind::Chorus => {
             BlockSettings::Chorus(ChorusSettings { on: true, rate_hz: 1.5, depth: 0.9 })
         }
