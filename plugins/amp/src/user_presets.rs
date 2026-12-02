@@ -1393,8 +1393,6 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A Drive on a slot of its own keeps its voicing (More 1) in a saved preset's line, and the
-    /// More values of a kind that uses none are dropped as its unused knobs are (#481)
     /// An EQ on a slot of its own keeps both cuts (More 1 and 2) in a saved preset's line
     #[test]
     fn test_a_slot_eqs_cuts_survive_a_saved_preset_line() {
@@ -1406,6 +1404,8 @@ pub(crate) mod tests {
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
     }
 
+    /// A Drive on a slot of its own keeps its voicing (More 1) in a saved preset's line, and the
+    /// More values of a kind that uses none are dropped as its unused knobs are (#481)
     #[test]
     fn test_a_slot_drives_voicing_survives_a_saved_preset_line() {
         use crate::slots::{EffectKind, SlotValues};

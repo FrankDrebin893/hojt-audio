@@ -33,7 +33,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   low-pass has its poles so near the unit circle that the glide let the filter's state out as a step larger than the
   signal's own (1.7 times for the low-pass thrown on at 192 kHz); the crossfade stays under it (a test holds it at 44.1
   and 192 kHz, both ends, from Off and to Off). A cut that moves while on glides its corner like the bands
-- The EQ (`eq.rs`) is three biquads of `dsp/filters.rs` in f64, each gliding to a new setting
+- The EQ's three bands (`eq.rs`, after the two cut filters above) are three biquads of `dsp/filters.rs` in f64, each gliding to a new setting
   over 20 ms so a dial turned while playing does not click: Low a shelf at 100 Hz, Mid a bell of
   Q 0.9 centred 200 Hz to 5 kHz on a log scale (Freq 5 is 1 kHz), High a shelf at 4 kHz, each
   -12 to +12 dB with the dial's 5 flat (a dial within 0.01 dB of flat is flat). A flat band is
