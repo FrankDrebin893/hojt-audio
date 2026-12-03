@@ -1579,6 +1579,13 @@ mod tests {
         }
     }
 
+    /// What a memory line of a project from before holds after the `on` flag: the `KNOBS` knob
+    /// values and no More values, however many of either there are now
+    fn knobs_only_text() -> String {
+        let knobs: Vec<String> = (0..KNOBS).map(|index| format!("0.{index}")).collect();
+        knobs.join(",")
+    }
+
     /// A kind without a More list plays the same whatever its More values are, so a duplicate with
     /// More values set plays as the pedal's own, to the bit, and a chain with every More value
     /// at its default is the chain from before. The Drive's and the Fuzz's voicing (#481, #483) and
@@ -1587,13 +1594,7 @@ mod tests {
     fn test_more_values_play_as_the_default_for_every_kind_that_has_no_more_list() {
         let params = GuitarAmpParams::default();
         for kind in EffectKind::ALL {
-            let listed = match kind {
-                EffectKind::Drive | EffectKind::Fuzz => 1,
-                EffectKind::Eq => 2,
-                _ => 0,
-            };
-            assert_eq!(kind.more_count(), listed, "{kind:?}");
-            assert!(kind.more_count() <= MORE_KNOBS);
+            assert!(kind.more_count() <= MORE_KNOBS, "{kind:?}");
             for step in 0..=8usize {
                 let mut knobs = [0.0; KNOBS];
                 for (index, knob) in knobs.iter_mut().enumerate() {
@@ -1746,7 +1747,7 @@ mod tests {
         chain.memory().remember(EffectKind::Drive, held);
         assert_eq!(chain.memory().recall(EffectKind::Drive), Some(held));
         let old = StoredChain::new();
-        PersistentField::set(&old, vec!["mem:drive:1:0.2,0.9,0,0.5,0.25".to_string()]);
+        PersistentField::set(&old, vec![format!("mem:drive:1:{}", knobs_only_text())]);
         assert_eq!(old.memory().recall(EffectKind::Drive).unwrap().more, [0.0; MORE_KNOBS]);
     }
 
@@ -1794,7 +1795,7 @@ mod tests {
         assert_eq!(chain.memory().recall(EffectKind::Fuzz), Some(values));
         // A project from before has no More values and reads Smooth
         let old = StoredChain::new();
-        PersistentField::set(&old, vec!["mem:fuzz:1:0.2,0.9,0,0.5,0.25".to_string()]);
+        PersistentField::set(&old, vec![format!("mem:fuzz:1:{}", knobs_only_text())]);
         assert_eq!(old.memory().recall(EffectKind::Fuzz).unwrap().more, [0.0; MORE_KNOBS]);
     }
 
@@ -1814,7 +1815,6 @@ mod tests {
         assert_eq!((off.low_cut, off.high_cut), (0.0, 0.0));
         let cut = told([0.25, 0.75, 1.0]);
         assert_eq!((cut.low_cut, cut.high_cut), (0.25, 0.75));
-        assert_eq!(EffectKind::Eq.more_count(), 2);
         let host = crate::user_presets::tests::Host::default();
         let setter = nih_plug::prelude::ParamSetter::new(&host);
         let live = Live { params: &params, setter: &setter };

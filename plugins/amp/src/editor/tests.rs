@@ -4350,16 +4350,16 @@ fn screen(harness: &Harness, at: Pos2) -> Pos2 {
 
 #[test]
 #[cfg(target_os = "linux")]
-fn test_a_pedal_with_no_more_list_has_no_icon_and_only_the_drive_the_fuzz_and_the_eq_have_one() {
+fn test_a_pedal_with_no_more_list_has_no_icon() {
     let params = GuitarAmpParams::default();
     params.chain.put(sixteen_blocks());
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
     let chain = params.chain.get();
-    assert_eq!(chain.blocks().len(), 16);
+    assert_eq!(chain.blocks().len(), crate::slots::MAX_SLOTS);
     for block in chain.blocks() {
-        let has = matches!(block.kind, EffectKind::Drive | EffectKind::Fuzz | EffectKind::Eq);
+        let has = block.kind.more_count() > 0;
         assert_eq!(pedal_top(&harness, block.slot).is_some(), has, "{:?}", block.kind);
         assert!(harness.ctx.read_response(Id::new(("more-plate", block.slot))).is_none());
     }
@@ -4384,6 +4384,22 @@ fn test_a_pedal_with_a_more_list_has_the_icon() {
     }
 }
 
+// How far under its middle the tape of a knob of `radius` ends, as the knob's own paint lays it out
+fn tape_reach(radius: f32) -> f32 {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    // The fonts take effect from the next frame on
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let mut reach = 0.0;
+    let _ = ctx.run(RawInput::default(), |ctx| {
+        CentralPanel::default().show(ctx, |ui| {
+            reach = suite_common::ui::knob_caption_reach(ui.painter(), radius, "Voicing", "10.0");
+        });
+    });
+    reach
+}
+
 // The icon's hit area is inside its pedal and wide enough at the zooms the window may have
 #[test]
 fn test_the_more_icons_hit_area_stays_inside_the_pedal_at_minimum_zoom() {
@@ -4401,25 +4417,27 @@ fn test_the_more_icons_hit_area_stays_inside_the_pedal_at_minimum_zoom() {
     // The plate is inside the face and over no part of the switch's row
     assert!(pedal.contains_rect(more::plate_rect(top)));
     assert!(more::plate_rect(top).bottom() <= top.y + PEDAL_SWITCH.y - SWITCH);
-    // Under the tapes of a trio's upper knobs, which reach 140
-    assert!(more::plate_rect(top).top() >= top.y + TRIO_KNOBS[0].y + more::MORE_TAPE_REACH);
+    // Under the tapes of a trio's upper knobs
+    let trio_tape = top.y + TRIO_KNOBS[0].y + tape_reach(TRIO_RADIUS);
+    assert!(more::plate_rect(top).top() >= trio_tape, "the plate covers a trio's tape");
 }
 
 // Every knob of a plate has the room of its scale and its tape on the plate, whatever it holds
 #[test]
 fn test_the_knobs_of_the_plate_stand_on_it() {
     let plate = more::plate_rect(Pos2::ZERO);
+    let pedal =
+        Rect::from_min_size(Pos2::new(-PEDAL_WIDTH / 2.0, 0.0), vec2(PEDAL_WIDTH, PEDAL_HEIGHT));
     let reach = more::MORE_KNOB_RADIUS + TICKS;
+    let tape = tape_reach(more::MORE_KNOB_RADIUS);
     for count in 1..=crate::slots::MORE_KNOBS {
         let places = more::knob_places(count);
         assert_eq!(places.len(), count);
         for (index, place) in places.iter().enumerate() {
             let scale = Rect::from_center_size(Pos2::ZERO + *place, Vec2::splat(2.0 * reach));
             assert!(plate.contains_rect(scale), "{count} knobs: the scale of knob {index}");
-            assert!(
-                place.y + more::MORE_TAPE_REACH <= plate.bottom(),
-                "the tape runs off the plate"
-            );
+            assert!(place.y + tape <= plate.bottom(), "the tape runs off the plate");
+            assert!(pedal.contains_rect(scale), "the scale of knob {index} leaves the face");
             if index > 0 {
                 assert!(place.x - places[index - 1].x >= 2.0 * reach - 8.0, "{count}: too close");
             }

@@ -166,6 +166,16 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-wait-check.sh
 
+      # A report that takes minutes, started with a log wait-check.sh waits for (scripts/run-report.sh)
+      - name: Test the report run
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-run-report.sh
+
+      # Where a changed snapshot render differs (scripts/snapshot-diff.py), in a scratch repository
+      - name: Test the snapshot diff
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-snapshot-diff.sh
+
       # The hook that refuses a heredoc rewrite of a tracked file (scripts/check.sh edit-hook), with stub tool calls
       - name: Test the edit hook
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'

@@ -151,7 +151,9 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      fixes them, runs its gates and pushes. Then a **new** reviewer session looks again, fresh
      again, until the verdict is `accept`. Nothing merges with a finding open. A finding that goes
      against the spec is asked on the issue instead
-   - **Accept**: a finding listed beside `Verdict: accept`, blocking or not, is open: handle it as under
+   - **Accept**: first read the pull request description or the reviewer's last comment and find `Verdict: accept` for
+     the current head commit. A builder's "ready" or "done" is not a verdict: with no such line, start the reviewer and
+     never turn on auto-merge. A finding listed beside `Verdict: accept`, blocking or not, is open: handle it as under
      Revise first. With none open, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
      `gh pr merge <pr> --auto --squash`) and tell Rasmus in a line what to listen to or look at,
      which the builder names. Never merge by hand. If the builder names something only
@@ -238,7 +240,24 @@ What every sub-session is asked to do, for issue `<n>`:
   python heredoc. A chain such as `cargo test ...; UPDATE_IDS=1 cargo test ...; git diff` is one command per Bash call
 - An editor change: view every new or changed snapshot render before the commit (list them with
   `git status --short <plugin>/tests/snapshots`), and name in the pull request which were looked at; one not looked at is
-  said so
+  said so. Then `python3 -I scripts/snapshot-diff.py <plugin>` and paste its table: a changed render differs only where the
+  change draws. A render that differs elsewhere is named in the pull request with the reason, and counts as not looked at
+  until it has been opened
+- Editor tests find a position with the layout's own functions (`board_offset`, `knob_places`, `plate_rect`), never a
+  constant copied from a render. A test that needs the size of a drawn thing asks the code that draws it (the tape under a
+  knob: `suite_common::ui::knob_caption_reach`)
+- A `#[cfg(target_os = ...)]` item, such as a helper only a Linux test uses, is gated like its siblings. When CI fails, read
+  the Windows `Test` job first: it is the only check that sees an ungated Linux-only item
+- "DSP not changed" is proved by `git diff --stat origin/main -- plugins/<plugin>/src ':!plugins/<plugin>/src/editor'`
+  and `git diff --stat origin/main -- crates/suite_common/src/dsp` both printing nothing; paste both commands in the pull
+  request and run no `fingerprint_report`. When either prints something, DSP changed: see the reports line in "Gates",
+  unless the diff is only `#[cfg(test)]` code, which is named in the pull request and needs no report
+- A change to DSP that smooths or glides something: write its click or step test first, before the filter code, measuring the
+  smoothing against the signal's own largest step at 44.1 and 192 kHz, both ends of the dial. A spec's "glide" is a proposal
+  until it passes that test; when it fails, change the design, and name the deviation and the numbers in the pull request
+- A change to what a table drives (a new parameter, a new More knob, a new kind): before the first test run, `grep` the
+  plugin's tests for a count the change moves (`more_count()`, `blocks().len()`, a literal next to them) and make each take its
+  value from the table (`MORE_KNOBS`, `EffectKind::ALL`, the list's own length) instead
 - A change that alters a number a doc names (a plate size, a count): `grep` for the old number in `DESIGN.md`,
   `plugins/amp/notes/`, `ui/STYLE.md` and `scripts/README.md`, and update it in the same pull request
 - A change that moves a size or layout constant (`WINDOW_WIDTH`, a plate or stepper height, a count): before the first
@@ -258,7 +277,10 @@ What every sub-session is asked to do, for issue `<n>`:
   still name them
 - A build uses the worktree's own `target/` (the default). Never set `CARGO_TARGET_DIR` to a path another
   session can also name: two builders on one directory fight over cargo's build lock, and a full
-  `scripts/check.sh` refuses such a path at once (`unset CARGO_TARGET_DIR`). The cold build this costs
+  `scripts/check.sh` refuses such a path at once (`unset CARGO_TARGET_DIR`). The exception is a cloud environment that
+  presets a warm `CARGO_TARGET_DIR` outside the checkout: when `scripts/check.sh target` says warm and the gate's
+  `Other cargo processes running` line says 0, run `CHECK_SHARED_TARGET=1 scripts/check.sh`; a second builder in parallel
+  unsets it again, and a cold build is never started to find out. Otherwise the cold build this costs
   is accepted unless the orchestrator copied the seed into your `target/` (`scripts/seed-target.sh`; `scripts/check.sh target`
   says warm), in which case the workspace's own crates recompile and the rest is reused. Free your own space yourself: when `scripts/check.sh space` stops you, or a build fails with `No
   space left on device`, run `scripts/check.sh space` (it names the sizes, so never `du` by hand), then `cargo clean`
@@ -336,7 +358,10 @@ What every sub-session is asked to do, for issue `<n>`:
      branch of light paths only, as CI does it: quick and the page's links, `scripts/check.sh full` forces all). Run it
      once, in the background, and wait for its `CHECK DONE` line as "Commands in the worktree" says, never `sleep`. The script prints `== <step>` as each starts; the time is in
      `scripts/README.md`, Testing. A cloud session's start hook has already installed CI's packages
-   - The reports named in the spec, before (on `main`) and after
+   - The reports named in the spec, before (on `main`) and after. When DSP changed, start the report on `main` and then on
+     the branch, each with `scripts/run-report.sh <log> cargo test ... -- --ignored <report> --nocapture` in the background,
+     before the first full `scripts/check.sh`, and wait with `scripts/wait-check.sh <log>`, never `sleep`, a Monitor loop or
+     an `echo waiting`; both tables go in the pull request. "CI runs it" is for what a cloud session cannot build
    - The standalone window looked at, if an editor changed
    - `CHANGELOG.md` under `Unreleased` says what a player will notice
    - `/page`: the page and the changelog checked against the branch, ending with
@@ -421,7 +446,7 @@ questions) and the pull request (it reads `gh pr diff <pr>`, or `git diff origin
 the branch). Not what the builder
 thinks of its work, nor why it did what it did. Its brief:
 
-> You review pull request #`<pr>` (branch `<branch>`) of FrankDrebin893/hojte-audio for issue
+> You review pull request #`<pr>` (branch `<branch>`, head commit `<head sha>`) of FrankDrebin893/hojte-audio for issue
 > #`<n>`, before it merges. Read the spec with `gh issue view <n> --json title,body,comments` and the
 > change with `git diff origin/main...HEAD`; where the diff alone is not
 > enough to judge it, read the function or type around the change, not the whole file. For a change under
@@ -439,10 +464,16 @@ thinks of its work, nor why it did what it did. Its brief:
 >    Gain" needs several Gain positions); a claim measured at one setting is a finding
 > 4. **Stays in scope**: nothing the spec did not ask for, and no doc left stale that names a changed
 >    value (a finding, not a fifth score). A line a sibling issue owns that the builder changed is a finding; a
->    stale doc is not, if the spec's "Left to others" gives it to a sibling
+>    stale doc is not, if the spec's "Left to others" gives it to a sibling. A constant has one doc comment, and no two doc
+>    comments stack on one item (a finding too)
+>
+> When the diff holds a new or changed render (`tests/snapshots/*.png`), also open `.claude/skills/design/REVIEW.md` and
+> the surface's source of truth, and list what the renders show against its rule breaks and its Function row as findings
+> (no fifth score; the verdict stays the four scores').
 >
 > Then list each finding as file, line and what is wrong, and end with one line:
-> `Verdict: accept` if all four pass, otherwise `Verdict: revise`.
+> `Verdict: accept` if all four pass, otherwise `Verdict: revise`, followed by ` (commit <head sha>)`, the head
+> commit you read (the orchestrator gives you the sha).
 
 The verdict is the reviewer's: the builder does not overrule a `revise`, it fixes the
 findings or asks on the issue, and a fresh reviewer then looks again.

@@ -23,21 +23,21 @@ const MORE_ICON_RADIUS: f32 = 11.0;
 /// The side of the icon's hit area: wider than the icon, so that at the least zoom
 /// (`MIN_ZOOM`, 0.45) it is still about 21 pixels across. It stands inside the pedal
 pub(crate) const MORE_ICON_HIT: f32 = 48.0;
-/// The plate: from `MORE_PLATE_TOP` to `MORE_PLATE_BOTTOM` down the face, `MORE_PLATE_HALF` either
-/// side of the middle (the face is 90 either side). Over the Level knob of a trio and the lower
-/// knob of a diagonal pair, under the upper knobs and over the footswitch's row, which it clears
+/// The top of the plate, down the face: over the Level knob of a trio and the lower knob of a
+/// diagonal pair, under the upper knobs
 const MORE_PLATE_TOP: f32 = 142.0;
+/// The bottom of the plate, down the face: over the footswitch's row, which it clears
 const MORE_PLATE_BOTTOM: f32 = 247.0;
+/// How far the plate stands either side of the middle (the face is 90 either side)
 const MORE_PLATE_HALF: f32 = 84.0;
+/// The radius of the plate's corners
 const MORE_PLATE_CORNER: f32 = 7.0;
-/// The middle of the knobs' row
-/// The tape under a knob reaches `MORE_TAPE_REACH` below its middle; the upper knobs' tapes on a
-/// trio reach 140, so the plate stands under them
+/// The middle of the knobs' row: the tape under a knob (`ui::knob_caption_reach`) ends on the
+/// plate, and the plate starts under the tapes of a trio's upper knobs
 const MORE_KNOBS_Y: f32 = 175.0;
-#[cfg(test)]
-pub(crate) const MORE_TAPE_REACH: f32 = 67.0;
 /// How far apart the knobs stand (three of the trio's size and their scales fit the plate)
 const MORE_KNOB_PITCH: f32 = 52.0;
+/// The radius of a knob of the plate
 pub(crate) const MORE_KNOB_RADIUS: f32 = 15.0;
 
 /// What a pedal's More list is: how many of a slot's `MORE_KNOBS` a kind uses, what each is
@@ -88,14 +88,18 @@ fn shipped_steps(kind: EffectKind, _: usize) -> &'static [&'static str] {
     }
 }
 
-/// The title of a row of positions, from the plate's top; the lamps, the buttons and the labels
-/// follow it down the plate, which the row fills (a list with one is made of that one alone)
+/// Where the title of a row of positions stands, down from the pedal's top centre (a list with a
+/// row is made of that one alone, and the row fills the plate)
 const MORE_STEPS_TITLE_Y: f32 = 160.0;
+/// Where the lamps of a row of positions stand, under its title
 const MORE_STEPS_LAMP_Y: f32 = 181.0;
+/// Where the push buttons of a row of positions stand, under its lamps
 const MORE_STEPS_BUTTON_Y: f32 = 203.0;
+/// Where the labels of a row of positions stand, under its buttons
 const MORE_STEPS_LABEL_Y: f32 = 227.0;
-/// How far apart the positions of a row stand, and how many fit the plate
+/// How far apart the positions of a row stand
 const MORE_STEPS_PITCH: f32 = 52.0;
+/// How many positions of a row fit the plate
 pub(crate) const MORE_STEPS_MAX: usize = 3;
 
 /// Where the `count` positions of a row stand, about the plate's middle
