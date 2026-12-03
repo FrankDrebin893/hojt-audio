@@ -143,7 +143,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    (`gh issue view <n> --json title,body,comments`), the change (`gh pr diff <pr>`) and the pull
    request's state (`gh pr view <pr>`; CI from the app's report, never a polling loop), and that:
    the pull request says `Closes #<n>` (or `Part of #<n>` for a milestone, see "The builder", 5),
-   names no person, the reviewer's last verdict is `accept`, the retrospective line is there, and
+   names no person, every line of the spec's Proof and Done when is met in the description or listed under its
+   "Departures" (an unmet line with no entry there is a finding), the reviewer's last verdict is `accept`, the retrospective line is there, and
    the issue is `state:review` (a milestone leaves the state as it is). Put the reviewer's last
    verdict with its four scores, and the retrospective line, in the pull request's description.
    - **Revise**: the findings (the reviewer's, and your own) go to the builder session, which
@@ -349,8 +350,10 @@ What every sub-session is asked to do, for issue `<n>`:
    The template's gate line `scripts/check.sh passes` is ticked only when the final `== All of CI's steps pass` was
    printed; otherwise leave it unticked and put a line under it naming what ran (for example "`quick` and
    `cargo test -p amp -p suite_common`, 734 and 103 passed") and that CI's `Test` is the proof of the rest.
-   Before opening the pull request, walk each line of the spec's **Proof** and **Done when** against the description: a
-   line not met is listed there as a departure with its reason.
+   Before opening the pull request, walk each line of the spec's **Proof** and **Done when** against the description: find
+   where the description meets it (a pasted report, a test name, a render, the changelog line). A line not met is listed
+   under a heading "Departures" with its reason, and a line that asks for per-item reasons or targets (per cabinet, per
+   amp) is answered per item, not once for all.
    Put `Closes #<n>`, the report diffs and the screenshot in the description. The orchestrator
    adds the reviewer's verdict and the retrospective line. Then `scripts/move-issue.sh <n> review` (or the label rule above, where `gh` cannot run).
    A piano change that adds a harness scene says in the description that the scene's reference PNG

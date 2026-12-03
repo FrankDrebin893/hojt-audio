@@ -58,6 +58,21 @@ It runs on the Rust version `ci.yml` pins (`--toolchain <version>` for another).
 It runs only the tests listed in `tools/amp_opt/guards.txt` (one full test path a line) with `--exact`, and prints which
 fail. Keep the list to the few tests that earlier tunings broke: each run is about 5 minutes cold, less when warm.
 
+## 5. Blend a tuned set into the baked one
+
+```bash
+python tools/amp_opt/optimize.py blend --amp glow --tuned bench/runs/<run>/best_overrides.txt --fraction 0.2 \
+  --out blend.txt --then "<bake and match loudness>" --reports-before before.txt --reports-after after.txt --guard
+```
+
+Writes `--out` (an overrides file) with the constants `--fraction` of the way from the baked ones to the tuned ones, then runs
+each `--then` step in order, the 1 dB limit between amps (the Spectrum section of two `amp_report` texts: no pair of amps
+may come 1 dB or more closer in a band, averaged over the Gain rows) and the guard tests. The first step that fails ends
+the run and says which; nothing it printed is a result. Rules (tested in `test_blend.py`): a filter that is 0 dB in the tuned
+set keeps its old frequency and Q; arrays may be `a, b`, `[a, b]` or `[x; 5]`; a `gain_db` that stops being monotonic is
+refused; stages the amp does not have, `none` values and `--skip` keys are left alone, each with a line saying so.
+Tests: `python -m unittest discover -s tools/amp_opt -p 'test_*.py'`.
+
 ## A built-in cabinet
 
 `--speaker <id>` (with `diagnose`, or `run --mode cab`) plays that built-in cabinet in place of the amp's own, as
