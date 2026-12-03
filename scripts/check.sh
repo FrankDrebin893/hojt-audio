@@ -446,6 +446,8 @@ full() {
     step bash scripts/test-check-toolchain.sh
     step bash scripts/test-page-hook.sh
     step bash scripts/test-wait-check.sh
+    step bash scripts/test-run-report.sh
+    step bash scripts/test-snapshot-diff.sh
     step bash scripts/test-edit-hook.sh
     echo "== All of CI's steps pass"
 }

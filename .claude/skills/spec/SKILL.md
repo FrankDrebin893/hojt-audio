@@ -30,7 +30,10 @@ in CLAUDE.md.
    taken by the speaker constant, so the amp's is `CLEAR_AMP_CAB`"), so the builder chooses nothing. With none, say
    "no collisions found, searched: <words>".
 3. Post one comment headed `## Spec`, short, in the house voice of CLAUDE.md:
-   - **What changes** for the player, then in the code (modules, not line by line)
+   - **What changes** for the player, then in the code (modules, not line by line). For a pedal's More list (or any
+     parameter the plate shows), say both sides: the pedal's own slot (its parameters, read through `pedal_more` in
+     `plugins/amp/src/slots.rs`) and a duplicated slot (`slot<n>_m<k>`, `SlotMoreParams`), with the normalized values each
+     position takes; a spec that names one side is incomplete
    - **Ids**: parameters added with their `#[id]`, range and default; persisted fields. Never
      a renamed or removed id (Versioning)
    - **Look**: where it sits on the pedal by the style guide; "none" if nothing is drawn. For a

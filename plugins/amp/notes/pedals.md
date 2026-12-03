@@ -86,6 +86,9 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   change asked for during a fade waits for it): no click. A pedal that is off takes the voicing at once. On a slot
   the voicing is More 1 (`slot<n>_m1`, the nearest of three positions, 0.0 Soft); the pedal's own is
   `drive_voicing`; both are shown by the Drive's More plate (#481)
+- A pedal's More list has two sides, and a change to one is a change to both: the pedal's own slot (its own parameters,
+  named in `pedal_more` in `slots.rs`) and a duplicated slot (`slot<n>_m<k>`). Positions take the same normalized values on
+  both sides unless the spec says why not
 - The fuzz's voicing (#483): `FuzzVoicing` (Smooth, Gated, Wide open; ids `smooth`, `gated`, `wide_open`) is a row of
   `FuzzTuning` in `FUZZ_VOICINGS` (limits, bias pull, rectifier mix, gate threshold, trim across Fuzz). Smooth is the pedal
   as it was, to the bit (`test_smooth_is_the_pedal_that_was`; `fingerprint_report` before and after identical): do not touch

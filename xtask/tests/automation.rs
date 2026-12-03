@@ -111,3 +111,28 @@ fn test_next_keeps_the_scope_and_windows_render_rules() {
     let spec = read(".claude/skills/spec/SKILL.md");
     assert!(spec.contains("Left to others"), "`/spec` lost its `Left to others` line");
 }
+
+/// Auto-merge follows a verdict: the Accept step of `/next` names `Verdict: accept` before it names
+/// the call that turns auto-merge on
+#[test]
+fn test_next_reads_the_verdict_before_it_turns_on_auto_merge() {
+    let next = read(".claude/skills/next/SKILL.md");
+    let accept = &next[next.find("- **Accept**").expect("no Accept step")..];
+    let verdict = accept.find("Verdict: accept").expect("Accept names no verdict");
+    let merge = accept.find("set_auto_merge").expect("Accept names no auto-merge call");
+    assert!(verdict < merge, "Accept turns on auto-merge before it reads the verdict");
+}
+
+/// A report that takes minutes is run with `scripts/run-report.sh`, and a new smoothing's click
+/// test comes before the filter code
+#[test]
+fn test_next_runs_long_reports_in_the_background_and_tests_a_smoothing_first() {
+    let next = read(".claude/skills/next/SKILL.md");
+    let gates = &next[next.find("The reports named in the spec").expect("no reports line")..];
+    let line = &gates[..gates.find("\n   - ").unwrap_or(gates.len())];
+    assert!(line.contains("scripts/run-report.sh"), "the reports line lost `run-report.sh`");
+    assert!(
+        next.contains("write its click or step test first, before the filter code"),
+        "`/next` lost the click test first"
+    );
+}

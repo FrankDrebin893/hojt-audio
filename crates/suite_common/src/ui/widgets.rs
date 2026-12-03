@@ -798,13 +798,7 @@ fn knob_caption(
     value: &str,
     print: Color32,
 ) {
-    let (label_size, value_size) = if radius >= BIG_KNOB_RADIUS {
-        (19.0, 14.0)
-    } else if radius < SMALL_KNOB_RADIUS {
-        (13.0, 10.0)
-    } else {
-        (15.0, 11.0)
-    };
+    let (label_size, value_size) = caption_sizes(radius);
     let label_rect = spaced_text(
         painter,
         Pos2::new(center.x, center.y + radius + 18.0),
@@ -817,16 +811,48 @@ fn knob_caption(
     label_tape(painter, Pos2::new(center.x, label_rect.bottom() + 2.0), value, value_size);
 }
 
-/// Value read-out: embossed label tape. `top_center` is the middle of its top edge.
-pub fn label_tape(painter: &Painter, top_center: Pos2, text: &str, size: f32) {
+/// The font sizes of a knob's name and of its value on the tape, by the knob's radius
+fn caption_sizes(radius: f32) -> (f32, f32) {
+    if radius >= BIG_KNOB_RADIUS {
+        (19.0, 14.0)
+    } else if radius < SMALL_KNOB_RADIUS {
+        (13.0, 10.0)
+    } else {
+        (15.0, 11.0)
+    }
+}
+
+/// How far under its middle the tape of a knob of `radius` reaches with the name `label` and the
+/// value `value`: what `param_knob` and its kin draw, measured from the same layout, so that a
+/// test can ask where a knob's print ends
+pub fn knob_caption_reach(painter: &Painter, radius: f32, label: &str, value: &str) -> f32 {
+    let (label_size, value_size) = caption_sizes(radius);
+    let name = layout(painter, &label.to_uppercase(), display(label_size), SILK, LABEL_SPACING);
+    let top = radius + 18.0 + name.size().y + 2.0;
+    tape_layout(painter, Pos2::new(0.0, top), value, value_size).0.bottom()
+}
+
+/// The rectangle of the tape for `text`, whose top edge's middle is `top_center`, and the text
+fn tape_layout(
+    painter: &Painter,
+    top_center: Pos2,
+    text: &str,
+    size: f32,
+) -> (Rect, std::sync::Arc<nih_plug_egui::egui::Galley>) {
     let galley = layout(painter, &text.to_uppercase(), mono(size), TAPE_TEXT, 0.1);
     let padding = vec2(size * 0.6, 2.0);
     let rect = Rect::from_min_size(
         Pos2::new(top_center.x - galley.size().x / 2.0 - padding.x, top_center.y),
         galley.size() + padding * 2.0,
     );
+    (rect, galley)
+}
+
+/// Value read-out: embossed label tape. `top_center` is the middle of its top edge.
+pub fn label_tape(painter: &Painter, top_center: Pos2, text: &str, size: f32) {
+    let (rect, galley) = tape_layout(painter, top_center, text, size);
     super::hardware::paint_tape(painter, rect);
-    painter.galley(rect.min + padding, galley, TAPE_TEXT);
+    painter.galley(rect.min + vec2(size * 0.6, 2.0), galley, TAPE_TEXT);
 }
 
 /// Which way a `stepper` was asked to go

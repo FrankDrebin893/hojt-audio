@@ -140,7 +140,12 @@ numbers are constants at the top of `check.sh`.
 started in the background and redirected to a file is waited on with `scripts/wait-check.sh <file> [seconds]`: it polls
 for the line, prints the last 12 lines and exits 0 on `rc=0`, 1 on any other rc, 2 when it is still running after the limit
 (default 540 s, under the Bash tool's 10 minutes; it prints `STILL RUNNING: <step>` and is called again), 3 when the file
-does not exist (`scripts/test-wait-check.sh` tests it, a step of `check.sh` and CI). `hook`,
+does not exist (`scripts/test-wait-check.sh` tests it, a step of `check.sh` and CI). A report that takes minutes is
+started the same way with `scripts/run-report.sh <log> <command...>`, which ends its log with the same line
+(`CHECK DONE rc=<the command's exit code>`), so `wait-check.sh` waits for it too (`scripts/test-run-report.sh`, a step of
+`check.sh` and CI). `python3 -I scripts/snapshot-diff.py <plugin>` lists each render under `plugins/<plugin>/tests/snapshots`
+that differs from `HEAD` with the bounding box and count of its differing pixels (it only reports, `PIL` is needed;
+`scripts/test-snapshot-diff.sh`, a step of `check.sh` and CI). `hook`,
 `scope` and the one-line modes do not print it (`scripts/test-check-quiet.sh` holds this).
 `check.sh fmt` formats the workspace (`cargo fmt --all`) with the toolchain `ci.yml` pins; unlike `quick`, which only checks,
 it rewrites files, and `quick`'s failure hint points to it. `scripts/test-check-fmt.sh` tests it and is a step of `check.sh` and CI.
