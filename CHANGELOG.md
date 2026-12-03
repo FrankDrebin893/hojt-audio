@@ -23,6 +23,14 @@ GitHub release.
 
 ### Guitar Amp
 
+- Three more built-in cabinets, seventeen in all, in the cabinets' drawer after `FULL RANGE` (no pictures yet: they are
+  drawn like the others for now):
+  - `1X12 SEAL`: one 12" in a sealed box, a tight thump at 95 Hz, a forward honk at 1.5 kHz, bite at 3 kHz and the top gone
+    by 6 kHz. The focused single 12" where the others are open and loose
+  - `2X12 VINT`: two 12"s in a closed box, old and soft: a loose low end, a thick 250 Hz, a strong honk at 1 kHz, a
+    wool-like top from 4.5 kHz and a lot of cone breakup
+  - `1X12 HUSH`: one 12" with no honk and a steep, smooth top from about 4 kHz and hardly any cone breakup, to tame
+    the fizz of a high-gain amp
 - The Fuzz pedal has a voicing on its More side (the dots left of the footswitch), three buttons: Smooth (the pedal as it
   was, and the default, so no saved sound changes), Gated (the note cuts off sharply as it dies and the last of it spits)
   and Wide open (more of an octave-like top and a looser low end). Each is as loud as Smooth. It works on either side of
