@@ -514,7 +514,7 @@ const SEALED_CAB: CabModel = CabModel {
 };
 
 /// Two 12" speakers in a closed box, old and soft: a loose low end (85 Hz, no sharp
-/// peak), a thick 250 Hz, a strong honk at 1 kHz and a top that wilts from 4.5 kHz like
+/// peak), a thick 250 Hz, a clear honk at 1 kHz and a top that wilts from 4.5 kHz like
 /// wool, with a lot of cone breakup. Warm and thick, for rock from before the gain
 const VINTAGE_CAB: CabModel = CabModel {
     resonance_hz: 85.0,

@@ -1442,7 +1442,7 @@ pub mod tests {
         assert!(level("1x12-closed", 1500.0) > level("1x12-closed", 250.0) + 2.0);
         assert!(level("1x12-closed", 3000.0) > level("1x12-closed", 250.0) + 2.0);
         assert!(level("1x12-closed", 8000.0) < level("1x12-closed", 3000.0) - 15.0);
-        // Vintage: a thick 250 Hz, a strong honk at 1 kHz, the top wilting from 4.5 kHz
+        // Vintage: a thick 250 Hz, a clear honk at 1 kHz, the top wilting from 4.5 kHz
         assert!(level("2x12-vintage", 250.0) > level("2x12-vintage", 500.0) + 1.0);
         assert!(level("2x12-vintage", 1000.0) > level("2x12-vintage", 500.0) + 2.0);
         assert!(level("2x12-vintage", 1000.0) > level("2x12-vintage", 2000.0) + 4.0);
