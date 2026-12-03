@@ -54,7 +54,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | Flat (#563) | mid grey bronco | silver cloth | black anodised, cream | chrome skirt | none |
   | Velvet (#563) | burgundy levant | salt-and-pepper cloth | dark wood, cream | cream chicken-head | none |
 
-  (Flat and Velvet have no picture yet, `artwork: None` and no baked layout: the code draws them until #565)
+  | Pocket (#564) | warm red smooth | tan basketweave | brushed chrome, ink | gold top | none |
+  | Solid (#564) | slate smooth | silver cloth | black anodised, cream | black fluted | none |
+
+  (Flat, Velvet, Pocket and Solid have no picture yet, `artwork: None` and no baked layout: the code draws them until #565)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -78,6 +81,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `OWN`, Rumble | dark green bronco | black felt | four 12" | none |
   | `OWN`, Flat | mid grey bronco | silver cloth | one 12" | none |
   | `OWN`, Velvet | burgundy levant | salt-and-pepper cloth | one 15" | none |
+  | `OWN`, Pocket | warm red smooth | tan basketweave | one 8", set high | none |
+  | `OWN`, Solid | slate smooth | silver cloth | two 10" (`Speakers::Two10`, #564) | none |
   | `1X10 SMALL` | tan, smooth | wheat cloth | one 10", set high | none |
   | `1X12 OPEN` | cream levant | silver cloth | one 12" | none |
   | `2X12 OPEN` | grey levant | silver cloth | two 12" | none |

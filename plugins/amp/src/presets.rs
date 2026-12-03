@@ -96,7 +96,7 @@ const USUAL_ORDER: &[&str] = &[
 // the gate starts to close on the tail of every mute. The gate closes 3 dB under its
 // threshold, so that is -60 dB, which was -54 dB with the 6 dB it had before. How fast a
 // gate shuts in a rest is its release, not its threshold: 8 dB of threshold are 9 ms
-pub static PRESETS: [Preset; 45] = [
+pub static PRESETS: [Preset; 49] = [
     Preset {
         name: "Init",
         amp: Amp::Roar,
@@ -855,6 +855,73 @@ pub static PRESETS: [Preset; 45] = [
         delay: (OFF, 350.0, 30.0, 20.0),
         reverb: (ON, 1.8, 18.0),
         comp: (ON, [3.5, 3.5]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Pocket (#564). A small amp in the living room: the Gain at the edge where it starts to
+    // break up, so a soft touch stays clean and a hard one leans into it, and a short room
+    Preset {
+        name: "Stue",
+        amp: Amp::Pocket,
+        second: NO_SECOND,
+        dials: [6.5, 5.0, 5.0, 4.5, 4.0, 4.0],
+        gate: (ON, -58.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.0, 10.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Pocket (#564). The same amp turned all the way up in a basement: fuzzy and squashed,
+    // sagging on every chord, the gate holding back the hiss
+    Preset {
+        name: "Kælder",
+        amp: Amp::Pocket,
+        second: NO_SECOND,
+        dials: [8.0, 5.0, 5.5, 4.5, 4.0, 3.75],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (OFF, 1.5, 20.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Solid (#564). The edgy rhythm sound: hard, symmetric and tight, nothing sagging, no
+    // room behind it
+    Preset {
+        name: "Stål",
+        amp: Amp::Solid,
+        second: NO_SECOND,
+        dials: [4.5, 5.0, 5.0, 5.0, 4.5, 4.5],
+        gate: (ON, -58.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (OFF, 1.5, 20.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Solid (#564). A lead with a hard edge: the Gain up, the mids forward and a short delay
+    Preset {
+        name: "Kant",
+        amp: Amp::Solid,
+        second: NO_SECOND,
+        dials: [7.0, 4.5, 5.5, 5.5, 4.5, 3.8],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (ON, 300.0, 18.0, 14.0),
+        reverb: (ON, 1.0, 8.0),
+        comp: COMP_OFF,
         fuzz: FUZZ_OFF,
         mods: MODS_OFF,
         order: USUAL_ORDER,

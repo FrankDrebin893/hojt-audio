@@ -1453,6 +1453,8 @@ pub fn create(
                             "snap" => set(setter, &params.amp, crate::Amp::Snap),
                             "flat" => set(setter, &params.amp, crate::Amp::Flat),
                             "velvet" => set(setter, &params.amp, crate::Amp::Velvet),
+                            "pocket" => set(setter, &params.amp, crate::Amp::Pocket),
+                            "solid" => set(setter, &params.amp, crate::Amp::Solid),
                             "dual" => {
                                 set(setter, &params.amp, crate::Amp::Thunder);
                                 set(setter, &params.amp2, crate::Amp::Glow);

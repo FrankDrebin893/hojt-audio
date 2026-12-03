@@ -5,35 +5,35 @@ use super::acoustic::blur_db;
 use super::*;
 
 /// The amp's own head, cabinet off, a gate that stays out of the way, the dials at their centres
-fn head(amp: Amp, gain: f32) -> AmpSettings {
+pub(super) fn head(amp: Amp, gain: f32) -> AmpSettings {
     AmpSettings { gate_on: false, cab_on: false, ..with_amp(amp, gain) }
 }
 
 /// The whole amp with its own cabinet
-fn whole(amp: Amp, gain: f32) -> AmpSettings {
+pub(super) fn whole(amp: Amp, gain: f32) -> AmpSettings {
     AmpSettings { gate_on: false, ..with_amp(amp, gain) }
 }
 
 /// What `settings` do to a quiet sine, in dB
-fn response_db(settings: &AmpSettings, freq_hz: f32) -> f32 {
+pub(super) fn response_db(settings: &AmpSettings, freq_hz: f32) -> f32 {
     let input = sine(freq_hz, 0.005, SAMPLE_RATE, 9600);
     to_db(rms(&run(settings, &input, SAMPLE_RATE)[4800..]) / rms(&input[4800..]))
 }
 
 /// Third-octave centres from 80 Hz to 8 kHz
-const THIRDS_HZ: [f32; 21] = [
+pub(super) const THIRDS_HZ: [f32; 21] = [
     80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0, 800.0, 1000.0, 1250.0,
     1600.0, 2000.0, 2500.0, 3150.0, 4000.0, 5000.0, 6300.0, 8000.0,
 ];
 
 /// Chords at the reference level through an amp at Gain 5, in octave bands (dB against the whole)
-fn chord_bands(amp: Amp) -> Vec<f32> {
+pub(super) fn chord_bands(amp: Amp) -> Vec<f32> {
     let chords = at_rms_db(&power_chords(SAMPLE_RATE, 1.0), REFERENCE_DI_DB);
     band_levels_db(&run(&with_amp(amp, 0.5), &chords, SAMPLE_RATE), SAMPLE_RATE)
 }
 
 /// How far apart two amps are: the largest difference of an octave band, in dB
-fn apart_db(a: &[f32], b: &[f32]) -> f32 {
+pub(super) fn apart_db(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0, f32::max)
 }
 
