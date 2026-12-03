@@ -42,10 +42,16 @@ pub enum Amp {
     #[id = "smaeld"]
     #[name = "Snap"]
     Snap,
+    #[id = "flad"]
+    #[name = "Flat"]
+    Flat,
+    #[id = "floejl"]
+    #[name = "Velvet"]
+    Velvet,
 }
 
 impl Amp {
-    pub const ALL: [Amp; 12] = [
+    pub const ALL: [Amp; 14] = [
         Amp::Clear,
         Amp::Roar,
         Amp::Thunder,
@@ -58,6 +64,8 @@ impl Amp {
         Amp::Edge,
         Amp::Wood,
         Amp::Snap,
+        Amp::Flat,
+        Amp::Velvet,
     ];
 
     pub fn model(self) -> &'static AmpModel {
@@ -74,6 +82,8 @@ impl Amp {
             Amp::Edge => &EDGE,
             Amp::Wood => &WOOD,
             Amp::Snap => &SNAP,
+            Amp::Flat => &FLAT,
+            Amp::Velvet => &VELVET,
         }
     }
 
@@ -752,6 +762,43 @@ const SNAP_AMP_CAB: CabModel = CabModel {
     breakup_db: 1.2,
     breakup_seed: 290,
     ir_ms: 5.0,
+};
+
+/// Flat's own: one 12" speaker in an open back, as even as a speaker gets. A lean low end
+/// (the resonance at 135 Hz), nothing in the low mids or the upper mids to speak of, a gentle
+/// lift at 3.2 kHz and a top that is a speaker's (gone above 8 kHz), so a pedal in front is
+/// heard as it is
+const FLAT_AMP_CAB: CabModel = CabModel {
+    resonance_hz: 135.0,
+    resonance_q: 0.7,
+    body: [200.0, 0.8, 0.5],
+    dip: [700.0, 1.0, -1.0],
+    bite: [3200.0, 0.8, 2.0],
+    rolloff_hz: 6500.0,
+    air_ratio: 1.2,
+    breakup_hz: [1500.0, 7000.0],
+    breakup_count: 12,
+    breakup_db: 0.8,
+    breakup_seed: 300,
+    ir_ms: 6.0,
+};
+
+/// Velvet's own: one 15" speaker in a closed box, warm and round. The low end reaches down
+/// to 85 Hz, a broad body at 180 Hz, nothing forward in the mids and a top that is soft and
+/// gone early, with little cone breakup, so nothing is sharp
+const VELVET_AMP_CAB: CabModel = CabModel {
+    resonance_hz: 85.0,
+    resonance_q: 0.9,
+    body: [180.0, 0.7, 2.5],
+    dip: [700.0, 0.9, -2.0],
+    bite: [2200.0, 0.8, 0.0],
+    rolloff_hz: 3800.0,
+    air_ratio: 1.1,
+    breakup_hz: [800.0, 4000.0],
+    breakup_count: 14,
+    breakup_db: 1.0,
+    breakup_seed: 310,
+    ir_ms: 8.0,
 };
 
 /// The circuit archetype an amp runs (`amp/mod.rs` and `preamp.rs` dispatch on this)
@@ -1809,6 +1856,156 @@ static SNAP: AmpModel = AmpModel {
     cab: SNAP_AMP_CAB,
 };
 
+/// Neutral: the amp to put pedals in front of. Nothing in it has a colour. Two stages with
+/// ceilings so high that a guitar at the reference level is not bent anywhere on the Gain
+/// dial up to 7.5, symmetrical, so they add no even harmonics, no lift in front, no focus,
+/// no coloured filter after them, and a tone network that is flat with the dials at their
+/// centres. The power stage holds its peaks as Clear's does and does not sag, so the
+/// last chord of a phrase is as loud as the first
+static FLAT: AmpModel = AmpModel {
+    name: "Flat",
+    model_number: "FL-10",
+    topology: AmpTopology::CleanAcoustic,
+    tight_hz: 20.0,
+    focus: [1000.0, 0.7, 0.0],
+    bright_hz: 2000.0,
+    bright_db: 0.0,
+    stage_count: 2,
+    stages: [
+        StageModel {
+            coupling_hz: 20.0,
+            gain_db: [-4.0, 1.0, 12.0],
+            headroom: [8.0, 8.0],
+            bias: 0.0,
+            bias_shift: 0.0,
+            lowpass_hz: 20000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 20.0,
+            gain_db: [-6.0, 1.0, 14.0],
+            headroom: [6.0, 6.0],
+            bias: 0.0,
+            bias_shift: 0.0,
+            lowpass_hz: 20000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        UNUSED_STAGE,
+        UNUSED_STAGE,
+    ],
+    fizz_hz: None,
+    lowcut_hz: None,
+    mud_cut: [200.0, 1.0, 0.0],
+    air_shelf: [4000.0, 0.0],
+    level_db: [35.5, 29.5, 25.0, 12.0, -1.5],
+    makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    tone: ToneModel {
+        bass_hz: 100.0,
+        bass_db: 10.0,
+        mid_hz: 700.0,
+        mid_q: 0.6,
+        mid_db: 8.0,
+        mid_centre_db: 0.0,
+        scoop_db: 3.0,
+        mid_shift_octaves: 0.3,
+        treble_hz: 4000.0,
+        treble_db: 10.0,
+        mid_level_db: 2.0,
+    },
+    power: PowerModel {
+        drive_db: [-24.0, -4.0, 6.5],
+        volume_db: [-7.5, -7.5, -8.5],
+        clean_to: 0.9,
+        sag: 0.0,
+        sag_attack_ms: 10.0,
+        sag_release_ms: 100.0,
+        driven_sag: 40.0,
+        driven_sag_from: 0.45,
+        resonance_hz: 100.0,
+        resonance_db: 0.4,
+        presence_hz: 5000.0,
+        presence_db: 1.0,
+    },
+    cab: FLAT_AMP_CAB,
+};
+
+/// Dark, warm and round: a clean for jazz and soul. Two stages with high ceilings that bend
+/// only at the very top of the Gain dial and then softly, a warm bump at 200 Hz, a bass
+/// range that reaches far (14 dB of shelf), a bell in front that thickens the low mids and a
+/// top that is rolled off from about 4.5 kHz, in the stages' own low-passes and in a shelf
+/// after them. Its power stage sags a little and slowly, so a chord settles rather than
+/// snaps
+static VELVET: AmpModel = AmpModel {
+    name: "Velvet",
+    model_number: "FJ-12",
+    topology: AmpTopology::CleanAcoustic,
+    tight_hz: 40.0,
+    focus: [300.0, 0.7, 1.0],
+    bright_hz: 1500.0,
+    bright_db: 0.0,
+    stage_count: 2,
+    stages: [
+        StageModel {
+            coupling_hz: 25.0,
+            gain_db: [-4.0, 1.0, 12.0],
+            headroom: [5.0, 6.0],
+            bias: 0.0,
+            bias_shift: 0.2,
+            lowpass_hz: 9000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 30.0,
+            gain_db: [-6.0, 1.0, 14.0],
+            headroom: [3.5, 4.3],
+            bias: 0.03,
+            bias_shift: 0.2,
+            lowpass_hz: 5200.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        UNUSED_STAGE,
+        UNUSED_STAGE,
+    ],
+    fizz_hz: None,
+    lowcut_hz: None,
+    mud_cut: [200.0, 0.8, 2.5],
+    air_shelf: [4500.0, -6.0],
+    level_db: [31.5, 25.5, 19.5, 8.0, 3.0],
+    makeup_db: [0.5, 0.5, 2.0, 0.5, -4.0],
+    tone: ToneModel {
+        bass_hz: 140.0,
+        bass_db: 14.0,
+        mid_hz: 500.0,
+        mid_q: 0.6,
+        mid_db: 8.0,
+        mid_centre_db: 0.0,
+        scoop_db: 3.0,
+        mid_shift_octaves: 0.3,
+        treble_hz: 3500.0,
+        treble_db: 10.0,
+        mid_level_db: 2.0,
+    },
+    power: PowerModel {
+        drive_db: [-24.0, -4.0, 6.5],
+        volume_db: [-7.5, -7.5, -8.5],
+        clean_to: 0.85,
+        sag: 0.03,
+        sag_attack_ms: 25.0,
+        sag_release_ms: 100.0,
+        driven_sag: 40.0,
+        driven_sag_from: 0.45,
+        resonance_hz: 90.0,
+        resonance_db: 1.0,
+        presence_hz: 4000.0,
+        presence_db: 3.0,
+    },
+    cab: VELVET_AMP_CAB,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1859,7 +2056,7 @@ mod tests {
             ids,
             [
                 "klar", "brol", "torden", "glod", "sang", "dron", "knald", "gnist", "skarp",
-                "hvas", "trae", "smaeld"
+                "hvas", "trae", "smaeld", "flad", "floejl"
             ]
         );
         assert_eq!(Amp::ALL.len(), ids.len());

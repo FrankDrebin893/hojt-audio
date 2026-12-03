@@ -31,6 +31,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 mod acoustic;
+mod flat_and_velvet;
 
 const SAMPLE_RATE: f32 = 48000.0;
 const BLOCK: usize = 64;
@@ -39,7 +40,7 @@ const BLOCK: usize = 64;
 // aliases at the usual sample rates
 const ALIAS_TONES_HZ: [f32; 2] = [1245.0, 4186.0];
 // Per amp, at each of the tones
-const ALIAS_LIMITS_DB: [[f64; 2]; 12] = [
+const ALIAS_LIMITS_DB: [[f64; 2]; 14] = [
     [-90.0, -78.0],
     [-89.0, -78.0],
     [-84.0, -84.0],
@@ -50,6 +51,8 @@ const ALIAS_LIMITS_DB: [[f64; 2]; 12] = [
     [-90.0, -78.0],
     [-88.0, -78.0],
     [-88.0, -88.0],
+    [-90.0, -78.0],
+    [-90.0, -78.0],
     [-90.0, -78.0],
     [-90.0, -78.0],
 ];
@@ -1611,9 +1614,12 @@ fn run_switch(
 /// How much steeper than once it has settled an amp may be right after it was switched
 /// to. Clear starts from rest with the whole headroom of its power stage, which holds
 /// its peaks, and has lost an eighth of it to the sag 20 ms later. Wood's power stage holds
-/// its peaks the same way
+/// its peaks the same way. Flat's does too and has no sag at all, so it never has anything to
+/// give way, and from the open cabinet of Wood it reads a hair over 1.35 (1.3503)
 fn from_rest(amp: Amp) -> f32 {
-    if matches!(amp, Amp::Clear | Amp::Wood) {
+    if amp == Amp::Flat {
+        1.45
+    } else if matches!(amp, Amp::Clear | Amp::Wood) {
         1.35
     } else {
         1.2
@@ -1718,11 +1724,18 @@ fn test_switching_amps_with_the_pedals_on_does_not_click() {
                 // Its power stage holds its peaks as Clear's does, pushed by the same pedals,
                 // and it sags far less, so it takes longer to settle: 4.5 from Clear
                 (_, Amp::Wood) => 4.8,
+                // Flat holds its peaks as Wood does, pushed by the same pedals, and never sags,
+                // so what settles Clear and Wood in 20 ms never comes: 5.6 from Clear (the limit
+                // is the number here times 1.4 below)
+                (_, Amp::Flat) => 5.0,
+                // Velvet is dark and smooth, so its own steps are small and the first ones, made
+                // while its filters fill, are large against them: 2.8 from Clear
+                (_, Amp::Velvet) => 2.2,
                 // The same the other way: the step into Snap from Clear is as large as from
                 // Roar or Thunder (0.023), held against two smooth amps it reads 3.5; from Wood,
                 // the other smooth one, 2.5 (with its open cabinet's allowance on top)
                 (Amp::Clear, Amp::Snap) => 3.8,
-                (Amp::Wood, Amp::Snap) => 2.0,
+                (Amp::Wood | Amp::Flat | Amp::Velvet, Amp::Snap) => 2.0,
                 _ => from_rest(to),
             } * out_of_an_open_cabinet(from)
                 * 1.4;
@@ -3899,7 +3912,10 @@ fn test_speakers_sound_apart_and_about_as_loud() {
                     .iter()
                     .zip(&bands)
                     .fold(0.0f32, |top, (a, b)| top.max((a - b).abs()));
-                if apart <= 2.5 {
+                // Velvet's top is rolled off from 4.5 kHz, which takes the difference between two
+                // cabinets that differ mostly up there out of the bands: 2.3 dB at the least
+                let least = if amp == Amp::Velvet { 2.0 } else { 2.5 };
+                if apart <= least {
                     alike.push(format!(
                         "{:?}: {} and {} are {:.1} dB apart",
                         amp, SPEAKERS[speaker].id, SPEAKERS[other].id, apart
@@ -6967,7 +6983,9 @@ fn test_snap_is_brighter_and_tighter_than_clear() {
 fn test_snap_keeps_the_attack_better_than_every_other_amp() {
     let snap = crest_db(Amp::Snap, 0.5);
     for amp in Amp::ALL {
-        if amp != Amp::Snap && amp != Amp::Clear {
+        // Flat bends nothing and never sags, and Velvet is dark and soft: they keep all of the
+        // guitar's own attack, which Snap's power stage rounds off a little
+        if !matches!(amp, Amp::Snap | Amp::Clear | Amp::Flat | Amp::Velvet) {
             let other = crest_db(amp, 0.5);
             assert!(snap > other, "Snap {snap:.1} dB, {amp:?} {other:.1} dB");
         }

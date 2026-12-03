@@ -51,6 +51,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | Thunder | black bronco | perforated steel | black anodised, cream, one red line | black fluted | red |
   | Song | deep blue smooth | salt-and-pepper cloth | brushed brass, ink | black chicken-head | silver |
   | Rumble | dark green bronco | black felt | dark wood, cream | gold top | none |
+  | Flat (#563) | mid grey bronco | silver cloth | black anodised, cream | chrome skirt | none |
+  | Velvet (#563) | burgundy levant | salt-and-pepper cloth | dark wood, cream | cream chicken-head | none |
+
+  (Flat and Velvet have no picture yet, `artwork: None` and no baked layout: the code draws them until #565)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -72,6 +76,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `OWN`, Thunder | black bronco | perforated steel | four 12" | steel corners |
   | `OWN`, Song | deep blue smooth | salt-and-pepper cloth | two 12" | silver piping |
   | `OWN`, Rumble | dark green bronco | black felt | four 12" | none |
+  | `OWN`, Flat | mid grey bronco | silver cloth | one 12" | none |
+  | `OWN`, Velvet | burgundy levant | salt-and-pepper cloth | one 15" | none |
   | `1X10 SMALL` | tan, smooth | wheat cloth | one 10", set high | none |
   | `1X12 OPEN` | cream levant | silver cloth | one 12" | none |
   | `2X12 OPEN` | grey levant | silver cloth | two 12" | none |
@@ -213,7 +219,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   250, which leaves the tops of the pedals and the gaps' plus in view above it. The ghost under a
   dragged card is the same miniature
 - **The amp drawer** (#447, `editor/drawer.rs`, built to be reused for cabinets by #448): a sheet like
-  the bank's (handle, title `AMPS` and a note naming the lane, Close), two rows of six cards, each a
+  the bank's (handle, title `AMPS` and a note naming the lane, Close), two rows of eight cards (sixteen
+  places since #563, the cards 270 wide; more amps scroll one row with the wheel, as the cabinets' drawer does), each a
   miniature head at a third of its size (`ui::amp_head` drawn into `ui::miniature`, in the look of
   `looks::look`, so a new amp has one with nothing else to do; no dial captions or tapes), its name
   and an `On Amp 1` / `On Amp 2` mark for each lane it plays on. The amp that plays on the drawer's lane

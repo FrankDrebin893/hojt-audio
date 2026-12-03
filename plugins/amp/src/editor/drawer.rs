@@ -53,13 +53,14 @@ pub(crate) struct Spec {
     pub rows: usize,
 }
 
-/// The twelve amps: a head at a third of its size and its name beside it, two rows of six
+/// The amps: a head at a third of its size and its name beside it, two rows of eight (sixteen
+/// places; the drawer scrolls from the seventeenth amp on, as the cabinets' does)
 pub(crate) const AMPS: Spec = Spec {
     title: "Amps",
     full: vec2(420.0, 236.0),
     face_width: 140.0,
-    card: vec2(290.0, 96.0),
-    columns: 6,
+    card: vec2(270.0, 96.0),
+    columns: 8,
     rows: 2,
 };
 
@@ -335,7 +336,7 @@ fn paint_card(ui: &Ui, spec: &Spec, rect: Rect, card: &Card, hovered: bool) {
     }
 }
 
-/// The cards of the amps' drawer for `lane`: one for each of the twelve, the one that plays on
+/// The cards of the amps' drawer for `lane`: one for each of the fourteen, the one that plays on
 /// the lane outlined and a mark for each lane an amp plays on
 pub(super) fn amp_cards(params: &crate::GuitarAmpParams, lane: usize) -> Vec<Card> {
     let playing = [params.amp.value(), params.amp2.value()];
