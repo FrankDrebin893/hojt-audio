@@ -1,7 +1,7 @@
 # The tests a tuned set of amp constants must not break: the ones the blend attempts of the Wood and Snap tuning
 # (and the high-gain and cabinet tunings after it) broke. One full test path a line, as `cargo test -p amp --lib --
 # --list` prints it; blank lines and # comments are ignored. `python tools/amp_opt/optimize.py guard` runs exactly
-# these. Keep it to the few that matter: each run is about a minute, and a long list slows every round of a tuning.
+# these. Keep it to the few that matter: each run is about 5 minutes cold (less when warm), and a long list slows every round of a tuning.
 #
 # Loudness and level
 chain::tests::test_level_is_consistent_across_the_gain_dial
