@@ -522,7 +522,7 @@ const OWN_CABS: [CabStyle; 12] = [
 ];
 
 /// The built-in cabinets' looks, by the id of each in `SPEAKERS`
-const SPEAKER_CABS: [(&str, CabStyle); 14] = [
+const SPEAKER_CABS: [(&str, CabStyle); 17] = [
     // Tan, a wheat cloth, the one small speaker high in the box
     (
         "1x10-small",
@@ -651,6 +651,33 @@ const SPEAKER_CABS: [(&str, CabStyle); 14] = [
             ..cab(Tolex::Smooth, rgb(92, 96, 102), Grille::Mesh, STEEL_MESH, Speakers::One12)
         },
     ),
+    // Code-drawn until the pictures arrive. Charcoal bronco with a basketweave cloth: a sealed box
+    (
+        "1x12-closed",
+        CabStyle {
+            ..cab(Tolex::Bronco, rgb(52, 50, 48), Grille::Basketweave, BASKETWEAVE, Speakers::One12)
+        },
+    ),
+    // Brown levant with a wheat cloth: old and warm
+    (
+        "2x12-vintage",
+        CabStyle {
+            ..cab(
+                Tolex::Levant,
+                rgb(96, 62, 40),
+                Grille::Wheat,
+                rgb(204, 178, 124),
+                Speakers::Two12,
+            )
+        },
+    ),
+    // Smooth slate green with a felt, the sound dampened
+    (
+        "1x12-hush",
+        CabStyle {
+            ..cab(Tolex::Smooth, rgb(62, 78, 70), Grille::Felt, rgb(40, 42, 42), Speakers::One12)
+        },
+    ),
 ];
 
 /// A file from the cabinets folder: a plain studio cabinet in grey felt, the one speaker
@@ -761,6 +788,9 @@ mod tests {
             ("1x10-snap", Tolex::Levant, Grille::SaltPepper, Speakers::One10),
             ("2x12-chime", Tolex::Tweed, Grille::Silver, Speakers::Two12),
             ("full-range", Tolex::Smooth, Grille::Mesh, Speakers::One12),
+            ("1x12-closed", Tolex::Bronco, Grille::Basketweave, Speakers::One12),
+            ("2x12-vintage", Tolex::Levant, Grille::Wheat, Speakers::Two12),
+            ("1x12-hush", Tolex::Smooth, Grille::Felt, Speakers::One12),
         ];
         for (id, tolex, grille, speakers) in expected {
             let look = speaker_look(id).unwrap();

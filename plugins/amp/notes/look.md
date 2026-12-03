@@ -86,13 +86,17 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `1X10 SNAP` | red levant | salt-and-pepper cloth | one 10", set high | none |
   | `2X12 CHIME` | pale tweed | silver cloth | two 12" | none |
   | `FULL RANGE` | grey, smooth | perforated steel | one 12" | none |
+  | `1X12 SEAL` | charcoal bronco | basketweave | one 12" | none |
+  | `2X12 VINT` | brown levant | wheat cloth | two 12" | none |
+  | `1X12 HUSH` | slate-green, smooth | dark felt | one 12" | none |
   | a WAV file | charcoal, smooth | grey felt | one 12", a shadow behind the felt | none |
 
   A choice shown with `?` (missing, or a built-in cabinet of another build) or a file shown
   with `!` (unusable) plays the amp's own cabinet and shows its look. Switching the cabinet off
   does not change the look: its LED says so. A new built-in cabinet needs a look in
   `SPEAKER_CABS` (a test walks `SPEAKERS`), and no two built-in looks share covering, grille
-  and speakers. Every cabinet is the same size (a lane's, `LANE_CAB_WIDTH` wide and
+  and speakers (the last three, from #562, have no picture yet and are drawn by the code: `artwork: None`
+  until #565 brings theirs). Every cabinet is the same size (a lane's, `LANE_CAB_WIDTH` wide and
   as tall as the lane); its controls are not on it but on its lane's head and the shared plate
   (above)
 - **Pedal art:** every mini pedal has its own `PAINT_*` and its own `Motif`, all on one theme
@@ -222,7 +226,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - **The cabinet drawer** (#448, `drawer::CABS`, `show_cabs`): the same sheet titled `CABINETS`, cards of a cabinet
   miniature (`ui::cabinet` at 90 wide, no plate, in `looks::cab_look`) and its name, rows of eight, two rows high. The
   cards, in order (`cab_choices`): what is chosen but not there (a `?` card in the amp's own look, first lane
-  only, picking it changes nothing), `OWN`, the fourteen of `SPEAKERS`, the files of the cabinets folder (first
+  only, picking it changes nothing), `OWN`, the seventeen of `SPEAKERS`, the files of the cabinets folder (first
   lane only; the charcoal file look) and an `Open folder` card (a brass folder; it creates the folder and shows it).
   More cards than two rows scroll: the wheel over the sheet moves the rows one at a time (`Drawer.row`, so a card
   is never half cut) and a thin bar at the right edge says where. A click picks the choice as a step did

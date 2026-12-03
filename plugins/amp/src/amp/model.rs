@@ -225,7 +225,7 @@ pub struct Speaker {
 /// The built-in cabinets, in the order the Speaker display steps through them. Each has a
 /// voice of its own, further apart than the amps' own cabinets are (`speaker_report`
 /// prints how far). New ones may go anywhere: a project stores the id, not the place
-pub static SPEAKERS: [Speaker; 14] = [
+pub static SPEAKERS: [Speaker; 17] = [
     Speaker { id: "1x10-small", name: "1X10 SMALL", cab: SMALL_CAB },
     Speaker { id: "1x12-open", name: "1X12 OPEN", cab: OPEN_ONE_CAB },
     Speaker { id: "2x12-open", name: "2X12 OPEN", cab: OPEN_TWO_CAB },
@@ -240,6 +240,10 @@ pub static SPEAKERS: [Speaker; 14] = [
     Speaker { id: "1x10-snap", name: "1X10 SNAP", cab: SNAP_CAB },
     Speaker { id: "2x12-chime", name: "2X12 CHIME", cab: CHIME_CAB },
     Speaker { id: FULL_RANGE_ID, name: "FULL RANGE", cab: FULL_RANGE_CAB },
+    // The names are at most ten letters, as the cabinet's nameplate shows them
+    Speaker { id: "1x12-closed", name: "1X12 SEAL", cab: SEALED_CAB },
+    Speaker { id: "2x12-vintage", name: "2X12 VINT", cab: VINTAGE_CAB },
+    Speaker { id: "1x12-hush", name: "1X12 HUSH", cab: HUSH_CAB },
 ];
 
 /// The one built-in cabinet that is not a guitar speaker (see `FULL_RANGE_CAB`)
@@ -489,6 +493,60 @@ const FULL_RANGE_CAB: CabModel = CabModel {
     breakup_db: 0.0,
     breakup_seed: 0,
     ir_ms: 10.0,
+};
+
+/// One 12" speaker in a sealed box: a tight thump at 95 Hz, the honk forward at 1.5 kHz, a
+/// bite at 3 kHz and the top gone by 6 kHz. Every other single 12" is an open back and
+/// loose; this is the focused one, for a direct, close sound
+const SEALED_CAB: CabModel = CabModel {
+    resonance_hz: 95.0,
+    resonance_q: 1.1,
+    body: [1500.0, 1.0, 6.0],
+    dip: [2200.0, 1.2, -4.0],
+    bite: [3000.0, 1.0, 7.5],
+    rolloff_hz: 6000.0,
+    air_ratio: 1.1,
+    breakup_hz: [1200.0, 6000.0],
+    breakup_count: 24,
+    breakup_db: 2.0,
+    breakup_seed: 240,
+    ir_ms: 6.0,
+};
+
+/// Two 12" speakers in a closed box, old and soft: a loose low end (85 Hz, no sharp
+/// peak), a thick 250 Hz, a clear honk at 1 kHz and a top that wilts from 4.5 kHz like
+/// wool, with a lot of cone breakup. Warm and thick, for rock from before the gain
+const VINTAGE_CAB: CabModel = CabModel {
+    resonance_hz: 85.0,
+    resonance_q: 0.78,
+    body: [250.0, 0.5, 8.0],
+    dip: [1000.0, 1.0, 3.5],
+    bite: [2800.0, 1.0, -1.5],
+    rolloff_hz: 4500.0,
+    air_ratio: 1.8,
+    breakup_hz: [900.0, 5000.0],
+    breakup_count: 30,
+    breakup_db: 3.5,
+    breakup_seed: 250,
+    ir_ms: 10.0,
+};
+
+/// One 12" speaker voiced to tame fizz: a speaker's low end, nothing that honks and a
+/// steep, smooth top from about 4 kHz with hardly any cone breakup. For a lot of gain
+/// where the full-range cabinet is too open and four 12" too big and dark
+const HUSH_CAB: CabModel = CabModel {
+    resonance_hz: 135.0,
+    resonance_q: 0.7,
+    body: [220.0, 0.8, -2.5],
+    dip: [700.0, 1.0, -2.0],
+    bite: [2400.0, 1.0, 1.0],
+    rolloff_hz: 3300.0,
+    air_ratio: 1.0,
+    breakup_hz: [1500.0, 6000.0],
+    breakup_count: 16,
+    breakup_db: 0.8,
+    breakup_seed: 260,
+    ir_ms: 5.0,
 };
 
 /// Clear's own: one 12" speaker in an open back. Light low end, a clear top
@@ -1826,6 +1884,9 @@ mod tests {
             "1x10-snap",
             "2x12-chime",
             "full-range",
+            "1x12-closed",
+            "2x12-vintage",
+            "1x12-hush",
         ] {
             assert!(ids.contains(&id), "{id}");
         }

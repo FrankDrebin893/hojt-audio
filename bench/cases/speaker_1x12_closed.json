@@ -1,0 +1,9 @@
+[
+  {
+    "name": "speaker_1x12_closed",
+    "di": "bench/di/di_crunch.wav",
+    "ref": "bench/ref/fx_crunch.wav",
+    "cab_off": false,
+    "gain": 0.5
+  }
+]

@@ -3697,7 +3697,9 @@ fn test_open_folder_is_the_only_thing_that_opens_the_folder() {
         assert_eq!(opened(), before);
         // The folder's own card does, once, and the choice stays
         let speakers = crate::amp::model::SPEAKERS.len();
-        let folder = drawer::CABS.card_rect(cab_sheet(), 1 + speakers);
+        // (with the built-in ones the folder's card is on the second row of cards)
+        wheel_over_sheet(&mut harness, -1.0);
+        let folder = drawer::CABS.card_rect(cab_sheet(), 1 + speakers - drawer::CABS.columns);
         click(&mut harness, folder.center());
         assert_eq!(opened(), before + 1);
         assert_eq!(*params.cabinet.lock().unwrap(), "");
@@ -3790,8 +3792,9 @@ fn test_every_cabinet_card_lies_on_the_sheet_apart_and_clear_of_close() {
     }
     let top = WINDOW_HEIGHT as f32 - spec.height();
     assert!(top > STACK_TOP + 20.0, "{top}");
-    // The fifteen built-in cards and the amp's own fill two rows exactly: files scroll
-    assert_eq!(spec.columns * spec.rows, 1 + crate::amp::model::SPEAKERS.len() + 1);
+    // The seventeen built-in cards and the amp's own fill more than the two rows: the wheel
+    // brings the rest (and the files) up, a row at a time
+    assert!(spec.last_row(1 + crate::amp::model::SPEAKERS.len()) >= 1);
 }
 
 #[test]
