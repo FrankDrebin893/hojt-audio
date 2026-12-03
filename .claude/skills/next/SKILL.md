@@ -250,7 +250,8 @@ What every sub-session is asked to do, for issue `<n>`:
   the Windows `Test` job first: it is the only check that sees an ungated Linux-only item
 - "DSP not changed" is proved by `git diff --stat origin/main -- plugins/<plugin>/src ':!plugins/<plugin>/src/editor'`
   and `git diff --stat origin/main -- crates/suite_common/src/dsp` both printing nothing; paste both commands in the pull
-  request and run no `fingerprint_report`. When either prints something, DSP changed: see the reports line in "Gates"
+  request and run no `fingerprint_report`. When either prints something, DSP changed: see the reports line in "Gates",
+  unless the diff is only `#[cfg(test)]` code, which is named in the pull request and needs no report
 - A change to DSP that smooths or glides something: write its click or step test first, before the filter code, measuring the
   smoothing against the signal's own largest step at 44.1 and 192 kHz, both ends of the dial. A spec's "glide" is a proposal
   until it passes that test; when it fails, change the design, and name the deviation and the numbers in the pull request
@@ -445,7 +446,7 @@ questions) and the pull request (it reads `gh pr diff <pr>`, or `git diff origin
 the branch). Not what the builder
 thinks of its work, nor why it did what it did. Its brief:
 
-> You review pull request #`<pr>` (branch `<branch>`) of FrankDrebin893/hojte-audio for issue
+> You review pull request #`<pr>` (branch `<branch>`, head commit `<head sha>`) of FrankDrebin893/hojte-audio for issue
 > #`<n>`, before it merges. Read the spec with `gh issue view <n> --json title,body,comments` and the
 > change with `git diff origin/main...HEAD`; where the diff alone is not
 > enough to judge it, read the function or type around the change, not the whole file. For a change under
@@ -471,7 +472,8 @@ thinks of its work, nor why it did what it did. Its brief:
 > (no fifth score; the verdict stays the four scores').
 >
 > Then list each finding as file, line and what is wrong, and end with one line:
-> `Verdict: accept` if all four pass, otherwise `Verdict: revise`.
+> `Verdict: accept` if all four pass, otherwise `Verdict: revise`, followed by ` (commit <head sha>)`, the head
+> commit you read (the orchestrator gives you the sha).
 
 The verdict is the reviewer's: the builder does not overrule a `revise`, it fixes the
 findings or asks on the issue, and a fresh reviewer then looks again.

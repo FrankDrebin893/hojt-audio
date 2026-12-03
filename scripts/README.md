@@ -193,7 +193,8 @@ stubbed `df` and `du` in a temporary repo with two worktrees and is a step of `c
 7 GB per worktree, so a 252 GB volume holds only so many at once: `/next` checks `space` before it starts a session and
 deletes the `target/` of accepted and merged worktrees (`.claude/skills/next/SKILL.md`). A full run also prints the target directory and the number of other cargo processes, and stops at once when
 `CARGO_TARGET_DIR` points outside the checkout (two sessions on one directory fight over cargo's build lock): the fix is
-`unset CARGO_TARGET_DIR`, or `CHECK_SHARED_TARGET=1` on a machine that is yours alone (`scripts/check.sh target` is that check
+`unset CARGO_TARGET_DIR`, or `CHECK_SHARED_TARGET=1` on a machine that is yours alone, or in a cloud session whose environment presets a warm one
+(`scripts/check.sh target` says warm and no other cargo process runs) (`scripts/check.sh target` is that check
 alone; `scripts/test-check-target.sh` tests it and is a step of `check.sh` and CI).
 Under an agent (Claude Code sets `CLAUDECODE=1`; `CI` unset) `check.sh` is quiet: each step keeps its output in
 `target/check-logs/NN-<command>.log` and prints one line, `== <command>: passed in <n> s, log <path>`; a step that fails

@@ -801,14 +801,29 @@ fn knob_caption(
     let (label_size, value_size) = caption_sizes(radius);
     let label_rect = spaced_text(
         painter,
-        Pos2::new(center.x, center.y + radius + 18.0),
+        Pos2::new(center.x, center.y + caption_name_top(radius)),
         Align2::CENTER_TOP,
         &label.to_uppercase(),
         display(label_size),
         print,
         LABEL_SPACING,
     );
-    label_tape(painter, Pos2::new(center.x, label_rect.bottom() + 2.0), value, value_size);
+    label_tape(
+        painter,
+        Pos2::new(center.x, caption_tape_top(label_rect.bottom())),
+        value,
+        value_size,
+    );
+}
+
+/// How far under a knob's middle the top of its name stands, for a knob of `radius`
+fn caption_name_top(radius: f32) -> f32 {
+    radius + 18.0
+}
+
+/// Where the top of a knob's tape stands, given the bottom of its name
+fn caption_tape_top(name_bottom: f32) -> f32 {
+    name_bottom + 2.0
 }
 
 /// The font sizes of a knob's name and of its value on the tape, by the knob's radius
@@ -828,7 +843,7 @@ fn caption_sizes(radius: f32) -> (f32, f32) {
 pub fn knob_caption_reach(painter: &Painter, radius: f32, label: &str, value: &str) -> f32 {
     let (label_size, value_size) = caption_sizes(radius);
     let name = layout(painter, &label.to_uppercase(), display(label_size), SILK, LABEL_SPACING);
-    let top = radius + 18.0 + name.size().y + 2.0;
+    let top = caption_tape_top(caption_name_top(radius) + name.size().y);
     tape_layout(painter, Pos2::new(0.0, top), value, value_size).0.bottom()
 }
 

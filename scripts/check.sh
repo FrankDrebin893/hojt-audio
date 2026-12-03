@@ -387,7 +387,8 @@ check_cold_target() {
 
 # Prints the target directory in use and how many other cargo processes run, and stops when CARGO_TARGET_DIR
 # points outside the checkout: two sessions naming one directory fight over cargo's build lock (a 45-minute
-# gate). CHECK_SHARED_TARGET=1 is for a person whose machine is theirs alone.
+# gate). CHECK_SHARED_TARGET=1 is for a person whose machine is theirs alone, and for a cloud session whose
+# environment presets a warm CARGO_TARGET_DIR (`check.sh target` says warm, no other cargo process runs).
 check_target_dir() {
     local target="${CARGO_TARGET_DIR:-$root/target}" abs
     if [[ "$target" == /* ]]; then abs="$target"; else abs="$PWD/$target"; fi
@@ -402,7 +403,8 @@ check_target_dir() {
             echo "scripts/check.sh: CARGO_TARGET_DIR is $abs, outside this checkout ($root)."
             echo "  Another session can name the same directory and hold cargo's build lock for the whole gate."
             echo "  Fix: unset CARGO_TARGET_DIR (the checkout's own target/ is used)."
-            echo "  On a machine that is yours alone: CHECK_SHARED_TARGET=1 scripts/check.sh"
+            echo "  On a machine that is yours alone, or in a cloud session whose preset target is warm and no other"
+            echo "  cargo process runs: CHECK_SHARED_TARGET=1 scripts/check.sh"
         } >&2
         exit 1
     fi
