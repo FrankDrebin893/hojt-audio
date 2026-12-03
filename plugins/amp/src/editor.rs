@@ -1451,6 +1451,8 @@ pub fn create(
                             "edge" => set(setter, &params.amp, crate::Amp::Edge),
                             "wood" => set(setter, &params.amp, crate::Amp::Wood),
                             "snap" => set(setter, &params.amp, crate::Amp::Snap),
+                            "flat" => set(setter, &params.amp, crate::Amp::Flat),
+                            "velvet" => set(setter, &params.amp, crate::Amp::Velvet),
                             "dual" => {
                                 set(setter, &params.amp, crate::Amp::Thunder);
                                 set(setter, &params.amp2, crate::Amp::Glow);

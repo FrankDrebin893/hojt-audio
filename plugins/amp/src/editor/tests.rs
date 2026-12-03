@@ -3334,7 +3334,10 @@ fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
     for width in [2600.0, WINDOW_WIDTH as f32] {
         let sheet = spec.risen_rect(width, WINDOW_HEIGHT as f32);
         let close = crate::bank::close_rect(sheet);
-        let cards: Vec<Rect> = (0..Amp::ALL.len()).map(|i| spec.card_rect(sheet, i)).collect();
+        // Every place of the grid, the free ones too: sixteen
+        let places = spec.columns * spec.rows;
+        assert_eq!(places, 16);
+        let cards: Vec<Rect> = (0..places).map(|i| spec.card_rect(sheet, i)).collect();
         for (index, card) in cards.iter().enumerate() {
             assert!(sheet.contains_rect(*card), "{index}");
             assert!(!card.intersects(close), "{index}");

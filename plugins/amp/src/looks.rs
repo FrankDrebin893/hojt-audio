@@ -34,7 +34,7 @@ const PILOT_RED: Color32 = rgb(214, 36, 28);
 const PILOT_AMBER: Color32 = rgb(236, 150, 40);
 
 /// The looks, in the order of `Amp::ALL`
-const LOOKS: [Look; 12] = [
+const LOOKS: [Look; 14] = [
     // Clear: ivory, a wheat cloth with a fine gold thread, a chrome panel and chrome knobs
     Look {
         head: HeadStyle {
@@ -376,6 +376,50 @@ const LOOKS: [Look; 12] = [
         },
         knobs: KnobCap::ChromeSkirt,
     },
+    // Flat: mid grey bronco, a silver cloth, a black panel and chrome skirted knobs: nothing
+    // in it has a colour. Drawn by code until its picture arrives (#565)
+    Look {
+        head: HeadStyle {
+            tolex: Tolex::Bronco,
+            covering: rgb(120, 124, 128),
+            piping: None,
+            grille: Grille::Silver,
+            cloth: rgb(172, 172, 168),
+            cloth_stripe: None,
+            grille_height: GRILLE_HEIGHT,
+            panel: Plate::BlackAnodised,
+            print: SILK,
+            panel_stripe: None,
+            jewel: PILOT_RED,
+            corners: None,
+            tube_glow: None,
+            artwork: None,
+            baked_layout: None,
+        },
+        knobs: KnobCap::ChromeSkirt,
+    },
+    // Velvet: burgundy levant, a salt-and-pepper cloth, a dark wood panel and cream chicken-head
+    // knobs. Drawn by code until its picture arrives (#565)
+    Look {
+        head: HeadStyle {
+            tolex: Tolex::Levant,
+            covering: rgb(92, 34, 44),
+            piping: None,
+            grille: Grille::SaltPepper,
+            cloth: rgb(150, 148, 144),
+            cloth_stripe: None,
+            grille_height: GRILLE_HEIGHT,
+            panel: Plate::DarkWood,
+            print: SILK,
+            panel_stripe: None,
+            jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: None,
+            baked_layout: None,
+        },
+        knobs: KnobCap::CreamChickenHead,
+    },
 ];
 
 /// The look of `amp`'s head
@@ -422,7 +466,7 @@ const STEEL_MESH: Color32 = rgb(150, 150, 148);
 const SILVER_CLOTH: Color32 = rgb(172, 172, 168);
 
 /// The amps' own cabinets, in the order of `Amp::ALL`
-const OWN_CABS: [CabStyle; 12] = [
+const OWN_CABS: [CabStyle; 14] = [
     // Clear: one 12" in an open back, ivory with a wheat cloth like its head's
     CabStyle {
         artwork: Some(artwork::CAB_CLEAR),
@@ -519,6 +563,12 @@ const OWN_CABS: [CabStyle; 12] = [
             Speakers::One12,
         )
     },
+    // Flat: one 12" in an open back, mid grey bronco with a silver cloth, like its head's.
+    // Drawn by code until its picture arrives (#565)
+    cab(Tolex::Bronco, rgb(120, 124, 128), Grille::Silver, rgb(172, 172, 168), Speakers::One12),
+    // Velvet: one 15" in a closed box, burgundy levant with a salt-and-pepper cloth, like its
+    // head's. Drawn by code until its picture arrives (#565)
+    cab(Tolex::Levant, rgb(92, 34, 44), Grille::SaltPepper, rgb(150, 148, 144), Speakers::One15),
 ];
 
 /// The built-in cabinets' looks, by the id of each in `SPEAKERS`
@@ -730,6 +780,8 @@ mod tests {
             (Amp::Edge, Tolex::Levant, Plate::BlackAnodised, KnobCap::CreamChickenHead),
             (Amp::Wood, Tolex::Smooth, Plate::DarkWood, KnobCap::GoldTop),
             (Amp::Snap, Tolex::Smooth, Plate::BlackAnodised, KnobCap::ChromeSkirt),
+            (Amp::Flat, Tolex::Bronco, Plate::BlackAnodised, KnobCap::ChromeSkirt),
+            (Amp::Velvet, Tolex::Levant, Plate::DarkWood, KnobCap::CreamChickenHead),
         ];
         for (amp, tolex, panel, knobs) in expected {
             let look = look(amp);
@@ -739,7 +791,7 @@ mod tests {
 
     // Each head is told from the others at a glance: of its covering, its grille, its panel
     // and its knobs, at least two differ from any other head's (there are only four of
-    // some, so with ten amps some are shared), and so does the colour of its covering
+    // some, so with fourteen amps some are shared), and so does the colour of its covering
     #[test]
     fn test_no_two_heads_are_alike() {
         for (i, a) in LOOKS.iter().enumerate() {
@@ -837,6 +889,8 @@ mod tests {
             (Amp::Edge, Tolex::Levant, Grille::Felt, Speakers::Two12, None),
             (Amp::Wood, Tolex::Smooth, Grille::Wheat, Speakers::One12, None),
             (Amp::Snap, Tolex::Smooth, Grille::SaltPepper, Speakers::One12, None),
+            (Amp::Flat, Tolex::Bronco, Grille::Silver, Speakers::One12, None),
+            (Amp::Velvet, Tolex::Levant, Grille::SaltPepper, Speakers::One15, None),
         ];
         for (amp, tolex, grille, speakers, corners) in expected {
             let look = cab_look(amp, "", CabStatus::Fine);

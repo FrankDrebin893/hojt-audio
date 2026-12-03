@@ -96,7 +96,7 @@ const USUAL_ORDER: &[&str] = &[
 // the gate starts to close on the tail of every mute. The gate closes 3 dB under its
 // threshold, so that is -60 dB, which was -54 dB with the 6 dB it had before. How fast a
 // gate shuts in a rest is its release, not its threshold: 8 dB of threshold are 9 ms
-pub static PRESETS: [Preset; 41] = [
+pub static PRESETS: [Preset; 45] = [
     Preset {
         name: "Init",
         amp: Amp::Roar,
@@ -791,6 +791,74 @@ pub static PRESETS: [Preset; 41] = [
         mods: MODS_OFF,
         order: USUAL_ORDER,
     },
+    // Flat (#563). The bed for the pedals in front of it: every dial at the middle, the gate
+    // and nothing else, so what is heard is the guitar and the pedals
+    Preset {
+        name: "Bund",
+        amp: Amp::Flat,
+        second: NO_SECOND,
+        dials: [5.0, 5.0, 5.0, 5.0, 5.0, 4.2],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (OFF, 1.5, 20.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Flat (#563). A plain take for recording: a little compression to even the notes out
+    // and a short room behind them
+    Preset {
+        name: "Studie",
+        amp: Amp::Flat,
+        second: NO_SECOND,
+        dials: [5.0, 5.0, 5.0, 5.0, 5.0, 4.2],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.2, 12.0),
+        comp: (ON, [4.5, 3.5]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Velvet (#563). Warm and round by itself: a light compressor for the peaks of the low
+    // notes, the top down and a small hall
+    Preset {
+        name: "Blød",
+        amp: Amp::Velvet,
+        second: NO_SECOND,
+        dials: [5.0, 5.0, 5.5, 5.5, 5.0, 4.3],
+        gate: (ON, -62.0, 150.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.5, 14.0),
+        comp: (ON, [3.0, 4.0]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Velvet (#563). A night club: the notes evened out by the compressor, the Gain up where
+    // it begins to round off and a longer hall
+    Preset {
+        name: "Natklub",
+        amp: Amp::Velvet,
+        second: NO_SECOND,
+        dials: [7.5, 5.5, 5.5, 5.0, 4.5, 5.0],
+        gate: (ON, -62.0, 150.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [4.5, 5.5]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.8, 18.0),
+        comp: (ON, [3.5, 3.5]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
 ];
 
 /// A dial as printed, 0.0 to 10.0, as its parameter stores it
@@ -1438,7 +1506,13 @@ mod tests {
         sorted.sort_by(f32::total_cmp);
         let middle = sorted[sorted.len() / 2];
         for (preset, loudness) in PRESETS[1..].iter().zip(&heard) {
-            let tuned = matches!(preset.amp, Amp::Clear | Amp::Roar | Amp::Thunder);
+            // Flat and Velvet are clean: they follow the guitar's level, and their peaks (a
+            // power chord is mostly low, which Velvet makes the most of) fit under the safety
+            // clip's knee with the Master down a little, as Clear's do
+            let tuned = matches!(
+                preset.amp,
+                Amp::Clear | Amp::Roar | Amp::Thunder | Amp::Flat | Amp::Velvet
+            );
             let spread = if preset.name == "Kobber" {
                 7.0
             } else if tuned {

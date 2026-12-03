@@ -23,6 +23,12 @@ cargo test -p amp --release loudness_report -- --ignored --nocapture
 # between two held notes per level (the blur of a chord), its response to a quiet sine, aliasing
 cargo test -p amp --release wood_report -- --ignored --nocapture
 
+# Flat and Velvet (#563) against Clear, Wood and Snap: loudness and peaks per Gain, THD of a held note and what two held
+# notes make between them, the head's and the whole amp's response, the Bass dial's reach at 80 Hz, octave bands of chords
+# for every amp and how far each new amp is from the nearest older ones (the largest octave band difference and the mean),
+# against the closest two of the older twelve, and aliasing
+cargo test -p amp --release flat_and_velvet_report -- --ignored --nocapture
+
 # The four amps of #263 against the others: total preamp gain, loudness, octave bands, the bite
 # at 3 to 5 kHz, the fizz above 7 kHz, aliasing, palm mutes. render_voices writes each next to its
 # nearest old amp at Gain 3, 5 and 7 as WAV files in target/renders (voices_*.wav)

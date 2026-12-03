@@ -49,17 +49,22 @@ pub(crate) struct Spec {
     pub face_width: f32,
     pub card: Vec2,
     pub columns: usize,
+    /// The cards share the sheet's width between them, `card.x` being the least: no strip is
+    /// left empty at the right
+    pub fill: bool,
     /// How many rows the sheet is tall enough for
     pub rows: usize,
 }
 
-/// The twelve amps: a head at a third of its size and its name beside it, two rows of six
+/// The amps: a head at a third of its size and its name beside it, two rows of eight (sixteen
+/// places; the drawer scrolls from the seventeenth amp on, as the cabinets' does)
 pub(crate) const AMPS: Spec = Spec {
     title: "Amps",
     full: vec2(420.0, 236.0),
     face_width: 140.0,
-    card: vec2(290.0, 96.0),
-    columns: 6,
+    card: vec2(270.0, 96.0),
+    columns: 8,
+    fill: true,
     rows: 2,
 };
 
@@ -71,6 +76,7 @@ pub(crate) const CABS: Spec = Spec {
     face_width: 90.0,
     card: vec2(250.0, 120.0),
     columns: 8,
+    fill: false,
     rows: 2,
 };
 
@@ -78,18 +84,30 @@ impl Spec {
     /// How tall the sheet stands once it has risen: the title row, the rows of cards and the
     /// margins. It leaves the first lane's head in view above it
     pub(crate) fn height(&self) -> f32 {
-        CARDS_TOP + self.rows as f32 * self.card.y + (self.rows - 1) as f32 * CARD_GAP + FOOT
+        self.cards_top() + self.rows as f32 * self.card.y + (self.rows - 1) as f32 * CARD_GAP + FOOT
+    }
+
+    /// Where the first row starts. Cards that reach the sheet's right edge start 2 points lower,
+    /// to stand clear of Close
+    fn cards_top(&self) -> f32 {
+        CARDS_TOP + if self.fill { 6.0 } else { 0.0 }
     }
 
     /// Where card `index` stands on a sheet filling `sheet`
     pub(crate) fn card_rect(&self, sheet: Rect, index: usize) -> Rect {
         let (column, row) = (index % self.columns, index / self.columns);
+        let width = if self.fill {
+            let room = sheet.width() - 2.0 * PAD - (self.columns - 1) as f32 * CARD_GAP;
+            (room / self.columns as f32).max(self.card.x)
+        } else {
+            self.card.x
+        };
         Rect::from_min_size(
             Pos2::new(
-                sheet.left() + PAD + column as f32 * (self.card.x + CARD_GAP),
-                sheet.top() + CARDS_TOP + row as f32 * (self.card.y + CARD_GAP),
+                sheet.left() + PAD + column as f32 * (width + CARD_GAP),
+                sheet.top() + self.cards_top() + row as f32 * (self.card.y + CARD_GAP),
             ),
-            self.card,
+            vec2(width, self.card.y),
         )
     }
 
@@ -335,7 +353,7 @@ fn paint_card(ui: &Ui, spec: &Spec, rect: Rect, card: &Card, hovered: bool) {
     }
 }
 
-/// The cards of the amps' drawer for `lane`: one for each of the twelve, the one that plays on
+/// The cards of the amps' drawer for `lane`: one for each of the fourteen, the one that plays on
 /// the lane outlined and a mark for each lane an amp plays on
 pub(super) fn amp_cards(params: &crate::GuitarAmpParams, lane: usize) -> Vec<Card> {
     let playing = [params.amp.value(), params.amp2.value()];

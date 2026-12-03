@@ -23,6 +23,16 @@ GitHub release.
 
 ### Guitar Amp
 
+- Two more amps, fourteen in all, at the end of the amps' drawer (no pictures yet: the heads and their own cabinets are
+  drawn like the others for now; the drawer holds sixteen amps in two rows of eight and scrolls beyond that):
+  - **Flat**: the neutral amp, to put pedals in front of. With the dials at 5 it is within 1.5 dB of flat from 80 Hz
+    to 8 kHz, with no bright boost and no sag, and its ceilings are so high that a guitar at the level it is recorded at is
+    not bent anywhere up to Gain 7.5. Its own cabinet is one 12" in an open back with a speaker's top. It pairs with
+    `FULL RANGE`
+  - **Velvet**: a dark, warm, round clean for jazz and soul. A warm bump near 200 Hz, a top rolled off from about
+    4.5 kHz, a Bass dial that reaches further than any other amp's, and a breakup that comes only at the top of the Gain
+    dial and then softly. Its own cabinet is one 15" in a closed box
+  - Four factory presets at the end of the list, two each: `Bund` and `Studie` (Flat), `Blød` and `Natklub` (Velvet)
 - Three more built-in cabinets, seventeen in all, in the cabinets' drawer after `FULL RANGE` (no pictures yet: they are
   drawn like the others for now):
   - `1X12 SEAL`: one 12" in a sealed box, a tight thump at 95 Hz, a forward honk at 1.5 kHz, bite at 3 kHz and the top gone
