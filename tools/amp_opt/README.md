@@ -50,8 +50,10 @@ The optimiser scores sound only; it does not know the amp's tests (loudness, hea
 After baking a candidate into `plugins/amp/src/amp/model.rs`, run
 
 ```bash
-python tools/amp_opt/optimize.py guard --toolchain <the version ci.yml pins>
+python tools/amp_opt/optimize.py guard
 ```
+
+It runs on the Rust version `ci.yml` pins (`--toolchain <version>` for another).
 
 It runs only the tests listed in `tools/amp_opt/guards.txt` (one full test path a line) with `--exact`, and prints which
 fail. Keep the list to the few tests that earlier tunings broke: each run is about a minute.

@@ -6,6 +6,7 @@ import argparse
 from datetime import datetime
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -463,15 +464,22 @@ def read_guards(path: Path) -> list[str]:
     return names
 
 
+def ci_toolchain() -> str | None:
+    """The Rust version .github/workflows/ci.yml pins (the default toolchain of a cloud image crashes the amp's tests)."""
+    m = re.search(r"rust-toolchain@([0-9][0-9.]*)", (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    return m.group(1) if m else None
+
+
 def cmd_guard(args: argparse.Namespace) -> None:
     """Runs only the tests listed in guards.txt against the baked constants of the working tree."""
     guards_file = Path(args.guards)
     names = read_guards(guards_file)
     if not names:
         raise SystemExit(f"{guards_file} lists no tests")
+    toolchain = args.toolchain or ci_toolchain()
     cmd = ["cargo"]
-    if args.toolchain:
-        cmd.append(f"+{args.toolchain}")
+    if toolchain:
+        cmd.append(f"+{toolchain}")
     cmd += ["test", "-p", "amp", "--lib", "--locked", "--profile", args.profile]
     cmd += ["--", "--test-threads=1", "--exact", *names]
     print(f"Guard tests ({len(names)}) against the constants in plugins/amp/src/amp/model.rs:")
@@ -530,7 +538,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     guard.add_argument("--guards", default=str(OPT_DIR / "guards.txt"))
     guard.add_argument("--profile", default="optimised", help="cargo profile (the amp's tests also run optimised)")
-    guard.add_argument("--toolchain", help="e.g. the version CI pins (ci.yml, rust-toolchain@<version>)")
+    guard.add_argument("--toolchain", help="default: the version ci.yml pins")
     return p
 
 
