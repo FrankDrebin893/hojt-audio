@@ -235,12 +235,20 @@ mod tests {
             power.process(&mut burst);
             let early = peak(&burst[..960]);
             let late = peak(&burst[LEN / 2..]);
-            // Flat has none: the last of a long note is as high as the first
-            if model.sag == 0.0 {
+            // Flat has none (and says so here, not by its constant alone): the last of a long
+            // note is as high as the first
+            if amp == Amp::Flat {
+                assert_eq!(model.sag, 0.0);
                 assert_eq!(late, early, "{:?}", amp);
-                continue;
+            } else {
+                assert!(
+                    late < early * (1.0 - 0.5 * model.sag),
+                    "{:?}: {} then {}",
+                    amp,
+                    early,
+                    late
+                );
             }
-            assert!(late < early * (1.0 - 0.5 * model.sag), "{:?}: {} then {}", amp, early, late);
 
             let mut pause = vec![0.0; LEN];
             power.process(&mut pause);

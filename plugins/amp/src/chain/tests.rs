@@ -1725,8 +1725,11 @@ fn test_switching_amps_with_the_pedals_on_does_not_click() {
                 // and it sags far less, so it takes longer to settle: 4.5 from Clear
                 (_, Amp::Wood) => 4.8,
                 // Flat holds its peaks as Wood does, pushed by the same pedals, and never sags,
-                // so what settles Clear and Wood in 20 ms never comes: 5.6 from Clear (the limit
-                // is the number here times 1.4 below)
+                // so what settles Clear and Wood in 20 ms never comes: 5.6 from Clear, a step in
+                // level while the pedals push a zero-sag amp, not a click:
+                // `test_switching_into_flat_and_velvet_has_no_click_at_the_switch` holds the
+                // first 10 ms, where a click would be, to the limit of every other amp (the
+                // limit is the number here times 1.4 below)
                 (_, Amp::Flat) => 5.0,
                 // Velvet is dark and smooth, so its own steps are small and the first ones, made
                 // while its filters fill, are large against them: 2.8 from Clear
@@ -6989,6 +6992,12 @@ fn test_snap_keeps_the_attack_better_than_every_other_amp() {
             let other = crest_db(amp, 0.5);
             assert!(snap > other, "Snap {snap:.1} dB, {amp:?} {other:.1} dB");
         }
+    }
+    // The two that bend nothing keep more, but not without bound: Flat 0.7 dB and Velvet 2.0 dB
+    // over Snap's 14.3, and the clean guitar's own crest is what they hand on
+    for amp in [Amp::Flat, Amp::Velvet] {
+        let other = crest_db(amp, 0.5);
+        assert!(other < snap + 3.0, "Snap {snap:.1} dB, {amp:?} {other:.1} dB");
     }
 }
 

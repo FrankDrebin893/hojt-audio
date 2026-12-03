@@ -166,6 +166,30 @@ fn test_flat_and_velvet_sit_apart_from_every_older_amp() {
     }
 }
 
+#[test]
+fn test_switching_into_flat_and_velvet_has_no_click_at_the_switch() {
+    // With the pedals on, the step into Flat reads 5.6 times its own over the 200 ms after the
+    // switch: that is the zero-sag stage settling while the drive and compressor push it, 20 ms
+    // or more later. A click would be in the first 10 ms, where the output fades out and in
+    // (4.5 ms): there the step is held to what any other amp is allowed
+    let at = 300 * BLOCK;
+    let early = 480;
+    let input = power_chords(SAMPLE_RATE, 2.0);
+    for to in [Amp::Flat, Amp::Velvet] {
+        for from in Amp::ALL {
+            if from == to {
+                continue;
+            }
+            let pedals =
+                |amp: Amp| AmpSettings { cab_mic: 1.0, cab_res: 1.0, ..everything_on(amp, 0.5) };
+            let output = run_change(&pedals(from), &pedals(to), &input, at);
+            let own = largest_step(&output[4800..at]).max(largest_step(&output[at + 9600..]));
+            let ratio = largest_step(&output[at - 1..at + early]) / own;
+            assert!(ratio < 1.2 * 1.4, "{from:?} to {to:?}: {ratio:.2} times its own in 10 ms");
+        }
+    }
+}
+
 /// What Flat and Velvet were tuned with:
 ///   cargo test -p amp --release flat_and_velvet_report -- --ignored --nocapture
 #[test]
