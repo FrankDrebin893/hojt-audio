@@ -45,6 +45,9 @@ reference renders instead of relying solely on synthetic sine-wave metrics.
    - Bake winning constants into `plugins/amp/src/amp/model.rs`, keeping each stage's `gain_db` monotonic `[g0, g5, g10]`.
    - Never add real maker/trademark names or per-amp `match amp` branches; verify with:
      `cargo test -p amp --test rules`
+   - Run the guard tests the optimiser does not know: `python tools/amp_opt/optimize.py guard` (the tests of
+     `tools/amp_opt/guards.txt`: loudness, headroom, tightness, note separation) after each bake and before the reports,
+     and on a blend of the winning constants with the old ones before trying another blend; it names the failing tests
    - Rebuild `amp_bench --profile optimised` and run `diagnose` with no `--overrides` to verify baked output.
    - Every constant you change must affect the sound. A filter still at 0 dB after baking keeps its old frequency
      and Q, and a field the amp's topology does not read keeps its old value.

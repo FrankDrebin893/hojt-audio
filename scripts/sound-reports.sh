@@ -21,16 +21,20 @@ package_of() {
     esac
 }
 
+# One line a report: <plugin> <report name> [<full test path>]. A report with a path runs as that one test
+# (`--exact`): a plain filter is a substring match, so `fingerprint_report` also ran `slot_fingerprint_report`
+# and their output interleaved. Give the path (`cargo test -p <package> -- --list --ignored`) wherever another
+# test's name contains the report's.
 reports='
-amp fingerprint_report
-amp loudness_report
-amp mic_report
-amp preset_report
-amp preset_gate_report
-amp effects_report
-amp comp_report
-amp mods_report
-amp pitch_report
+amp fingerprint_report chain::tests::fingerprint_report
+amp loudness_report chain::tests::loudness_report
+amp mic_report cab::tests::mic_report
+amp preset_report presets::tests::preset_report
+amp preset_gate_report presets::tests::preset_gate_report
+amp effects_report reverb::tests::effects_report
+amp comp_report comp::tests::comp_report
+amp mods_report mods::tests::mods_report
+amp pitch_report pitch::tests::pitch_report
 drums kit_report
 bass bass_report
 pad pad_report
@@ -57,12 +61,17 @@ wait_for_room() {
 }
 
 one_report() {
-    local plugin=$1 report=$2
+    local plugin=$1 report=$2 path=${3:-} exact=""
+    if [ -n "$path" ]; then
+        exact="--exact"
+    else
+        path=$report
+    fi
     local file="$out/${plugin}_${report}.txt"
     # Only what the report prints (stdout): cargo's build output and warnings go to stderr and
     # carry source line numbers, which move with any edit
     # shellcheck disable=SC2086
-    if cargo test -q -p "$(package_of "$plugin")" $profile --locked "$report" -- --ignored --nocapture > "$file.raw" 2>/dev/null; then
+    if cargo test -q -p "$(package_of "$plugin")" $profile --locked "$path" -- --ignored --nocapture $exact > "$file.raw" 2>/dev/null; then
         # Timings differ from run to run and machine to machine: leave them out (the cost tables
         # that end effects_report, pitch_report and quality_report, the ns columns of comp_report),
         # and the test harness's "has been running for over 60 seconds", which lands in the
@@ -82,10 +91,10 @@ packages=$(while read -r plugin _; do [ -n "$plugin" ] && echo "-p $(package_of 
 # shellcheck disable=SC2086
 cargo test -q $packages $profile --locked --no-run > /dev/null 2>&1 || true
 
-while read -r plugin report; do
+while read -r plugin report path; do
     [ -z "$plugin" ] && continue
     wait_for_room
-    one_report "$plugin" "$report" &
+    one_report "$plugin" "$report" "$path" &
 done <<< "$reports"
 
 if [ "${1:-}" = "--renders" ]; then

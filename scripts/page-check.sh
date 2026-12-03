@@ -118,6 +118,14 @@ case "${1:-}" in
     links) links ;;
     hook)
         input=$(cat)
+        # Judge the work tree the session is in (the hook input's `cwd`), not this script's own checkout: a session in
+        # a worktree has the main checkout as its project directory, which may hold other, unpushed commits
+        dir=$(sed -nE 's/.*"cwd" *: *"(([^"\\]|\\.)*)".*/\1/p' <<< "$input" | head -1)
+        dir=${dir//\\\\//}
+        if [ -n "$dir" ] && top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null); then
+            cd "$top"
+            marker="$(git rev-parse --git-path page-checked)"
+        fi
         # Asked once already in this stop: let the session end, so a hook never loops.
         if echo "$input" | grep -qE '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then
             exit 0
