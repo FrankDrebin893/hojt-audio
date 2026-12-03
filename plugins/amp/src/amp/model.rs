@@ -48,10 +48,16 @@ pub enum Amp {
     #[id = "floejl"]
     #[name = "Velvet"]
     Velvet,
+    #[id = "lomme"]
+    #[name = "Pocket"]
+    Pocket,
+    #[id = "massiv"]
+    #[name = "Solid"]
+    Solid,
 }
 
 impl Amp {
-    pub const ALL: [Amp; 14] = [
+    pub const ALL: [Amp; 16] = [
         Amp::Clear,
         Amp::Roar,
         Amp::Thunder,
@@ -66,6 +72,8 @@ impl Amp {
         Amp::Snap,
         Amp::Flat,
         Amp::Velvet,
+        Amp::Pocket,
+        Amp::Solid,
     ];
 
     pub fn model(self) -> &'static AmpModel {
@@ -84,6 +92,8 @@ impl Amp {
             Amp::Snap => &SNAP,
             Amp::Flat => &FLAT,
             Amp::Velvet => &VELVET,
+            Amp::Pocket => &POCKET,
+            Amp::Solid => &SOLID,
         }
     }
 
@@ -799,6 +809,41 @@ const VELVET_AMP_CAB: CabModel = CabModel {
     breakup_db: 1.0,
     breakup_seed: 310,
     ir_ms: 8.0,
+};
+
+/// Pocket's own: one 8" speaker in a small box, set high. Hardly any low end, a hump of
+/// honk at 900 Hz and a top that is gone by 5 kHz, with a lot of cone breakup, so a small
+/// amp turned up sounds like one
+const POCKET_AMP_CAB: CabModel = CabModel {
+    resonance_hz: 150.0,
+    resonance_q: 0.8,
+    body: [450.0, 0.8, 3.0],
+    dip: [1800.0, 1.0, -2.5],
+    bite: [2600.0, 0.9, 2.0],
+    rolloff_hz: 5200.0,
+    air_ratio: 1.3,
+    breakup_hz: [1200.0, 5000.0],
+    breakup_count: 22,
+    breakup_db: 2.4,
+    breakup_seed: 320,
+    ir_ms: 6.0,
+};
+
+/// Solid's own: two 10" speakers in a closed box, firm and quick in the lows, little in the
+/// low mids, a bite at 3.4 kHz and a top that is let through to 5.5 kHz and then stops
+const SOLID_AMP_CAB: CabModel = CabModel {
+    resonance_hz: 140.0,
+    resonance_q: 1.1,
+    body: [220.0, 0.9, 1.0],
+    dip: [600.0, 1.0, -3.0],
+    bite: [3400.0, 0.8, 6.0],
+    rolloff_hz: 5500.0,
+    air_ratio: 1.2,
+    breakup_hz: [1100.0, 6000.0],
+    breakup_count: 24,
+    breakup_db: 2.2,
+    breakup_seed: 330,
+    ir_ms: 7.0,
 };
 
 /// The circuit archetype an amp runs (`amp/mod.rs` and `preamp.rs` dispatch on this)
@@ -2006,6 +2051,154 @@ static VELVET: AmpModel = AmpModel {
     cab: VELVET_AMP_CAB,
 };
 
+/// A small amp turned up: low headroom, so it breaks up from about Gain 3, and a power stage
+/// that sags deeply, so a hard chord squashes and blooms and comes back. The low end is let
+/// into the clipping and goes loose, the mids hump at 900 Hz and the top is rolled off by
+/// 5 kHz. Two stages, the second lower than the first: fuzzy, not high-gain, at Gain 10
+static POCKET: AmpModel = AmpModel {
+    name: "Pocket",
+    model_number: "PK-5",
+    topology: AmpTopology::VintageCrunch,
+    tight_hz: 45.0,
+    focus: [900.0, 0.7, 3.0],
+    bright_hz: 1800.0,
+    bright_db: 1.0,
+    stage_count: 2,
+    stages: [
+        StageModel {
+            coupling_hz: 20.0,
+            gain_db: [-4.0, 12.0, 17.0],
+            headroom: [1.4, 1.8],
+            bias: 0.08,
+            bias_shift: 0.9,
+            lowpass_hz: 7000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 30.0,
+            gain_db: [-6.0, 10.0, 17.0],
+            headroom: [1.0, 1.5],
+            bias: 0.12,
+            bias_shift: 0.9,
+            lowpass_hz: 5200.0,
+            second_order: false,
+            finer_when_driven: true,
+        },
+        UNUSED_STAGE,
+        UNUSED_STAGE,
+    ],
+    fizz_hz: Some(5000.0),
+    lowcut_hz: None,
+    mud_cut: [300.0, 0.8, 0.0],
+    air_shelf: [3000.0, -1.0],
+    level_db: [29.5, 20.0, 8.5, 5.5, 1.0],
+    makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    tone: ToneModel {
+        bass_hz: 120.0,
+        bass_db: 10.0,
+        mid_hz: 900.0,
+        mid_q: 0.7,
+        mid_db: 8.0,
+        mid_centre_db: 2.5,
+        scoop_db: 3.0,
+        mid_shift_octaves: 0.3,
+        treble_hz: 2400.0,
+        treble_db: 10.0,
+        mid_level_db: 2.0,
+    },
+    power: PowerModel {
+        drive_db: [-22.0, -4.0, 12.0],
+        volume_db: [-7.5, -7.0, -7.5],
+        clean_to: 0.0,
+        sag: 0.45,
+        sag_attack_ms: 20.0,
+        sag_release_ms: 110.0,
+        driven_sag: 0.0,
+        driven_sag_from: 0.0,
+        resonance_hz: 95.0,
+        resonance_db: 2.5,
+        presence_hz: 3200.0,
+        presence_db: 3.0,
+    },
+    cab: POCKET_AMP_CAB,
+};
+
+/// Transistor style: nothing sags and nothing leans to one side. Two stages with high ceilings,
+/// the same up and down (so odd harmonics only, no bias and no shift), that only add gain; the
+/// clipping is done by the power stage, which is straight up to a knee close under its ceiling
+/// (`clean_to`) and bends only what goes over, so the corner is abrupt and no softer than the
+/// stage's own. Bright and edgy, a tight low end and a top held to 5 kHz so the edge does not
+/// fizz
+static SOLID: AmpModel = AmpModel {
+    name: "Solid",
+    model_number: "MS-60",
+    topology: AmpTopology::VintageCrunch,
+    tight_hz: 240.0,
+    focus: [2800.0, 0.8, 3.0],
+    bright_hz: 2500.0,
+    bright_db: 4.0,
+    stage_count: 2,
+    stages: [
+        StageModel {
+            coupling_hz: 60.0,
+            gain_db: [0.0, 8.0, 14.0],
+            headroom: [3.0, 3.0],
+            bias: 0.0,
+            bias_shift: 0.0,
+            lowpass_hz: 12000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 90.0,
+            gain_db: [-2.0, 8.0, 14.0],
+            headroom: [1.1, 1.1],
+            bias: 0.0,
+            bias_shift: 0.0,
+            lowpass_hz: 8000.0,
+            second_order: true,
+            finer_when_driven: true,
+        },
+        UNUSED_STAGE,
+        UNUSED_STAGE,
+    ],
+    fizz_hz: Some(5500.0),
+    lowcut_hz: Some(230.0),
+    mud_cut: [350.0, 1.0, -1.5],
+    air_shelf: [4000.0, 3.0],
+    level_db: [31.5, 26.0, 21.0, 14.0, 10.5],
+    makeup_db: [4.5, 4.5, 5.0, 6.0, 6.0],
+    tone: ToneModel {
+        bass_hz: 110.0,
+        bass_db: 10.0,
+        mid_hz: 1000.0,
+        mid_q: 0.7,
+        mid_db: 8.0,
+        mid_centre_db: 0.0,
+        scoop_db: 3.0,
+        mid_shift_octaves: 0.3,
+        treble_hz: 3500.0,
+        treble_db: 10.0,
+        mid_level_db: 2.0,
+    },
+    power: PowerModel {
+        drive_db: [-18.0, 0.0, 16.0],
+        volume_db: [-19.0, -17.5, -19.0],
+        clean_to: 0.8,
+        sag: 0.0,
+        sag_attack_ms: 10.0,
+        sag_release_ms: 100.0,
+        driven_sag: 0.0,
+        driven_sag_from: 0.0,
+        resonance_hz: 110.0,
+        resonance_db: 1.5,
+        presence_hz: 4500.0,
+        presence_db: 5.0,
+    },
+    cab: SOLID_AMP_CAB,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2056,7 +2249,7 @@ mod tests {
             ids,
             [
                 "klar", "brol", "torden", "glod", "sang", "dron", "knald", "gnist", "skarp",
-                "hvas", "trae", "smaeld", "flad", "floejl"
+                "hvas", "trae", "smaeld", "flad", "floejl", "lomme", "massiv"
             ]
         );
         assert_eq!(Amp::ALL.len(), ids.len());

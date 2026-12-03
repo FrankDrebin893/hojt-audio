@@ -34,7 +34,7 @@ const PILOT_RED: Color32 = rgb(214, 36, 28);
 const PILOT_AMBER: Color32 = rgb(236, 150, 40);
 
 /// The looks, in the order of `Amp::ALL`
-const LOOKS: [Look; 14] = [
+const LOOKS: [Look; 16] = [
     // Clear: ivory, a wheat cloth with a fine gold thread, a chrome panel and chrome knobs
     Look {
         head: HeadStyle {
@@ -420,6 +420,50 @@ const LOOKS: [Look; 14] = [
         },
         knobs: KnobCap::CreamChickenHead,
     },
+    // Pocket: a small amp in warm red smooth vinyl, a basketweave of tan threads, a chrome panel
+    // and gold-topped knobs. Drawn by code until its picture arrives (#565)
+    Look {
+        head: HeadStyle {
+            tolex: Tolex::Smooth,
+            covering: rgb(168, 62, 48),
+            piping: None,
+            grille: Grille::Basketweave,
+            cloth: rgb(178, 150, 104),
+            cloth_stripe: None,
+            grille_height: GRILLE_HEIGHT,
+            panel: Plate::BrushedChrome,
+            print: INK,
+            panel_stripe: None,
+            jewel: PILOT_RED,
+            corners: None,
+            tube_glow: None,
+            artwork: None,
+            baked_layout: None,
+        },
+        knobs: KnobCap::GoldTop,
+    },
+    // Solid: slate smooth vinyl, a silver cloth, a black panel and the pedals' black fluted knobs:
+    // an amp with no tubes to glow. Drawn by code until its picture arrives (#565)
+    Look {
+        head: HeadStyle {
+            tolex: Tolex::Smooth,
+            covering: rgb(52, 58, 66),
+            piping: None,
+            grille: Grille::Silver,
+            cloth: rgb(172, 172, 168),
+            cloth_stripe: None,
+            grille_height: GRILLE_HEIGHT,
+            panel: Plate::BlackAnodised,
+            print: SILK,
+            panel_stripe: None,
+            jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: None,
+            baked_layout: None,
+        },
+        knobs: KnobCap::Fluted,
+    },
 ];
 
 /// The look of `amp`'s head
@@ -466,7 +510,7 @@ const STEEL_MESH: Color32 = rgb(150, 150, 148);
 const SILVER_CLOTH: Color32 = rgb(172, 172, 168);
 
 /// The amps' own cabinets, in the order of `Amp::ALL`
-const OWN_CABS: [CabStyle; 14] = [
+const OWN_CABS: [CabStyle; 16] = [
     // Clear: one 12" in an open back, ivory with a wheat cloth like its head's
     CabStyle {
         artwork: Some(artwork::CAB_CLEAR),
@@ -569,6 +613,21 @@ const OWN_CABS: [CabStyle; 14] = [
     // Velvet: one 15" in a closed box, burgundy levant with a salt-and-pepper cloth, like its
     // head's. Drawn by code until its picture arrives (#565)
     cab(Tolex::Levant, rgb(92, 34, 44), Grille::SaltPepper, rgb(150, 148, 144), Speakers::One15),
+    // Pocket: one 8" in a small box, set high, warm red with a tan basketweave like its head's.
+    // Drawn by code until its picture arrives (#565)
+    CabStyle {
+        set_high: true,
+        ..cab(
+            Tolex::Smooth,
+            rgb(168, 62, 48),
+            Grille::Basketweave,
+            rgb(178, 150, 104),
+            Speakers::One8,
+        )
+    },
+    // Solid: two 10" in a closed box, slate with a silver cloth like its head's. Drawn by code
+    // until its picture arrives (#565)
+    cab(Tolex::Smooth, rgb(52, 58, 66), Grille::Silver, rgb(172, 172, 168), Speakers::Two10),
 ];
 
 /// The built-in cabinets' looks, by the id of each in `SPEAKERS`
@@ -782,6 +841,8 @@ mod tests {
             (Amp::Snap, Tolex::Smooth, Plate::BlackAnodised, KnobCap::ChromeSkirt),
             (Amp::Flat, Tolex::Bronco, Plate::BlackAnodised, KnobCap::ChromeSkirt),
             (Amp::Velvet, Tolex::Levant, Plate::DarkWood, KnobCap::CreamChickenHead),
+            (Amp::Pocket, Tolex::Smooth, Plate::BrushedChrome, KnobCap::GoldTop),
+            (Amp::Solid, Tolex::Smooth, Plate::BlackAnodised, KnobCap::Fluted),
         ];
         for (amp, tolex, panel, knobs) in expected {
             let look = look(amp);
@@ -791,7 +852,7 @@ mod tests {
 
     // Each head is told from the others at a glance: of its covering, its grille, its panel
     // and its knobs, at least two differ from any other head's (there are only four of
-    // some, so with fourteen amps some are shared), and so does the colour of its covering
+    // some, so with sixteen amps some are shared), and so does the colour of its covering
     #[test]
     fn test_no_two_heads_are_alike() {
         for (i, a) in LOOKS.iter().enumerate() {
@@ -891,6 +952,8 @@ mod tests {
             (Amp::Snap, Tolex::Smooth, Grille::SaltPepper, Speakers::One12, None),
             (Amp::Flat, Tolex::Bronco, Grille::Silver, Speakers::One12, None),
             (Amp::Velvet, Tolex::Levant, Grille::SaltPepper, Speakers::One15, None),
+            (Amp::Pocket, Tolex::Smooth, Grille::Basketweave, Speakers::One8, None),
+            (Amp::Solid, Tolex::Smooth, Grille::Silver, Speakers::Two10, None),
         ];
         for (amp, tolex, grille, speakers, corners) in expected {
             let look = cab_look(amp, "", CabStatus::Fine);

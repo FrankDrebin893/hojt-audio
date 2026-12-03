@@ -29,6 +29,12 @@ cargo test -p amp --release wood_report -- --ignored --nocapture
 # against the closest two of the older twelve, and aliasing
 cargo test -p amp --release flat_and_velvet_report -- --ignored --nocapture
 
+# Pocket and Solid (#564) against Glow, Crack and Edge: loudness and peaks per Gain, THD of a held note, the second and third
+# harmonic, the width of the knee (dB of level for the third harmonic to climb from 40 to 20 dB under the note), sag, the
+# whole amp's response, octave bands of chords for every amp and the distance of each to the nearest older ones and to
+# Glow and Crack, and aliasing
+cargo test -p amp --release pocket_and_solid_report -- --ignored --nocapture
+
 # The four amps of #263 against the others: total preamp gain, loudness, octave bands, the bite
 # at 3 to 5 kHz, the fizz above 7 kHz, aliasing, palm mutes. render_voices writes each next to its
 # nearest old amp at Gain 3, 5 and 7 as WAV files in target/renders (voices_*.wav)

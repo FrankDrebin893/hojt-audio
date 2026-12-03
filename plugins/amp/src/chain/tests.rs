@@ -32,6 +32,7 @@ use std::time::Instant;
 
 mod acoustic;
 mod flat_and_velvet;
+mod pocket_and_solid;
 
 const SAMPLE_RATE: f32 = 48000.0;
 const BLOCK: usize = 64;
@@ -40,7 +41,7 @@ const BLOCK: usize = 64;
 // aliases at the usual sample rates
 const ALIAS_TONES_HZ: [f32; 2] = [1245.0, 4186.0];
 // Per amp, at each of the tones
-const ALIAS_LIMITS_DB: [[f64; 2]; 14] = [
+const ALIAS_LIMITS_DB: [[f64; 2]; 16] = [
     [-90.0, -78.0],
     [-89.0, -78.0],
     [-84.0, -84.0],
@@ -55,6 +56,8 @@ const ALIAS_LIMITS_DB: [[f64; 2]; 14] = [
     [-90.0, -78.0],
     [-90.0, -78.0],
     [-90.0, -78.0],
+    [-84.0, -78.0],
+    [-84.0, -78.0],
 ];
 
 fn new_chain(sample_rate: f32) -> AmpChain {
@@ -3897,6 +3900,10 @@ fn test_speakers_sound_apart_and_about_as_loud() {
                 5.5
             } else if amp == Amp::Snap && SPEAKERS[speaker].id == "1x15-deep" {
                 3.6
+            } else if amp == Amp::Solid && SPEAKERS[speaker].id == "1x15-deep" {
+                // Solid is tight: nothing under 200 Hz, which the 1x15 lifts for the others, so
+                // it takes more of Solid away than of any other amp (3.7 dB)
+                4.0
             } else {
                 3.0
             };

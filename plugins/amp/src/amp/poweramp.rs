@@ -235,9 +235,9 @@ mod tests {
             power.process(&mut burst);
             let early = peak(&burst[..960]);
             let late = peak(&burst[LEN / 2..]);
-            // Flat has none (and says so here, not by its constant alone): the last of a long
-            // note is as high as the first
-            if amp == Amp::Flat {
+            // Flat and Solid have none (and say so here, not by their constants alone): the last
+            // of a long note is as high as the first
+            if matches!(amp, Amp::Flat | Amp::Solid) {
                 assert_eq!(model.sag, 0.0);
                 assert_eq!(late, early, "{:?}", amp);
             } else {

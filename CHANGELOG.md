@@ -23,8 +23,15 @@ GitHub release.
 
 ### Guitar Amp
 
-- Two more amps, fourteen in all, at the end of the amps' drawer (no pictures yet: the heads and their own cabinets are
+- Four more amps, sixteen in all, at the end of the amps' drawer (no pictures yet: the heads and their own cabinets are
   drawn like the others for now; the drawer holds sixteen amps in two rows of eight and scrolls beyond that):
+  - **Pocket**: a small amp turned up. It breaks up from about Gain 3, the way hard playing pushes it down is stronger than
+    in any other amp so a chord squashes and blooms, the lows are loose, the mids hump at 900 Hz and the top is gone by
+    5 kHz: fuzzy rather than high-gain at Gain 10. Its own cabinet is one 8" in a small box, set high
+  - **Solid**: a transistor-style amp. Nothing sags and it clips symmetrically (odd harmonics only), with an abrupt knee:
+    clean until the signal reaches it and then hard. Bright and edgy with a tight low end and the top held to about
+    5 kHz. Its own cabinet is two 10" in a closed box (the first with a two-speaker 10" picture)
+  - Four more factory presets: `Stue` and `Kælder` (Pocket), `Stål` and `Kant` (Solid)
   - **Flat**: the neutral amp, to put pedals in front of. With the dials at 5 it is within 1.5 dB of flat from 80 Hz
     to 8 kHz, with no bright boost and no sag, and its ceilings are so high that a guitar at the level it is recorded at is
     not bent anywhere up to Gain 7.5. Its own cabinet is one 12" in an open back with a speaker's top. It pairs with
