@@ -25,7 +25,12 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
 - `checksums.sh` - Writes `SHA256SUMS.txt` for the files of a folder, as `release.yml` does for a release
 - `site-audio.sh` - Makes the page's sound examples from the render tests
 - `sound-reports.sh` - The sound reports without their timings, for comparing two builds; they run side by side,
-  one per core (`SOUND_JOBS=<n>` for another number)
+  one per core (`SOUND_JOBS=<n>` for another number); a report whose line in the script carries a full test path runs
+  as that one test (`--exact`), so a report whose name is part of another test's (`fingerprint_report`,
+  `slot_fingerprint_report`) does not interleave with it
+- `test-check-toolchain.sh` - Tests that `check.sh` runs its test steps as `cargo +<version>` with the version `ci.yml`
+  pins (a notice where rustup lacks it), and skips `test-macos-pkg.sh` with a notice where `cpio` is missing and `CI` is not set
+- `test-page-hook.sh` - Tests that `page-check.sh hook` judges the work tree of the hook input's `cwd`, not its own checkout
 - `sync-labels.sh` - The backlog's labels on GitHub
 - `move-issue.sh` - Moves an issue to a state: its label and its place on the board
 - `weekly-checks.sh` - The weekly run of `weekly.yml`: files `state:idea` issues for stale
@@ -108,7 +113,9 @@ none. The renders before and after are the run's `renders` artifact.
 
 **Always run `scripts/check.sh` before pushing.** It runs every step of `ci.yml`: `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets -- -D warnings` (on Rust 1.100.0, pinned in `ci.yml`, when rustup has it),
-`cargo test --workspace` and `cargo test -p amp -p bass --profile optimised`. On Linux it first names the packages the build needs
+`cargo test --workspace` and `cargo test -p amp -p bass --profile optimised` (both also on Rust 1.100.0 when rustup has it,
+else with a notice: the default toolchain of a cloud image crashes the amp's tests). Where `cpio` is missing and `CI` is
+not set, the step `test-macos-pkg.sh` is skipped with a notice and the later steps run. On Linux it first names the packages the build needs
 that are missing. A hook (`.claude/settings.json`) runs `scripts/check.sh quick` before every
 `git commit` and stops a commit that fails it. A step added to `ci.yml` is added to `scripts/check.sh` too, which
 `xtask/tests/check_mirrors_ci.rs` holds.

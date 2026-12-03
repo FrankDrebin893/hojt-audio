@@ -1,0 +1,20 @@
+# The tests a tuned set of amp constants must not break: the ones the blend attempts of the Wood and Snap tuning
+# (and the high-gain and cabinet tunings after it) broke. One full test path a line, as `cargo test -p amp --lib --
+# --list` prints it; blank lines and # comments are ignored. `python tools/amp_opt/optimize.py guard` runs exactly
+# these. Keep it to the few that matter: each run is about a minute, and a long list slows every round of a tuning.
+#
+# Loudness and level
+chain::tests::test_level_is_consistent_across_the_gain_dial
+chain::tests::test_amps_are_equally_loud_at_the_defaults
+chain::tests::test_clean_settings_are_as_loud_as_the_rest_and_keep_their_peaks_in_the_power_stage
+chain::tests::test_the_four_new_amps_are_as_loud_as_the_old_six
+chain::tests::test_blended_pairs_stay_level_and_under_the_safety_clip
+chain::tests::test_speakers_sound_apart_and_about_as_loud
+# Headroom
+chain::tests::test_clear_leaves_room_under_the_safety_clip
+# Tightness, note separation and what keeps the amps apart
+chain::tests::test_thunder_keeps_palm_mutes_tight
+chain::tests::test_snap_keeps_two_notes_apart
+chain::tests::test_snap_is_brighter_and_tighter_than_clear
+chain::tests::test_the_four_new_amps_sit_apart_in_gain
+chain::tests::test_the_four_new_amps_sit_apart_in_spectrum_from_their_nearest

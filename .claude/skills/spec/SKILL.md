@@ -39,6 +39,9 @@ in CLAUDE.md.
      component does; a spacing or colour fix does not). Done when includes the renders and the
      design reviewer's accept
    - **Proof**: the tests to add and the reports to compare before and after. A cloud session cannot open a standalone editor, so a spec whose reproduction is "run the standalone" names the editor's `egui_kittest` harness test (`suite_common::ui::snapshot`) instead
+     A spec for a tuning (a sound change measured against references) names, in **Proof**, the reference renders that
+     exist per Gain setting (`bench/cases/*.json` lists them) and says which Gain positions have none; it does not
+     ask for tuning, or a claim, at a setting without a reference
    - **Done when**: acceptance criteria somebody can check, including a listen for a sound change
    - **Left to others**: for a rename (a brand word, a path, a title), per sibling or parent issue, what that issue
      owns (its title and link) and what is frozen (tags, ids, the vendor string). "Brand words only" is never the whole

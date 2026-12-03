@@ -349,6 +349,8 @@ What every sub-session is asked to do, for issue `<n>`:
    The template's gate line `scripts/check.sh passes` is ticked only when the final `== All of CI's steps pass` was
    printed; otherwise leave it unticked and put a line under it naming what ran (for example "`quick` and
    `cargo test -p amp -p suite_common`, 734 and 103 passed") and that CI's `Test` is the proof of the rest.
+   Before opening the pull request, walk each line of the spec's **Proof** and **Done when** against the description: a
+   line not met is listed there as a departure with its reason.
    Put `Closes #<n>`, the report diffs and the screenshot in the description. The orchestrator
    adds the reviewer's verdict and the retrospective line. Then `scripts/move-issue.sh <n> review` (or the label rule above, where `gh` cannot run).
    A piano change that adds a harness scene says in the description that the scene's reference PNG
@@ -430,6 +432,8 @@ thinks of its work, nor why it did what it did. Its brief:
 >    `#[id]` or `#[persist]` key changed or removed, and `ids.txt` only gains lines
 > 3. **Tests prove the change**: a test fails without the change and passes with it, or the
 >    spec says how else it is checked (a report, a listen, a look)
+>    A changelog or description claim passes only if it was measured at every setting it states (a claim "at any
+>    Gain" needs several Gain positions); a claim measured at one setting is a finding
 > 4. **Stays in scope**: nothing the spec did not ask for, and no doc left stale that names a changed
 >    value (a finding, not a fifth score). A line a sibling issue owns that the builder changed is a finding; a
 >    stale doc is not, if the spec's "Left to others" gives it to a sibling

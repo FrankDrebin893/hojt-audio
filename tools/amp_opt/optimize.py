@@ -454,6 +454,44 @@ def cmd_run(args: argparse.Namespace) -> None:
         print(f"Optimization complete. Bundle saved to: {out_dir}")
 
 
+def read_guards(path: Path) -> list[str]:
+    names = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            names.append(line)
+    return names
+
+
+def cmd_guard(args: argparse.Namespace) -> None:
+    """Runs only the tests listed in guards.txt against the baked constants of the working tree."""
+    guards_file = Path(args.guards)
+    names = read_guards(guards_file)
+    if not names:
+        raise SystemExit(f"{guards_file} lists no tests")
+    cmd = ["cargo"]
+    if args.toolchain:
+        cmd.append(f"+{args.toolchain}")
+    cmd += ["test", "-p", "amp", "--lib", "--locked", "--profile", args.profile]
+    cmd += ["--", "--test-threads=1", "--exact", *names]
+    print(f"Guard tests ({len(names)}) against the constants in plugins/amp/src/amp/model.rs:")
+    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+    out = proc.stdout + proc.stderr
+    if proc.returncode == 0:
+        print(f"All {len(names)} guard tests pass.")
+        return
+    failed = sorted(
+        {line.split()[1] for line in out.splitlines() if line.startswith("test ") and line.endswith("FAILED")}
+    )
+    if not failed:
+        print(out[-4000:])
+        raise SystemExit("The guard run failed without naming a test (a build error?); output above.")
+    print(f"{len(failed)} of {len(names)} guard tests FAIL:")
+    for name in failed:
+        print(f"  {name}")
+    raise SystemExit(1)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Amp DSP perceptual diagnostic & CMA-ES optimizer")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -485,6 +523,14 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--evals", type=int, default=120)
     run.add_argument("--sigma", type=float, default=0.2)
     run.add_argument("--seed", type=int, default=42)
+
+    guard = sub.add_parser(
+        "guard",
+        help="Run only the tests in guards.txt (bake the candidate into model.rs first) and name the ones that fail",
+    )
+    guard.add_argument("--guards", default=str(OPT_DIR / "guards.txt"))
+    guard.add_argument("--profile", default="optimised", help="cargo profile (the amp's tests also run optimised)")
+    guard.add_argument("--toolchain", help="e.g. the version CI pins (ci.yml, rust-toolchain@<version>)")
     return p
 
 
@@ -494,6 +540,8 @@ def main() -> None:
         cmd_diagnose(args)
     elif args.cmd == "run":
         cmd_run(args)
+    elif args.cmd == "guard":
+        cmd_guard(args)
 
 
 if __name__ == "__main__":
