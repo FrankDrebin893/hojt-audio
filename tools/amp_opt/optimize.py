@@ -500,6 +500,60 @@ def cmd_guard(args: argparse.Namespace) -> None:
     raise SystemExit(1)
 
 
+def cmd_blend(args: argparse.Namespace) -> None:
+    """Blends a tuned overrides file into the baked constants, then runs the steps named after it, stopping at the first that fails."""
+    import blend as bl
+
+    def step(name: str) -> None:
+        print(f"== {name}")
+
+    try:
+        step("read the baked constants")
+        exe = find_or_build_bench()
+        base_kv = dump_model(exe, args.amp, args.speaker)
+        tuned = bl.parse_overrides(Path(args.tuned).read_text(encoding="utf-8"))
+
+        step(f"blend {args.fraction:g}")
+        values, notes = bl.blend(base_kv, tuned, args.fraction, set(args.skip or []))
+        for line in notes:
+            print(f"  {line}")
+        out = Path(args.out)
+        out.write_text(
+            bl.overrides_text(values, f"{args.amp} {args.fraction:g} of the way to {Path(args.tuned).name}"),
+            encoding="utf-8",
+        )
+        print(f"  wrote {out}")
+
+        if bool(args.reports_before) != bool(args.reports_after):
+            raise bl.BlendError("--reports-before and --reports-after go together")
+    except bl.BlendError as err:
+        raise SystemExit(f"blend FAILED: {err}") from None
+    except subprocess.CalledProcessError as err:
+        raise SystemExit(f"blend FAILED: {err.cmd[0]} exited {err.returncode}") from None
+
+    # The steps after the blend (bake it, match loudness, write the after report) run in order
+    failed = bl.run_steps(args.then or [], cwd=REPO_ROOT)
+    if failed:
+        raise SystemExit(f"blend FAILED at step '{failed[0]}' (exit {failed[1]}); nothing after it ran, and nothing it printed is a result")
+    if args.reports_before:
+        step(f"the {bl.LIMIT_DB:g} dB limit between amps")
+        try:
+            broken = bl.check_limit(
+                Path(args.reports_before).read_text(encoding="utf-8"),
+                Path(args.reports_after).read_text(encoding="utf-8"),
+            )
+        except bl.BlendError as err:
+            raise SystemExit(f"blend FAILED: {err}") from None
+        for line in broken:
+            print(f"  {line}")
+        if broken:
+            raise SystemExit(f"blend FAILED: {len(broken)} pair(s) lose {bl.LIMIT_DB:g} dB or more: try a smaller fraction")
+    if args.guard:
+        step("guard tests")
+        cmd_guard(argparse.Namespace(guards=str(OPT_DIR / "guards.txt"), profile="optimised", toolchain=None))
+    print("All steps passed.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Amp DSP perceptual diagnostic & CMA-ES optimizer")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -539,6 +593,21 @@ def build_parser() -> argparse.ArgumentParser:
     guard.add_argument("--guards", default=str(OPT_DIR / "guards.txt"))
     guard.add_argument("--profile", default="optimised", help="cargo profile (the amp's tests also run optimised)")
     guard.add_argument("--toolchain", help="default: the version ci.yml pins")
+
+    bl = sub.add_parser(
+        "blend",
+        help="Move a fraction of the way from the baked constants to a tuned overrides file; check the 1 dB limit; run the steps after it",
+    )
+    bl.add_argument("--amp", required=True)
+    bl.add_argument("--tuned", required=True, help="overrides file (best_overrides.txt), arrays as 'a, b', '[a, b]' or '[x; N]'")
+    bl.add_argument("--fraction", type=float, required=True, help="0.2 is 20 %% of the way")
+    bl.add_argument("--out", default="blend_overrides.txt")
+    bl.add_argument("--speaker", help="Blend a built-in cabinet's constants (its id)")
+    bl.add_argument("--skip", action="append", help="a key the amp's topology does not read (repeatable)")
+    bl.add_argument("--reports-before", help="amp_report text of main, for the 1 dB limit")
+    bl.add_argument("--reports-after", help="amp_report text with the blend baked in")
+    bl.add_argument("--then", action="append", help="a shell step to run after the blend (bake, loudness match, the after report), in order; the first failure ends the run")
+    bl.add_argument("--guard", action="store_true", help="run the guard tests as the last step")
     return p
 
 
@@ -550,6 +619,8 @@ def main() -> None:
         cmd_run(args)
     elif args.cmd == "guard":
         cmd_guard(args)
+    elif args.cmd == "blend":
+        cmd_blend(args)
 
 
 if __name__ == "__main__":

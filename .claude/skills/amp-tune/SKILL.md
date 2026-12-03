@@ -48,6 +48,15 @@ reference renders instead of relying solely on synthetic sine-wave metrics.
    - Run the guard tests the optimiser does not know: `python tools/amp_opt/optimize.py guard` (the tests of
      `tools/amp_opt/guards.txt`: loudness, headroom, tightness, note separation) after each bake and before the reports,
      and on a blend of the winning constants with the old ones before trying another blend; it names the failing tests
+   - To try a smaller step, blend instead of editing by hand: `python tools/amp_opt/optimize.py blend --amp <name>
+     --tuned <best_overrides.txt> --fraction 0.2 [--then "<bake>" --then "<loudness match>" --reports-before <main's
+     amp_report> --reports-after <the blend's> --guard]`. It leaves a filter that is 0 dB in the tuned set at its old
+     frequency and Q, reads `[x; 5]` arrays, refuses a `gain_db` that is not monotonic, and stops at the first step that fails.
+   - No pair of amps may lose 1 dB or more of its difference in any `amp_report` octave band (the Spectrum section,
+     averaged over the Gain rows); `optimize.py blend` checks it and names the pair and band.
+   - A count of failing tests, or any other result, is quoted only from a run in which every earlier step (bake,
+     loudness match, build) exited cleanly. A script chain stops at its first failed step; a number from a run that
+     did not is not reported.
    - Rebuild `amp_bench --profile optimised` and run `diagnose` with no `--overrides` to verify baked output.
    - Every constant you change must affect the sound. A filter still at 0 dB after baking keeps its old frequency
      and Q, and a field the amp's topology does not read keeps its old value.
