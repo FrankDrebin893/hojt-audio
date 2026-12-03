@@ -90,7 +90,7 @@ impl Spec {
     /// Where the first row starts. Cards that reach the sheet's right edge start 2 points lower,
     /// to stand clear of Close
     fn cards_top(&self) -> f32 {
-        CARDS_TOP + if self.fill { 2.0 } else { 0.0 }
+        CARDS_TOP + if self.fill { 6.0 } else { 0.0 }
     }
 
     /// Where card `index` stands on a sheet filling `sheet`
