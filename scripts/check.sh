@@ -86,7 +86,7 @@ deps() {
     DEBIAN_FRONTEND=noninteractive step $sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
 }
 
-# The toolchain of the lint job ("dtolnay/rust-toolchain@1.100.0"), as `+1.100.0` if rustup has it.
+# The toolchain of the lint job ("dtolnay/rust-toolchain@1.100"), as `+1.100` if rustup has it.
 lint_toolchain() {
     local version
     version="$(grep -o 'rust-toolchain@[0-9][0-9.]*' "$ci" | head -1 | cut -d@ -f2)"
@@ -100,7 +100,7 @@ lint_toolchain() {
 }
 
 # The toolchain of the test jobs (the same pin: the default one, 1.93 on a cloud image, crashes the amp's tests), as
-# `+1.100.0` if rustup has it; otherwise a notice on stderr and the default toolchain runs the tests (issue 541).
+# `+1.100` if rustup has it; otherwise a notice on stderr and the default toolchain runs the tests (issue 541).
 test_toolchain() {
     local version
     version="$(grep -o 'rust-toolchain@[0-9][0-9.]*' "$ci" | head -1 | cut -d@ -f2)"
@@ -243,7 +243,7 @@ site_data() {
 fmt() {
     local tc
     tc="$(lint_toolchain)"
-    # $tc is `+1.100.0` or empty, so it stays unquoted
+    # $tc is `+1.100` or empty, so it stays unquoted
     # shellcheck disable=SC2086
     cargo $tc fmt --all
 }
@@ -255,7 +255,7 @@ quick() {
     amp_notes
     site_data
     tc="$(lint_toolchain)"
-    # $tc is `+1.100.0` or empty, so it stays unquoted
+    # $tc is `+1.100` or empty, so it stays unquoted
     # shellcheck disable=SC2086
     step cargo $tc fmt --all --check
     # shellcheck disable=SC2086
@@ -427,7 +427,7 @@ full() {
     quick
     STEP_EXPECT="about ${EXPECT_TEST_WARM_MIN} min warm, about ${EXPECT_COLD_MIN} min cold"
     tc="$(test_toolchain)"
-    # $tc is `+1.100.0` or empty, so it stays unquoted
+    # $tc is `+1.100` or empty, so it stays unquoted
     # shellcheck disable=SC2086
     step cargo $tc test --workspace --locked
     # The clippers' two-at-a-time path is only compiled in optimised x86-64 builds, and the bass's
