@@ -57,7 +57,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | Pocket (#564) | warm red smooth | tan basketweave | brushed chrome, ink | gold top | none |
   | Solid (#564) | slate smooth | silver cloth | black anodised, cream | black fluted | none |
 
-  (Flat, Velvet, Pocket and Solid have no picture yet, `artwork: None` and no baked layout: the code draws them until #565)
+  (Flat, Velvet, Pocket and Solid have pictures and baked layouts since #565. The pictures are the look: Flat is light grey powder-coated steel with a slotted silver grille, a black panel, a white-on-black nameplate and a green lamp; Velvet deep teal with a dark chocolate cloth, a brass nameplate, a rosewood panel and an amber lamp; Pocket sage green with ivory corners, an oatmeal cloth, a cream panel and a red lamp; Solid graphite with a black perforated grille, a steel nameplate, a black panel with orange print and an orange lamp. The covering and cloth colours in `looks.rs` are only what a picture-less build would draw.)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -106,8 +106,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   with `!` (unusable) plays the amp's own cabinet and shows its look. Switching the cabinet off
   does not change the look: its LED says so. A new built-in cabinet needs a look in
   `SPEAKER_CABS` (a test walks `SPEAKERS`), and no two built-in looks share covering, grille
-  and speakers (the last three, from #562, have no picture yet and are drawn by the code: `artwork: None`
-  until #565 brings theirs). Every cabinet is the same size (a lane's, `LANE_CAB_WIDTH` wide and
+  and speakers (the last three, from #562, have pictures since #565: `1X12 SEAL` black with chrome corner caps, `2X12 VINT` oxblood with a wheat cloth and a wood strip along the top, `1X12 HUSH` charcoal felt with a dark foam grille, none with a nameplate: the editor draws the name). Every cabinet is the same size (a lane's, `LANE_CAB_WIDTH` wide and
   as tall as the lane); its controls are not on it but on its lane's head and the shared plate
   (above)
 - **Pedal art:** every mini pedal has its own `PAINT_*` and its own `Motif`, all on one theme
