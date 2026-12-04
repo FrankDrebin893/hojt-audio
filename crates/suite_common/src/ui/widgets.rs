@@ -273,9 +273,9 @@ pub fn bare_param_knob_compact<P: Param>(
         let angle = KNOB_START_ANGLE + KNOB_SWEEP * tick as f32 / 10.0;
         let major = tick % 5 == 0;
         let (reach, width, color) = if major {
-            (radius + 9.0, 1.8, print)
+            (radius + 9.0, 1.8_f32, print)
         } else {
-            (radius + 7.0, 1.1, print.gamma_multiply(0.7))
+            (radius + 7.0, 1.1_f32, print.gamma_multiply(0.7))
         };
         painter.line_segment(
             [polar(center, radius + 4.0, angle), polar(center, reach, angle)],

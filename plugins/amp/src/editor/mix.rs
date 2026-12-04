@@ -288,10 +288,7 @@ impl Pedals<'_> {
             }
         }
 
-        let mic_res_pod;
-        let mic_type_pod;
-        let cabs_out_pod;
-        if two {
+        let (mic_res_pod, mic_type_pod, cabs_out_pod) = if two {
             // Pod 1: BLEND crossfader (exact horizontal centering inside pod)
             let blend_pod = pods[1];
             pod_header(ui.painter(), blend_pod.center().x, header_y, "Blend");
@@ -357,14 +354,10 @@ impl Pedals<'_> {
             let blend_str = params.amp_blend.normalized_value_to_string(blend, true);
             value_pill(ui.painter(), Pos2::new(pill_cx, ctrl_y), &blend_str, pill_w);
 
-            mic_res_pod = pods[2];
-            mic_type_pod = pods[3];
-            cabs_out_pod = pods[4];
+            (pods[2], pods[3], pods[4])
         } else {
-            mic_res_pod = pods[1];
-            mic_type_pod = pods[2];
-            cabs_out_pod = pods[3];
-        }
+            (pods[1], pods[2], pods[3])
+        };
 
         // Mic & Res Pod
         let dx = if two { 60.0 } else { 70.0 };

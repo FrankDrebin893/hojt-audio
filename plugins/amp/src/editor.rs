@@ -114,15 +114,16 @@ const STRIP_GAP: f32 = 16.0;
 const INPUT_CAPSULE_LEFT: f32 = BENCH_MARGIN + 58.0;
 const INPUT_METER: Vec2 = vec2(INPUT_CAPSULE_LEFT + 20.0 + METER_REACH, METER_Y);
 const INPUT_KNOB: Vec2 = vec2(INPUT_METER.x + METER_REACH + STRIP_GAP + KNOB_REACH, STRIP_Y);
-const INPUT_CAPSULE_RIGHT: f32 = INPUT_KNOB.x + KNOB_REACH + 18.0;
+const INPUT_CAPSULE_RIGHT: f32 = INPUT_KNOB.x + KNOB_REACH + 14.0;
 
 // The preset display: the bank and the name of the preset in one window, with a marker at its
 // right end that says it opens. Wide enough for the longest bank and name.
 const PRESET_CHARS: usize = 26;
 const PRESET_WIDTH: f32 = led_width(PRESET_CHARS);
 const PRESET_CAPSULE_LEFT: f32 = INPUT_CAPSULE_RIGHT + 14.0;
-const PRESET_X: f32 = PRESET_CAPSULE_LEFT + 12.0 + PRESET_WIDTH / 2.0;
-const PRESET_CAPSULE_RIGHT: f32 = PRESET_X + PRESET_WIDTH / 2.0 + 12.0;
+const PRESET_X: f32 = PRESET_CAPSULE_LEFT + 14.0 + PRESET_WIDTH / 2.0;
+const PRESET_END: f32 = PRESET_X + PRESET_WIDTH / 2.0;
+const PRESET_CAPSULE_RIGHT: f32 = PRESET_END + 14.0;
 // The longest name of a player's preset the display shows, with room for the edited mark
 const USER_NAME_CHARS: usize = 15;
 // The bank's name in front of it, cut to this many letters
@@ -133,14 +134,14 @@ const SAVE_NOTE_S: f64 = 1.5;
 // The icons stand in the middle of the strip, a pitch apart: the metronome, the looper, the tuner
 // and the settings. Settings has no lamp/switch, so center by true span [metronome - 22, settings + 22].
 const ICON_PITCH: f32 = 160.0;
-const ICONS_SPAN: f32 = 3.0 * ICON_PITCH + 22.0 + 22.0;
+const ICONS_SPAN: f32 = 3.0 * ICON_PITCH + 2.0 * ui::icons::ICON_REACH;
 const METRONOME_X: f32 =
-    (PRESET_CAPSULE_RIGHT + OUTPUT_CAPSULE_LEFT) / 2.0 - ICONS_SPAN / 2.0 + 22.0;
+    (PRESET_END + OUTPUT_KNOB.x - KNOB_REACH) / 2.0 - ICONS_SPAN / 2.0 + ui::icons::ICON_REACH;
 const LOOPER_X: f32 = METRONOME_X + ICON_PITCH;
 const TUNER_X: f32 = LOOPER_X + ICON_PITCH;
 const SETTINGS_X: f32 = TUNER_X + ICON_PITCH;
-const TOOLS_CAPSULE_LEFT: f32 = METRONOME_X - 22.0 - 26.0;
-const TOOLS_CAPSULE_RIGHT: f32 = SETTINGS_X + 22.0 + 26.0;
+const TOOLS_CAPSULE_LEFT: f32 = METRONOME_X - ui::icons::ICON_REACH - 16.0;
+const TOOLS_CAPSULE_RIGHT: f32 = SETTINGS_X + ui::icons::ICON_REACH + 16.0;
 
 // The update line (`ui::update_line`) stands on the strip in the open gap between tools & output
 const UPDATE_ROOM_LEFT: f32 = TOOLS_CAPSULE_RIGHT;
@@ -177,7 +178,7 @@ const LAMP_CAPTION_SIZE: f32 = 13.0;
 const OUTPUT_METER: Vec2 =
     vec2(CLIP_LAMP.x - CLIP_LAMP_REACH - 2.5 * STRIP_GAP - METER_REACH, METER_Y);
 const OUTPUT_KNOB: Vec2 = vec2(OUTPUT_METER.x - METER_REACH - STRIP_GAP - KNOB_REACH, STRIP_Y);
-const OUTPUT_CAPSULE_LEFT: f32 = OUTPUT_KNOB.x - KNOB_REACH - 18.0;
+const OUTPUT_CAPSULE_LEFT: f32 = OUTPUT_KNOB.x - KNOB_REACH - 14.0;
 const OUTPUT_CAPSULE_RIGHT: f32 = CLIP_LAMP.x + CLIP_LAMP_REACH + 16.0;
 
 // The plates open under the strip: the presets' under the display, the metronome's and the
@@ -277,8 +278,6 @@ pub(crate) fn lane_top(_two: bool, _lane: usize) -> f32 {
 #[derive(Clone, Copy)]
 pub(crate) struct Jacks {
     pub(crate) inputs: [Pos2; 2],
-    pub(crate) heads: [Rect; 2],
-    pub(crate) cabs: [Rect; 2],
     pub(crate) vis_heads: [Rect; 2],
     pub(crate) vis_cabs: [Rect; 2],
     pub(crate) shelf_top: f32,
@@ -792,18 +791,7 @@ impl Pedals<'_> {
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
         let output = mix::output_jack_pos(mix_bar, two);
-        Jacks {
-            inputs,
-            heads,
-            cabs,
-            vis_heads,
-            vis_cabs,
-            shelf_top,
-            shelf_bottom,
-            lanes,
-            output,
-            mix_bar,
-        }
+        Jacks { inputs, vis_heads, vis_cabs, shelf_top, shelf_bottom, lanes, output, mix_bar }
     }
 
     /// Draws the Fjord Slate studio credenza centered at `center_x`:
@@ -834,7 +822,7 @@ impl Pedals<'_> {
             );
             p.line_segment(
                 [shelf.left_top() + vec2(2.0, 0.5), shelf.right_top() + vec2(-2.0, 0.5)],
-                nih_plug_egui::egui::Stroke::new(1.0, Color32::from_rgb(206, 216, 226)),
+                nih_plug_egui::egui::Stroke::new(1.0_f32, Color32::from_rgb(206, 216, 226)),
             );
             p.rect_filled(
                 Rect::from_min_max(
@@ -875,18 +863,7 @@ impl Pedals<'_> {
         for jack in &inputs[..lanes] {
             jack_socket(ui, *jack);
         }
-        Jacks {
-            inputs,
-            heads: self.heads.get(),
-            cabs: self.cabs.get(),
-            vis_heads,
-            vis_cabs,
-            shelf_top,
-            shelf_bottom,
-            lanes,
-            output,
-            mix_bar,
-        }
+        Jacks { inputs, vis_heads, vis_cabs, shelf_top, shelf_bottom, lanes, output, mix_bar }
     }
 
     /// The first amp's cabinet choice: the amp's own, a built-in one or a file
