@@ -112,8 +112,8 @@ changed is `kind:sound` or says why it changed; one that must not change the sou
 none. The renders before and after are the run's `renders` artifact.
 
 **Always run `scripts/check.sh` before pushing.** It runs every step of `ci.yml`: `cargo fmt --all --check`,
-`cargo clippy --workspace --all-targets -- -D warnings` (on Rust 1.100.0, pinned in `ci.yml`, when rustup has it),
-`cargo test --workspace` and `cargo test -p amp -p bass --profile optimised` (both also on Rust 1.100.0 when rustup has it,
+`cargo clippy --workspace --all-targets -- -D warnings` (on Rust 1.100 (1.100.1 today), pinned in `ci.yml`, when rustup has it),
+`cargo test --workspace` and `cargo test -p amp -p bass --profile optimised` (both also on Rust 1.100 when rustup has it,
 else with a notice: the default toolchain of a cloud image crashes the amp's tests). Where `cpio` is missing and `CI` is
 not set, the step `test-macos-pkg.sh` is skipped with a notice and the later steps run. On Linux it first names the packages the build needs
 that are missing. A hook (`.claude/settings.json`) runs `scripts/check.sh quick` before every
