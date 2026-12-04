@@ -652,20 +652,23 @@ fn test_the_second_amp_looks_as_it_did() {
 }
 
 // The four amps of #563 and #564 with their pictures, two at a time, each through its own cabinet
-// (Flat and Velvet) or through one of the three built-in cabinets that came with #565
-// (Pocket through `1x12-closed`, Solid through `2x12-vintage`)
+// (the first two renders), and the three built-in cabinets that came with #565 (the last two:
+// `1x12-closed` and `2x12-vintage`, then `1x12-hush` beside Solid's own): every one of the eleven
+// pictures of #565 is drawn at full size in one of the four
 #[test]
 #[cfg(target_os = "linux")]
 fn test_the_new_amps_and_cabinets_look_as_their_pictures() {
     for (name, first, second, cab1, cab2) in [
         ("new_amps_flat_velvet", Amp::Flat, Amp::Velvet, None, None),
+        ("new_amps_pocket_solid", Amp::Pocket, Amp::Solid, None, None),
         (
-            "new_amps_pocket_solid",
-            Amp::Pocket,
-            Amp::Solid,
+            "new_amps_built_in_closed_vintage",
+            Amp::Flat,
+            Amp::Velvet,
             Some("1x12-closed"),
             Some("2x12-vintage"),
         ),
+        ("new_amps_built_in_hush", Amp::Pocket, Amp::Solid, Some("1x12-hush"), None),
     ] {
         let params = GuitarAmpParams {
             amp: EnumParam::new("Amp", first),

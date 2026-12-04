@@ -44,7 +44,7 @@ GitHub release.
     dial and then softly. Its own cabinet is one 15" in a closed box
   - Four factory presets at the end of the list, two each: `Bund` and `Studie` (Flat), `Blød` and `Natklub` (Velvet)
 - Three more built-in cabinets, seventeen in all, in the cabinets' drawer after `FULL RANGE` (each with a picture like
-  the others: black with chrome corner caps, oxblood with a wheat cloth and a wood strip, charcoal felt with a dark foam
+  the others: black with grey-mauve corners, oxblood with a wheat cloth and a wood strip, charcoal felt with a dark foam
   grille):
   - `1X12 SEAL`: one 12" in a sealed box, a tight thump at 95 Hz, a forward honk at 1.5 kHz, bite at 3 kHz and the top gone
     by 6 kHz. The focused single 12" where the others are open and loose
