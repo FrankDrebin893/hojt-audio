@@ -23,8 +23,11 @@ GitHub release.
 
 ### Guitar Amp
 
-- Four more amps, sixteen in all, at the end of the amps' drawer (no pictures yet: the heads and their own cabinets are
-  drawn like the others for now; the drawer holds sixteen amps in two rows of eight and scrolls beyond that):
+- Four more amps, sixteen in all, at the end of the amps' drawer (each head and its own cabinet have a picture like the
+  other twelve: Flat a light grey steel case with a slotted silver grille and a green lamp, Velvet deep teal with a dark
+  chocolate cloth, a brass nameplate and a rosewood panel, Pocket sage green with ivory corners and an oatmeal cloth,
+  Solid graphite with a black perforated grille and orange print; the drawer holds sixteen amps in two rows of eight and
+  scrolls beyond that):
   - **Pocket**: a small amp turned up. It breaks up from about Gain 3, the way hard playing pushes it down is stronger than
     in any other amp so a chord squashes and blooms, the lows are loose, the mids hump at 900 Hz and the top is gone by
     5 kHz: fuzzy rather than high-gain at Gain 10. Its own cabinet is one 8" in a small box, set high
@@ -40,8 +43,9 @@ GitHub release.
     4.5 kHz, a Bass dial that reaches further than any other amp's, and a breakup that comes only at the top of the Gain
     dial and then softly. Its own cabinet is one 15" in a closed box
   - Four factory presets at the end of the list, two each: `Bund` and `Studie` (Flat), `Blød` and `Natklub` (Velvet)
-- Three more built-in cabinets, seventeen in all, in the cabinets' drawer after `FULL RANGE` (no pictures yet: they are
-  drawn like the others for now):
+- Three more built-in cabinets, seventeen in all, in the cabinets' drawer after `FULL RANGE` (each with a picture like
+  the others: black with grey-mauve corners, oxblood with a wheat cloth and a wood strip, charcoal felt with a dark foam
+  grille):
   - `1X12 SEAL`: one 12" in a sealed box, a tight thump at 95 Hz, a forward honk at 1.5 kHz, bite at 3 kHz and the top gone
     by 6 kHz. The focused single 12" where the others are open and loose
   - `2X12 VINT`: two 12"s in a closed box, old and soft: a loose low end, a thick 250 Hz, a clear honk at 1 kHz, a

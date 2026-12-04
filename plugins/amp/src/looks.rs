@@ -32,6 +32,7 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
 
 const PILOT_RED: Color32 = rgb(214, 36, 28);
 const PILOT_AMBER: Color32 = rgb(236, 150, 40);
+const PILOT_GREEN: Color32 = rgb(60, 214, 92);
 
 /// The looks, in the order of `Amp::ALL`
 const LOOKS: [Look; 16] = [
@@ -376,8 +377,9 @@ const LOOKS: [Look; 16] = [
         },
         knobs: KnobCap::ChromeSkirt,
     },
-    // Flat: mid grey bronco, a silver cloth, a black panel and chrome skirted knobs: nothing
-    // in it has a colour. Drawn by code until its picture arrives (#565)
+    // Flat (the picture: light grey steel, a silver slotted grille, a black panel, a green lamp; the
+    // colours here are the code-drawn fallback's): mid grey bronco, a silver cloth, a black panel and chrome skirted knobs: nothing
+    // in it has a colour (#565)
     Look {
         head: HeadStyle {
             tolex: Tolex::Bronco,
@@ -390,16 +392,24 @@ const LOOKS: [Look; 16] = [
             panel: Plate::BlackAnodised,
             print: SILK,
             panel_stripe: None,
-            jewel: PILOT_RED,
+            jewel: PILOT_GREEN,
             corners: None,
             tube_glow: None,
-            artwork: None,
-            baked_layout: None,
+            artwork: Some(artwork::HEAD_FLAT),
+            baked_layout: Some(BakedLayout {
+                knob_x: [103.5, 146.0, 189.0, 232.0, 275.0, 318.0],
+                knob_y: 175.5,
+                knob_radius: 11.5,
+                jack: [55.0, 176.0],
+                jewel: [365.0, 176.0],
+                plaque_center: [210.0, 96.0],
+            }),
         },
         knobs: KnobCap::ChromeSkirt,
     },
-    // Velvet: burgundy levant, a salt-and-pepper cloth, a dark wood panel and cream chicken-head
-    // knobs. Drawn by code until its picture arrives (#565)
+    // Velvet (the picture: deep teal, a dark chocolate cloth, brass nameplate, a rosewood panel; the
+    // colours here are the fallback's): burgundy levant, a salt-and-pepper cloth, a dark wood panel and cream chicken-head
+    // knobs (#565)
     Look {
         head: HeadStyle {
             tolex: Tolex::Levant,
@@ -415,13 +425,21 @@ const LOOKS: [Look; 16] = [
             jewel: PILOT_AMBER,
             corners: None,
             tube_glow: None,
-            artwork: None,
-            baked_layout: None,
+            artwork: Some(artwork::HEAD_VELVET),
+            baked_layout: Some(BakedLayout {
+                knob_x: [103.0, 146.5, 190.0, 233.5, 277.0, 320.5],
+                knob_y: 186.5,
+                knob_radius: 11.5,
+                jack: [61.0, 186.0],
+                jewel: [363.0, 186.5],
+                plaque_center: [210.5, 104.0],
+            }),
         },
         knobs: KnobCap::CreamChickenHead,
     },
-    // Pocket: a small amp in warm red smooth vinyl, a basketweave of tan threads, a chrome panel
-    // and gold-topped knobs. Drawn by code until its picture arrives (#565)
+    // Pocket (the picture: sage green with ivory corners, an oatmeal cloth, a cream panel; the colours
+    // here are the fallback's): a small amp in warm red smooth vinyl, a basketweave of tan threads, a chrome panel
+    // and gold-topped knobs (#565)
     Look {
         head: HeadStyle {
             tolex: Tolex::Smooth,
@@ -437,13 +455,21 @@ const LOOKS: [Look; 16] = [
             jewel: PILOT_RED,
             corners: None,
             tube_glow: None,
-            artwork: None,
-            baked_layout: None,
+            artwork: Some(artwork::HEAD_POCKET),
+            baked_layout: Some(BakedLayout {
+                knob_x: [111.0, 150.5, 190.0, 229.0, 268.5, 308.0],
+                knob_y: 184.5,
+                knob_radius: 11.5,
+                jack: [67.0, 184.5],
+                jewel: [353.5, 185.5],
+                plaque_center: [210.0, 104.5],
+            }),
         },
         knobs: KnobCap::GoldTop,
     },
-    // Solid: slate smooth vinyl, a silver cloth, a black panel and the pedals' black fluted knobs:
-    // an amp with no tubes to glow. Drawn by code until its picture arrives (#565)
+    // Solid (the picture: graphite hammertone, a black perforated grille, orange print; the colours here
+    // are the fallback's): slate smooth vinyl, a silver cloth, a black panel and the pedals' black fluted knobs:
+    // an amp with no tubes to glow (#565)
     Look {
         head: HeadStyle {
             tolex: Tolex::Smooth,
@@ -459,8 +485,15 @@ const LOOKS: [Look; 16] = [
             jewel: PILOT_AMBER,
             corners: None,
             tube_glow: None,
-            artwork: None,
-            baked_layout: None,
+            artwork: Some(artwork::HEAD_SOLID),
+            baked_layout: Some(BakedLayout {
+                knob_x: [105.5, 148.5, 191.0, 233.0, 275.5, 318.0],
+                knob_y: 184.0,
+                knob_radius: 11.5,
+                jack: [62.5, 184.0],
+                jewel: [359.0, 184.0],
+                plaque_center: [209.5, 101.5],
+            }),
         },
         knobs: KnobCap::Fluted,
     },
@@ -607,16 +640,38 @@ const OWN_CABS: [CabStyle; 16] = [
             Speakers::One12,
         )
     },
-    // Flat: one 12" in an open back, mid grey bronco with a silver cloth, like its head's.
-    // Drawn by code until its picture arrives (#565)
-    cab(Tolex::Bronco, rgb(120, 124, 128), Grille::Silver, rgb(172, 172, 168), Speakers::One12),
-    // Velvet: one 15" in a closed box, burgundy levant with a salt-and-pepper cloth, like its
-    // head's. Drawn by code until its picture arrives (#565)
-    cab(Tolex::Levant, rgb(92, 34, 44), Grille::SaltPepper, rgb(150, 148, 144), Speakers::One15),
-    // Pocket: one 8" in a small box, set high, warm red with a tan basketweave like its head's.
-    // Drawn by code until its picture arrives (#565)
+    // Flat: one 12" in an open back; the picture is light grey steel with a silver slotted grille
+    // like its head's, the code-drawn fallback mid grey bronco with a silver cloth (#565)
+    CabStyle {
+        artwork: Some(artwork::CAB_FLAT),
+        baked_own: true,
+        ..cab(
+            Tolex::Bronco,
+            rgb(120, 124, 128),
+            Grille::Silver,
+            rgb(172, 172, 168),
+            Speakers::One12,
+        )
+    },
+    // Velvet: one 15" in a closed box; the picture is deep teal with a dark chocolate cloth, the
+    // fallback burgundy levant with a salt-and-pepper cloth (#565)
+    CabStyle {
+        artwork: Some(artwork::CAB_VELVET),
+        baked_own: true,
+        ..cab(
+            Tolex::Levant,
+            rgb(92, 34, 44),
+            Grille::SaltPepper,
+            rgb(150, 148, 144),
+            Speakers::One15,
+        )
+    },
+    // Pocket: one 8" in a small box, set high; the picture is sage green with ivory corners and an
+    // oatmeal cloth, the fallback warm red with a tan basketweave (#565)
     CabStyle {
         set_high: true,
+        artwork: Some(artwork::CAB_POCKET),
+        baked_own: true,
         ..cab(
             Tolex::Smooth,
             rgb(168, 62, 48),
@@ -625,9 +680,13 @@ const OWN_CABS: [CabStyle; 16] = [
             Speakers::One8,
         )
     },
-    // Solid: two 10" in a closed box, slate with a silver cloth like its head's. Drawn by code
-    // until its picture arrives (#565)
-    cab(Tolex::Smooth, rgb(52, 58, 66), Grille::Silver, rgb(172, 172, 168), Speakers::Two10),
+    // Solid: two 10" in a closed box; the picture is graphite hammertone with a black perforated
+    // grille, the fallback slate with a silver cloth (#565)
+    CabStyle {
+        artwork: Some(artwork::CAB_SOLID),
+        baked_own: true,
+        ..cab(Tolex::Smooth, rgb(52, 58, 66), Grille::Silver, rgb(172, 172, 168), Speakers::Two10)
+    },
 ];
 
 /// The built-in cabinets' looks, by the id of each in `SPEAKERS`
@@ -760,17 +819,21 @@ const SPEAKER_CABS: [(&str, CabStyle); 17] = [
             ..cab(Tolex::Smooth, rgb(92, 96, 102), Grille::Mesh, STEEL_MESH, Speakers::One12)
         },
     ),
-    // Code-drawn until the pictures arrive. Charcoal bronco with a basketweave cloth: a sealed box
+    // Black smooth with a charcoal cloth in the picture (the look here is the fallback's: charcoal
+    // bronco, basketweave): a sealed box
     (
         "1x12-closed",
         CabStyle {
+            artwork: Some(artwork::CAB_1X12_CLOSED),
             ..cab(Tolex::Bronco, rgb(52, 50, 48), Grille::Basketweave, BASKETWEAVE, Speakers::One12)
         },
     ),
-    // Brown levant with a wheat cloth: old and warm
+    // Oxblood-brown with an aged wheat cloth and a wood strip in the picture (fallback: brown levant,
+    // wheat): old and warm
     (
         "2x12-vintage",
         CabStyle {
+            artwork: Some(artwork::CAB_2X12_VINTAGE),
             ..cab(
                 Tolex::Levant,
                 rgb(96, 62, 40),
@@ -780,10 +843,12 @@ const SPEAKER_CABS: [(&str, CabStyle); 17] = [
             )
         },
     ),
-    // Smooth slate green with a felt, the sound dampened
+    // Charcoal-grey felt-like covering with a dark foam grille in the picture (fallback: slate green,
+    // felt): the sound dampened
     (
         "1x12-hush",
         CabStyle {
+            artwork: Some(artwork::CAB_1X12_HUSH),
             ..cab(Tolex::Smooth, rgb(62, 78, 70), Grille::Felt, rgb(40, 42, 42), Speakers::One12)
         },
     ),

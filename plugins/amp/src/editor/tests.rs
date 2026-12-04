@@ -651,6 +651,44 @@ fn test_the_second_amp_looks_as_it_did() {
     harness_of(&params, &setter, None, |_| {}).snapshot("dual");
 }
 
+// The four amps of #563 and #564 with their pictures, two at a time, each through its own cabinet
+// (the first two renders), and the three built-in cabinets that came with #565 (the last two:
+// `1x12-closed` and `2x12-vintage`, then `1x12-hush` beside Solid's own): every one of the eleven
+// pictures of #565 is drawn at full size in one of the four
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_new_amps_and_cabinets_look_as_their_pictures() {
+    for (name, first, second, cab1, cab2) in [
+        ("new_amps_flat_velvet", Amp::Flat, Amp::Velvet, None, None),
+        ("new_amps_pocket_solid", Amp::Pocket, Amp::Solid, None, None),
+        (
+            "new_amps_built_in_closed_vintage",
+            Amp::Flat,
+            Amp::Velvet,
+            Some("1x12-closed"),
+            Some("2x12-vintage"),
+        ),
+        ("new_amps_built_in_hush", Amp::Pocket, Amp::Solid, Some("1x12-hush"), None),
+    ] {
+        let params = GuitarAmpParams {
+            amp: EnumParam::new("Amp", first),
+            amp2: EnumParam::new("Amp 2", second),
+            amp2_on: BoolParam::new("Amp 2", true),
+            ..GuitarAmpParams::default()
+        };
+        if let Some(id) = cab1 {
+            *params.cabinet.lock().unwrap() =
+                crate::user_cab::speaker_choice(crate::amp::model::speaker_index(id).unwrap());
+        }
+        if let Some(id) = cab2 {
+            params.cabinet_second.put(crate::amp::model::speaker_index(id));
+        }
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        harness_of(&params, &setter, None, |_| {}).snapshot(name);
+    }
+}
+
 // The wah on, in Auto, with the rocker at the toe: the lamp, the Auto lamp and the cap at the
 // top of its slot (the default picture has them at rest)
 #[test]
