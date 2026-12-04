@@ -1,0 +1,514 @@
+/* The Chord Progressions page: tape tabs for the settings, the row as a step sequencer, the
+   chords of the key as black keys, a tape slider for tempo. The header and the chord colours are
+   in ../resources.css, the chord diagrams in ../guitar-chords/atlas.css. Sizes are the steps of
+   ../../hojt.css. */
+
+.bench {
+  display: grid;
+  gap: var(--space-l);
+  padding-block: var(--space-l) var(--space-3xl);
+}
+.bench > * {
+  min-width: 0;
+}
+.hl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 var(--space-2xs);
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: var(--step-3);
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hl .label {
+  letter-spacing: 0.06em;
+}
+.label {
+  font-family: var(--mono);
+  font-size: var(--step--3);
+  color: var(--silk-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.hint {
+  margin: 0;
+  color: var(--silk-dim);
+  font-size: var(--step--1);
+}
+
+/* Tape tabs with an LED, as the DSP page's clip picker */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 2px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 5px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--tape);
+  color: var(--silk-dim);
+  font-family: var(--mono);
+  font-size: var(--step--2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab:hover:not(:disabled) {
+  color: var(--tape-text);
+}
+.tab[aria-pressed="true"] {
+  color: var(--tape-text);
+  border-color: var(--silk-dim);
+}
+.tab:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.led {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3a1512;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  display: inline-block;
+}
+.led.on {
+  background: var(--led-on);
+  box-shadow: 0 0 9px 2px rgba(255, 59, 36, 0.55);
+}
+button:focus-visible,
+.tape-slider:focus-visible {
+  outline: 2px solid var(--silk);
+  outline-offset: 2px;
+  position: relative;
+  z-index: 1;
+}
+
+.setup {
+  display: grid;
+  gap: var(--space-xs);
+}
+.setup .line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  min-width: 0;
+}
+.setup .line .label {
+  width: 56px;
+}
+
+/* The row: a step sequencer, one cell a chord */
+.seq {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-content: start;
+  min-height: 150px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.step.last {
+  border-color: var(--silk);
+  box-shadow: inset 0 0 0 1px var(--silk);
+}
+.tonic-note {
+  margin: var(--space-2xs) 0 0;
+  color: var(--silk-dim);
+  font-size: var(--step--1);
+}
+.step.empty {
+  grid-column: 1 / -1;
+  place-items: center;
+  min-height: 0;
+  padding: var(--space-m);
+  border-style: dashed;
+  background: transparent;
+  color: var(--silk);
+  font-family: var(--body);
+  font-size: var(--step-1);
+  text-align: center;
+}
+.step .no {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: var(--step--3);
+  color: var(--silk-dim);
+}
+.step .who {
+  align-self: center;
+}
+.step .nm {
+  font-family: var(--mono);
+  font-size: var(--step-4);
+  line-height: 1.1;
+}
+.step .fn {
+  font-family: var(--mono);
+  font-size: var(--step--2);
+  color: var(--silk-dim);
+}
+.step figure.dg {
+  grid-row: 2 / 4;
+  grid-column: 2;
+  width: 84px;
+}
+.step figure.dg svg {
+  width: 84px;
+}
+.step figure.dg figcaption {
+  font-size: var(--step--3);
+}
+.step .atlas {
+  grid-column: 1;
+  align-self: start;
+  font-size: var(--step--2);
+  color: var(--silk-dim);
+}
+.step .ctl {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.step .ctl button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--bench);
+  color: var(--silk);
+  font-family: var(--mono);
+  font-size: var(--step--2);
+  cursor: pointer;
+}
+.step .ctl button:hover:not(:disabled) {
+  border-color: var(--silk);
+}
+.step .ctl button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* The seven chords of the key as black keys; those that usually follow are lit */
+.addgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: var(--space-l);
+  align-items: start;
+}
+.addgrid > * {
+  min-width: 0;
+}
+.palette {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: var(--space-xs);
+}
+.pk {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 10px 4px 8px;
+  border: 1px solid #444;
+  border-radius: var(--radius-m);
+  background: var(--tape);
+  color: var(--tape-text);
+  font-family: var(--mono);
+  cursor: pointer;
+}
+.pk .n {
+  font-size: var(--step-3);
+  line-height: 1.1;
+}
+.pk .r {
+  font-size: var(--step--3);
+  color: #b9b9b3;
+}
+.pk .led {
+  margin-top: 4px;
+}
+.pk.sug {
+  border-color: var(--led-on);
+}
+.pk[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.lead {
+  margin: var(--space-xs) 0 var(--space-2xs);
+  font-size: var(--step-1);
+}
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 var(--space-xs);
+  padding: 0;
+  list-style: none;
+}
+.sg {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--silk);
+  background: var(--bench);
+  color: var(--silk);
+  cursor: pointer;
+}
+.sg:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.sg .n {
+  font-family: var(--mono);
+  font-size: var(--step-1);
+}
+.sg small {
+  font-family: var(--mono);
+  font-size: var(--step--3);
+  color: var(--silk-dim);
+}
+.preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-s);
+  align-items: center;
+  padding: var(--space-s);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.preview figure.dg {
+  width: 112px;
+}
+.preview .nm {
+  font-family: var(--mono);
+  font-size: var(--step-4);
+  line-height: 1.1;
+}
+.preview .nt {
+  font-family: var(--mono);
+  font-size: var(--step--2);
+  color: var(--silk-dim);
+}
+.preview a {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: var(--step--1);
+}
+
+/* Tempo, bars per chord, the link: the deck, with its paint rule on top */
+.deck {
+  padding: var(--space-s);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--paint);
+  background: var(--panel);
+}
+.deckbody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-s);
+  align-items: end;
+  margin-top: var(--space-s);
+}
+.deckbody.files {
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: var(--space-s) var(--space-l);
+}
+.face {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+.face .hint {
+  flex: 1 1 200px;
+}
+/* The footswitch, as the DSP page's audition deck draws it */
+.fs {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(circle at 40% 35%, #f4f1ea 0, #bdb7ad 45%, #6f6a63 100%);
+  box-shadow: 0 2px 0 #000, inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+.fs::after {
+  content: "";
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-left: 17px solid #0b0a09;
+  border-block: 11px solid transparent;
+}
+.fs[aria-pressed="true"]::after {
+  width: 14px;
+  height: 20px;
+  margin: 0;
+  border: 0;
+  background: linear-gradient(90deg, #0b0a09 0 35%, transparent 35% 65%, #0b0a09 65%);
+}
+.fs:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 #000, inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+.fs:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* The bar that sounds: lit, not moving */
+.step.now {
+  border-color: var(--led-on);
+  box-shadow: inset 0 0 0 1px var(--led-on);
+}
+.amp .steps {
+  margin: 0 0 var(--space-xs);
+  padding-left: 1.4em;
+  max-width: 62ch;
+}
+.amp .steps li {
+  margin-bottom: var(--space-3xs, 4px);
+}
+.deckbody > * {
+  min-width: 0;
+}
+.field {
+  display: grid;
+  gap: 4px;
+}
+.lcd {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: 4px;
+  background: #0b0a09;
+  border: 1px solid var(--line);
+  color: var(--tape-text);
+  font-family: var(--mono);
+  font-size: var(--step--2);
+}
+.lcd b {
+  font-weight: 500;
+  font-size: var(--step-2);
+  color: var(--led-on);
+}
+.tape-slider {
+  position: relative;
+  height: 32px;
+  cursor: pointer;
+  touch-action: none;
+  --pos: 0%;
+}
+.tape-slider .track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--led-on) var(--pos), var(--line) var(--pos));
+}
+.tape-slider .thumb {
+  position: absolute;
+  top: 5px;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f4f1ea 0, #bdb7ad 45%, #6f6a63 100%);
+  box-shadow: 0 2px 0 #000, inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 860px) {
+  .addgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .deckbody,
+  .deckbody.files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .fs {
+    width: 56px;
+    height: 56px;
+  }
+  .seq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .step figure.dg {
+    grid-row: auto;
+    grid-column: 1;
+    justify-self: center;
+  }
+  .step .atlas {
+    justify-self: center;
+  }
+  .step .ctl {
+    justify-content: center;
+  }
+  .step .nm {
+    font-size: var(--step-3);
+  }
+  .setup .line .label {
+    width: 100%;
+  }
+  .setup .tabs {
+    flex: 1 1 100%;
+  }
+  .tab {
+    padding-inline: 10px;
+  }
+  .palette {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pk .r.f {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tab,
+  .sg {
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+}

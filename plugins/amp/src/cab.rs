@@ -1433,6 +1433,33 @@ pub mod tests {
     }
 
     #[test]
+    fn test_the_three_cabinets_of_issue_562_have_the_voices_they_were_given() {
+        let level = |id: &str, freq_hz: f32| {
+            let cab = &SPEAKERS.iter().find(|speaker| speaker.id == id).unwrap().cab;
+            to_db(design(cab, 48000.0).magnitude(freq_hz, 48000.0))
+        };
+        // Sealed: the honk and the bite stand over the 250 Hz, and the top is gone by 6 kHz
+        assert!(level("1x12-closed", 1500.0) > level("1x12-closed", 250.0) + 2.0);
+        assert!(level("1x12-closed", 3000.0) > level("1x12-closed", 250.0) + 2.0);
+        assert!(level("1x12-closed", 8000.0) < level("1x12-closed", 3000.0) - 15.0);
+        // Vintage: a thick 250 Hz, a clear honk at 1 kHz, the top wilting from 4.5 kHz
+        assert!(level("2x12-vintage", 250.0) > level("2x12-vintage", 500.0) + 1.0);
+        assert!(level("2x12-vintage", 1000.0) > level("2x12-vintage", 500.0) + 2.0);
+        assert!(level("2x12-vintage", 1000.0) > level("2x12-vintage", 2000.0) + 4.0);
+        assert!(level("2x12-vintage", 8000.0) < level("2x12-vintage", 1000.0) - 25.0);
+        // Hush: nothing honks (the mids are within 3 dB of each other) and from 4 kHz it falls fast
+        let mids = [500.0, 1000.0, 2000.0].map(|freq_hz| level("1x12-hush", freq_hz));
+        let (low, high) =
+            mids.iter().fold((f32::MAX, f32::MIN), |(l, h), m| (l.min(*m), h.max(*m)));
+        assert!(high - low < 3.0, "{mids:?}");
+        assert!(level("1x12-hush", 8000.0) < level("1x12-hush", 2000.0) - 25.0);
+        // And it keeps less cone breakup than any of the guitar speakers
+        let breakup = |id: &str| SPEAKERS.iter().find(|s| s.id == id).unwrap().cab.breakup_db;
+        assert!(breakup("1x12-hush") < 1.0);
+        assert!(breakup("2x12-vintage") > breakup("2x12-open"));
+    }
+
+    #[test]
     fn test_ir_has_the_shape_of_a_guitar_speaker() {
         for (name, cab) in every_cab() {
             let ir = design(cab, 48000.0);

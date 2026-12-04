@@ -25,7 +25,12 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
 - `checksums.sh` - Writes `SHA256SUMS.txt` for the files of a folder, as `release.yml` does for a release
 - `site-audio.sh` - Makes the page's sound examples from the render tests
 - `sound-reports.sh` - The sound reports without their timings, for comparing two builds; they run side by side,
-  one per core (`SOUND_JOBS=<n>` for another number)
+  one per core (`SOUND_JOBS=<n>` for another number); a report whose line in the script carries a full test path runs
+  as that one test (`--exact`), so a report whose name is part of another test's (`fingerprint_report`,
+  `slot_fingerprint_report`) does not interleave with it
+- `test-check-toolchain.sh` - Tests that `check.sh` runs its test steps as `cargo +<version>` with the version `ci.yml`
+  pins (a notice where rustup lacks it), and skips `test-macos-pkg.sh` with a notice where `cpio` is missing and `CI` is not set
+- `test-page-hook.sh` - Tests that `page-check.sh hook` judges the work tree of the hook input's `cwd`, not its own checkout
 - `sync-labels.sh` - The backlog's labels on GitHub
 - `move-issue.sh` - Moves an issue to a state: its label and its place on the board
 - `weekly-checks.sh` - The weekly run of `weekly.yml`: files `state:idea` issues for stale
@@ -108,13 +113,21 @@ none. The renders before and after are the run's `renders` artifact.
 
 **Always run `scripts/check.sh` before pushing.** It runs every step of `ci.yml`: `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets -- -D warnings` (on Rust 1.100.0, pinned in `ci.yml`, when rustup has it),
-`cargo test --workspace` and `cargo test -p amp -p bass --profile optimised`. On Linux it first names the packages the build needs
+`cargo test --workspace` and `cargo test -p amp -p bass --profile optimised` (both also on Rust 1.100.0 when rustup has it,
+else with a notice: the default toolchain of a cloud image crashes the amp's tests). Where `cpio` is missing and `CI` is
+not set, the step `test-macos-pkg.sh` is skipped with a notice and the later steps run. On Linux it first names the packages the build needs
 that are missing. A hook (`.claude/settings.json`) runs `scripts/check.sh quick` before every
 `git commit` and stops a commit that fails it. A step added to `ci.yml` is added to `scripts/check.sh` too, which
 `xtask/tests/check_mirrors_ci.rs` holds.
 `check.sh notes` (part of `quick` and a step of CI's lint job) holds that every `plugins/amp/notes/*.md` is linked from
 the amp's router, `plugins/amp/CLAUDE.md`, and every `notes/` link there exists (`scripts/test-check-notes.sh` tests its
 failures on copies and is a step of `check.sh` and CI).
+`check.sh quick` also runs the page's two Node checks (`check.sh` skips them with a line where Node is missing; a step of CI's lint job too, which runs them
+unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guitar Chord Atlas, read from
+`site/resources/guitar-chords/data.js`) and `scripts/check-progressions.js` (the theory of the Chord Progressions tool,
+`site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, mood presets, the share link, and an atlas
+shape for every chord in all 12 keys; and `chord-progressions/audio.js`: the MIDI file byte for byte for a known row, the WAV header
+and samples, and the look-ahead scheduling over two minutes with late wake-ups, which must hand over every event once on the beat grid).
 Every tracked `scripts/*.sh` must be mode 100755 in git's index (`check.sh modes`, part of `quick` and a step of
 CI's lint job): make a new one so with `git update-index --chmod=+x scripts/<name>.sh`. `check.sh` prints
 `== <command>` as each step starts, so a session waiting on it reads the output file with one `tail` and does not
@@ -127,7 +140,12 @@ numbers are constants at the top of `check.sh`.
 started in the background and redirected to a file is waited on with `scripts/wait-check.sh <file> [seconds]`: it polls
 for the line, prints the last 12 lines and exits 0 on `rc=0`, 1 on any other rc, 2 when it is still running after the limit
 (default 540 s, under the Bash tool's 10 minutes; it prints `STILL RUNNING: <step>` and is called again), 3 when the file
-does not exist (`scripts/test-wait-check.sh` tests it, a step of `check.sh` and CI). `hook`,
+does not exist (`scripts/test-wait-check.sh` tests it, a step of `check.sh` and CI). A report that takes minutes is
+started the same way with `scripts/run-report.sh <log> <command...>`, which ends its log with the same line
+(`CHECK DONE rc=<the command's exit code>`), so `wait-check.sh` waits for it too (`scripts/test-run-report.sh`, a step of
+`check.sh` and CI). `python3 -I scripts/snapshot-diff.py <plugin>` lists each render under `plugins/<plugin>/tests/snapshots`
+that differs from `HEAD` with the bounding box and count of its differing pixels (it only reports, `PIL` is needed;
+`scripts/test-snapshot-diff.sh`, a step of `check.sh` and CI). `hook`,
 `scope` and the one-line modes do not print it (`scripts/test-check-quiet.sh` holds this).
 `check.sh fmt` formats the workspace (`cargo fmt --all`) with the toolchain `ci.yml` pins; unlike `quick`, which only checks,
 it rewrites files, and `quick`'s failure hint points to it. `scripts/test-check-fmt.sh` tests it and is a step of `check.sh` and CI.
@@ -175,7 +193,8 @@ stubbed `df` and `du` in a temporary repo with two worktrees and is a step of `c
 7 GB per worktree, so a 252 GB volume holds only so many at once: `/next` checks `space` before it starts a session and
 deletes the `target/` of accepted and merged worktrees (`.claude/skills/next/SKILL.md`). A full run also prints the target directory and the number of other cargo processes, and stops at once when
 `CARGO_TARGET_DIR` points outside the checkout (two sessions on one directory fight over cargo's build lock): the fix is
-`unset CARGO_TARGET_DIR`, or `CHECK_SHARED_TARGET=1` on a machine that is yours alone (`scripts/check.sh target` is that check
+`unset CARGO_TARGET_DIR`, or `CHECK_SHARED_TARGET=1` on a machine that is yours alone, or in a cloud session whose environment presets a warm one
+(`scripts/check.sh target` says warm and no other cargo process runs) (`scripts/check.sh target` is that check
 alone; `scripts/test-check-target.sh` tests it and is a step of `check.sh` and CI).
 Under an agent (Claude Code sets `CLAUDECODE=1`; `CI` unset) `check.sh` is quiet: each step keeps its output in
 `target/check-logs/NN-<command>.log` and prints one line, `== <command>: passed in <n> s, log <path>`; a step that fails

@@ -24,7 +24,16 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   up again), so the guitar comes out of it band-limited to 21 kHz. Cost: 3 to 5 % of a core
   over the amp (shift 0: nothing), in a frame every 2.7 ms that takes about a tenth of a
   64-sample block at 48 kHz and half of one at 192 kHz; the report is `pitch_report`
-- The EQ (`eq.rs`) is three biquads of `dsp/filters.rs` in f64, each gliding to a new setting
+- The EQ's cuts (#482, `EqSettings::low_cut` and `high_cut`, on its More side: `eq_low_cut`/`eq_high_cut`, a slot's
+  More 1 and 2): a high-pass and a low-pass of Q 0.707 (12 dB an octave) in front of the three bands, run in that
+  order, Off at a dial under 0.01 and then skipped, so with every band flat and both cuts Off the pedal is still
+  bit-identical to the signal. The corner is `low_cut_hz` (30 to 400 Hz) and `high_cut_hz` (16 kHz to 2 kHz) on a log scale,
+  the High cut's falling as the dial rises. A cut comes in and goes out by a 20 ms crossfade between the signal and
+  the filter standing at its corner, not by gliding its coefficients from the identity: a 30 Hz high-pass or a 2 kHz
+  low-pass has its poles so near the unit circle that the glide let the filter's state out as a step larger than the
+  signal's own (1.7 times for the low-pass thrown on at 192 kHz); the crossfade stays under it (a test holds it at 44.1
+  and 192 kHz, both ends, from Off and to Off). A cut that moves while on glides its corner like the bands
+- The EQ's three bands (`eq.rs`, after the two cut filters above) are three biquads of `dsp/filters.rs` in f64, each gliding to a new setting
   over 20 ms so a dial turned while playing does not click: Low a shelf at 100 Hz, Mid a bell of
   Q 0.9 centred 200 Hz to 5 kHz on a log scale (Freq 5 is 1 kHz), High a shelf at 4 kHz, each
   -12 to +12 dB with the dial's 5 flat (a dial within 0.01 dB of flat is flat). A flat band is
@@ -77,6 +86,22 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   change asked for during a fade waits for it): no click. A pedal that is off takes the voicing at once. On a slot
   the voicing is More 1 (`slot<n>_m1`, the nearest of three positions, 0.0 Soft); the pedal's own is
   `drive_voicing`; both are shown by the Drive's More plate (#481)
+- A pedal's More list has two sides, and a change to one is a change to both: the pedal's own slot (its own parameters,
+  named in `pedal_more` in `slots.rs`) and a duplicated slot (`slot<n>_m<k>`). Positions take the same normalized values on
+  both sides unless the spec says why not
+- The fuzz's voicing (#483): `FuzzVoicing` (Smooth, Gated, Wide open; ids `smooth`, `gated`, `wide_open`) is a row of
+  `FuzzTuning` in `FUZZ_VOICINGS` (limits, bias pull, rectifier mix, gate threshold, trim across Fuzz). Smooth is the pedal
+  as it was, to the bit (`test_smooth_is_the_pedal_that_was`; `fingerprint_report` before and after identical): do not touch
+  it. Gated is the same clipper behind a downward expander on the driven signal (a peak follower, 1 ms attack, 40 ms
+  release; a smoothstep gain under `gate_threshold`, soft knee) and a higher bias pull, so a dying note is cut off and
+  starves through the clipper. Wide open has limits far apart (0.2 up, 1.0 down), a low bias pull and a part of the
+  rectified conditioned input (`RECTIFY_DB` louder than the input, not the whole Fuzz gain: a rectified wave at the full
+  gain is too steep and folds back, -38 dB at 4 kHz) added in front of the clipper, which turns it into even harmonics.
+  Each voicing has its own `AsymClipper`; a change crossfades the two over the pedal's 10 ms, the trim moving with it,
+  and a pedal that is off takes the voicing at once. Every voicing is within 0.3 LU of Smooth at any Fuzz and Tone, and
+  folds back no more than Smooth's floor. `fuzz_voicing_report` prints the numbers the trims and limits were set from.
+  On a slot the voicing is More 1 (`slot<n>_m1`), the pedal's own is `fuzz_voicing`; the More plate shows it as
+  Smooth / Gated / Wide open
 - The fuzz has no Level knob: it is as loud as the pedal off for a guitar at `PEDAL_DI_DB`,
   within 0.3 LU at any Fuzz and Tone (within 1 LU held by a test). Everything that is
   not a harmonic is at least 80 dB under the note at any setting and rate (about -92 dB at

@@ -303,6 +303,8 @@ fn test_the_eq_allocates_nothing() {
                             mid: 1.0 - dial,
                             freq: dial,
                             high: dial,
+                            low_cut: dial,
+                            high_cut: 1.0 - dial,
                         },
                         _ => EqSettings {
                             on: block % 2 == 0,
@@ -310,6 +312,8 @@ fn test_the_eq_allocates_nothing() {
                             mid: 0.1,
                             freq: dial,
                             high: 0.0,
+                            low_cut: 0.6,
+                            high_cut: dial,
                         },
                     };
                     let settings =
@@ -427,6 +431,7 @@ fn test_the_delay_and_the_reverb_allocate_nothing_in_front_of_the_amp() {
 fn test_the_drive_the_wah_and_the_pitch_shifter_allocate_nothing_on_either_side_of_the_amp() {
     use crate::chain::AmpSettings;
     use crate::drive::DriveVoicing;
+    use crate::fuzz::{FuzzSettings, FuzzVoicing};
     use crate::order::{ChainOrder, Pedal, Zone};
     use crate::pitch::PitchSettings;
     use crate::wah::{WahMode, WahSettings};
@@ -452,8 +457,18 @@ fn test_the_drive_the_wah_and_the_pitch_shifter_allocate_nothing_on_either_side_
                 let order = ChainOrder::default()
                     .moved(Pedal::Drive, zones[0], 0)
                     .moved(Pedal::Wah, zones[1], 0)
-                    .moved(Pedal::Pitch, zones[2], 0);
+                    .moved(Pedal::Pitch, zones[2], 0)
+                    .moved(Pedal::Fuzz, zones[1], 0);
                 let settings = AmpSettings {
+                    // The fuzz's voicing changes every few blocks too, its crossfade and trim
+                    // glide in front of the amp and behind the cabinet
+                    fuzz: FuzzSettings {
+                        on: block % 11 != 0,
+                        fuzz: dial,
+                        tone: 1.0 - dial,
+                        voicing: [FuzzVoicing::Smooth, FuzzVoicing::Gated, FuzzVoicing::WideOpen]
+                            [block / 2 % 3],
+                    },
                     drive_on: block % 7 != 0,
                     drive_gain: dial,
                     drive_tone: 1.0 - dial,
@@ -529,7 +544,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::drive::{DriveSettings, DriveVoicing};
     use crate::eq::EqSettings;
     use crate::extras::BlockSettings;
-    use crate::fuzz::FuzzSettings;
+    use crate::fuzz::{FuzzSettings, FuzzVoicing};
     use crate::gate::GateSettings;
     use crate::mods::chorus::ChorusSettings;
     use crate::mods::flanger::FlangerSettings;
@@ -556,7 +571,13 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
         EffectKind::Comp => {
             BlockSettings::Comp(CompSettings { on, sustain: dial, level: 1.0 - dial })
         }
-        EffectKind::Fuzz => BlockSettings::Fuzz(FuzzSettings { on, fuzz: dial, tone: 1.0 - dial }),
+        EffectKind::Fuzz => BlockSettings::Fuzz(FuzzSettings {
+            on,
+            fuzz: dial,
+            tone: 1.0 - dial,
+            voicing: [FuzzVoicing::Smooth, FuzzVoicing::Gated, FuzzVoicing::WideOpen]
+                [(dial * 7.0) as usize % 3],
+        }),
         EffectKind::Pitch => BlockSettings::Pitch(PitchSettings {
             on,
             semitones: (dial * 24.0) as i32 - 12,
@@ -576,6 +597,8 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             mid: 1.0 - dial,
             freq: dial,
             high: 1.0 - dial,
+            low_cut: dial,
+            high_cut: 1.0 - dial,
         }),
         EffectKind::Chorus => {
             BlockSettings::Chorus(ChorusSettings { on, rate_hz: 0.1 + 5.0 * dial, depth: dial })

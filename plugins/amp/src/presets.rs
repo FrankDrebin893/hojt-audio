@@ -96,7 +96,7 @@ const USUAL_ORDER: &[&str] = &[
 // the gate starts to close on the tail of every mute. The gate closes 3 dB under its
 // threshold, so that is -60 dB, which was -54 dB with the 6 dB it had before. How fast a
 // gate shuts in a rest is its release, not its threshold: 8 dB of threshold are 9 ms
-pub static PRESETS: [Preset; 41] = [
+pub static PRESETS: [Preset; 49] = [
     Preset {
         name: "Init",
         amp: Amp::Roar,
@@ -791,6 +791,141 @@ pub static PRESETS: [Preset; 41] = [
         mods: MODS_OFF,
         order: USUAL_ORDER,
     },
+    // Flat (#563). The bed for the pedals in front of it: every dial at the middle, the gate
+    // and nothing else, so what is heard is the guitar and the pedals
+    Preset {
+        name: "Bund",
+        amp: Amp::Flat,
+        second: NO_SECOND,
+        dials: [5.0, 5.0, 5.0, 5.0, 5.0, 4.2],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (OFF, 1.5, 20.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Flat (#563). A plain take for recording: a little compression to even the notes out
+    // and a short room behind them
+    Preset {
+        name: "Studie",
+        amp: Amp::Flat,
+        second: NO_SECOND,
+        dials: [5.0, 5.0, 5.0, 5.0, 5.0, 4.2],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.2, 12.0),
+        comp: (ON, [4.5, 3.5]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Velvet (#563). Warm and round by itself: a light compressor for the peaks of the low
+    // notes, the top down and a small hall
+    Preset {
+        name: "Blød",
+        amp: Amp::Velvet,
+        second: NO_SECOND,
+        dials: [5.0, 5.0, 5.5, 5.5, 5.0, 4.3],
+        gate: (ON, -62.0, 150.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.5, 14.0),
+        comp: (ON, [3.0, 4.0]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Velvet (#563). A night club: the notes evened out by the compressor, the Gain up where
+    // it begins to round off and a longer hall
+    Preset {
+        name: "Natklub",
+        amp: Amp::Velvet,
+        second: NO_SECOND,
+        dials: [7.5, 5.5, 5.5, 5.0, 4.5, 5.0],
+        gate: (ON, -62.0, 150.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [4.5, 5.5]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.8, 18.0),
+        comp: (ON, [3.5, 3.5]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Pocket (#564). A small amp in the living room: the Gain at the edge where it starts to
+    // break up, so a soft touch stays clean and a hard one leans into it, and a short room
+    Preset {
+        name: "Stue",
+        amp: Amp::Pocket,
+        second: NO_SECOND,
+        dials: [6.5, 5.0, 5.0, 4.5, 4.0, 4.0],
+        gate: (ON, -58.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.0, 10.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Pocket (#564). The same amp turned all the way up in a basement: fuzzy and squashed,
+    // sagging on every chord, the gate holding back the hiss
+    Preset {
+        name: "Kælder",
+        amp: Amp::Pocket,
+        second: NO_SECOND,
+        dials: [8.0, 5.0, 5.5, 4.5, 4.0, 3.75],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (OFF, 1.5, 20.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Solid (#564). The edgy rhythm sound: hard, symmetric and tight, nothing sagging, no
+    // room behind it
+    Preset {
+        name: "Stål",
+        amp: Amp::Solid,
+        second: NO_SECOND,
+        dials: [4.5, 5.0, 5.0, 5.0, 4.5, 4.5],
+        gate: (ON, -58.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (OFF, 1.5, 20.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Solid (#564). A lead with a hard edge: the Gain up, the mids forward and a short delay
+    Preset {
+        name: "Kant",
+        amp: Amp::Solid,
+        second: NO_SECOND,
+        dials: [7.0, 4.5, 5.5, 5.5, 4.5, 3.8],
+        gate: (ON, -60.0, 100.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (ON, 300.0, 18.0, 14.0),
+        reverb: (ON, 1.0, 8.0),
+        comp: COMP_OFF,
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
 ];
 
 /// A dial as printed, 0.0 to 10.0, as its parameter stores it
@@ -816,7 +951,7 @@ pub fn index_or_first(stored: u32) -> usize {
 
 impl Preset {
     /// Every continuous parameter the preset holds, with the value it gets
-    fn knobs<'a>(&self, params: &'a GuitarAmpParams) -> [(&'a FloatParam, f32); 46] {
+    fn knobs<'a>(&self, params: &'a GuitarAmpParams) -> [(&'a FloatParam, f32); 48] {
         let [gain, bass, mid, treble, presence, master] = self.dials;
         let (_, gate_thresh_db, gate_release_ms) = self.gate;
         let (_, [drive_gain, drive_tone, drive_level]) = self.drive;
@@ -876,6 +1011,8 @@ impl Preset {
             (&params.eq_mid, eq.mid),
             (&params.eq_freq, eq.freq),
             (&params.eq_high, eq.high),
+            (&params.eq_low_cut, eq.low_cut),
+            (&params.eq_high_cut, eq.high_cut),
             // Nor the wah: off, with the rocker in the middle
             (&params.wah_pedal, wah.pedal),
             (&params.wah_q, wah.bite),
@@ -929,6 +1066,7 @@ impl Preset {
             Edit::of(&params.pitch_semitones, pitch.semitones),
             Edit::of(&params.wah_mode, crate::wah::WahSettings::default().mode),
             Edit::of(&params.drive_voicing, crate::drive::DriveVoicing::Soft),
+            Edit::of(&params.fuzz_voicing, crate::fuzz::FuzzVoicing::Smooth),
         ]
         .into_iter()
         .chain(self.switches(params).into_iter().map(|(param, on)| Edit::of(param, on)))
@@ -959,6 +1097,7 @@ impl Preset {
             && params.pitch_semitones.value() == PitchSettings::default().semitones
             && params.wah_mode.value() == crate::wah::WahSettings::default().mode
             && params.drive_voicing.value() == crate::drive::DriveVoicing::Soft
+            && params.fuzz_voicing.value() == crate::fuzz::FuzzVoicing::Smooth
             && self.switches(params).into_iter().all(|(param, on)| param.value() == on)
             && self.knobs(params).into_iter().all(|(param, value)| {
                 (param.unmodulated_normalized_value() - param.preview_normalized(value)).abs()
@@ -1041,9 +1180,9 @@ mod tests {
             preset.load(&params, &ParamSetter::new(&host));
             let told = host.told.lock().unwrap();
             assert!(as_one_edit(&told), "{}", preset.name);
-            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's voicing, the switches and every
+            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's and the fuzz's voicing, the switches and every
             // knob: each begun, set and ended once
-            let held = 5 + preset.switches(&params).len() + preset.knobs(&params).len();
+            let held = 6 + preset.switches(&params).len() + preset.knobs(&params).len();
             assert_eq!(told.len(), 3 * held, "{}", preset.name);
             assert!(told[0].1 == params.amp.as_ptr(), "{} begins with the amp", preset.name);
         }
@@ -1119,7 +1258,12 @@ mod tests {
                     master: master2,
                 },
                 blend: dial(self.second.blend),
-                fuzz: FuzzSettings { on: self.fuzz.0, fuzz, tone: fuzz_tone },
+                fuzz: FuzzSettings {
+                    on: self.fuzz.0,
+                    fuzz,
+                    tone: fuzz_tone,
+                    voicing: crate::fuzz::FuzzVoicing::Smooth,
+                },
                 comp: CompSettings { on: self.comp.0, sustain: comp_sustain, level: comp_level },
                 chorus: ChorusSettings {
                     on: chorus.0,
@@ -1429,7 +1573,13 @@ mod tests {
         sorted.sort_by(f32::total_cmp);
         let middle = sorted[sorted.len() / 2];
         for (preset, loudness) in PRESETS[1..].iter().zip(&heard) {
-            let tuned = matches!(preset.amp, Amp::Clear | Amp::Roar | Amp::Thunder);
+            // Flat and Velvet are clean: they follow the guitar's level, and their peaks (a
+            // power chord is mostly low, which Velvet makes the most of) fit under the safety
+            // clip's knee with the Master down a little, as Clear's do
+            let tuned = matches!(
+                preset.amp,
+                Amp::Clear | Amp::Roar | Amp::Thunder | Amp::Flat | Amp::Velvet
+            );
             let spread = if preset.name == "Kobber" {
                 7.0
             } else if tuned {

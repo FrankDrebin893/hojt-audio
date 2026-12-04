@@ -651,6 +651,44 @@ fn test_the_second_amp_looks_as_it_did() {
     harness_of(&params, &setter, None, |_| {}).snapshot("dual");
 }
 
+// The four amps of #563 and #564 with their pictures, two at a time, each through its own cabinet
+// (the first two renders), and the three built-in cabinets that came with #565 (the last two:
+// `1x12-closed` and `2x12-vintage`, then `1x12-hush` beside Solid's own): every one of the eleven
+// pictures of #565 is drawn at full size in one of the four
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_new_amps_and_cabinets_look_as_their_pictures() {
+    for (name, first, second, cab1, cab2) in [
+        ("new_amps_flat_velvet", Amp::Flat, Amp::Velvet, None, None),
+        ("new_amps_pocket_solid", Amp::Pocket, Amp::Solid, None, None),
+        (
+            "new_amps_built_in_closed_vintage",
+            Amp::Flat,
+            Amp::Velvet,
+            Some("1x12-closed"),
+            Some("2x12-vintage"),
+        ),
+        ("new_amps_built_in_hush", Amp::Pocket, Amp::Solid, Some("1x12-hush"), None),
+    ] {
+        let params = GuitarAmpParams {
+            amp: EnumParam::new("Amp", first),
+            amp2: EnumParam::new("Amp 2", second),
+            amp2_on: BoolParam::new("Amp 2", true),
+            ..GuitarAmpParams::default()
+        };
+        if let Some(id) = cab1 {
+            *params.cabinet.lock().unwrap() =
+                crate::user_cab::speaker_choice(crate::amp::model::speaker_index(id).unwrap());
+        }
+        if let Some(id) = cab2 {
+            params.cabinet_second.put(crate::amp::model::speaker_index(id));
+        }
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        harness_of(&params, &setter, None, |_| {}).snapshot(name);
+    }
+}
+
 // The wah on, in Auto, with the rocker at the toe: the lamp, the Auto lamp and the cap at the
 // top of its slot (the default picture has them at rest)
 #[test]
@@ -3337,7 +3375,10 @@ fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
     for width in [2600.0, WINDOW_WIDTH as f32] {
         let sheet = spec.risen_rect(width, WINDOW_HEIGHT as f32);
         let close = crate::bank::close_rect(sheet);
-        let cards: Vec<Rect> = (0..Amp::ALL.len()).map(|i| spec.card_rect(sheet, i)).collect();
+        // Every place of the grid, the free ones too: sixteen
+        let places = spec.columns * spec.rows;
+        assert_eq!(places, 16);
+        let cards: Vec<Rect> = (0..places).map(|i| spec.card_rect(sheet, i)).collect();
         for (index, card) in cards.iter().enumerate() {
             assert!(sheet.contains_rect(*card), "{index}");
             assert!(!card.intersects(close), "{index}");
@@ -3700,7 +3741,9 @@ fn test_open_folder_is_the_only_thing_that_opens_the_folder() {
         assert_eq!(opened(), before);
         // The folder's own card does, once, and the choice stays
         let speakers = crate::amp::model::SPEAKERS.len();
-        let folder = drawer::CABS.card_rect(cab_sheet(), 1 + speakers);
+        // (with the built-in ones the folder's card is on the second row of cards)
+        wheel_over_sheet(&mut harness, -1.0);
+        let folder = drawer::CABS.card_rect(cab_sheet(), 1 + speakers - drawer::CABS.columns);
         click(&mut harness, folder.center());
         assert_eq!(opened(), before + 1);
         assert_eq!(*params.cabinet.lock().unwrap(), "");
@@ -3793,8 +3836,9 @@ fn test_every_cabinet_card_lies_on_the_sheet_apart_and_clear_of_close() {
     }
     let top = WINDOW_HEIGHT as f32 - spec.height();
     assert!(top > STACK_TOP + 20.0, "{top}");
-    // The fifteen built-in cards and the amp's own fill two rows exactly: files scroll
-    assert_eq!(spec.columns * spec.rows, 1 + crate::amp::model::SPEAKERS.len() + 1);
+    // The seventeen built-in cards and the amp's own fill more than the two rows: the wheel
+    // brings the rest (and the files) up, a row at a time
+    assert!(spec.last_row(1 + crate::amp::model::SPEAKERS.len()) >= 1);
 }
 
 #[test]
@@ -4350,16 +4394,16 @@ fn screen(harness: &Harness, at: Pos2) -> Pos2 {
 
 #[test]
 #[cfg(target_os = "linux")]
-fn test_a_pedal_with_no_more_list_has_no_icon_and_only_the_drive_has_one() {
+fn test_a_pedal_with_no_more_list_has_no_icon() {
     let params = GuitarAmpParams::default();
     params.chain.put(sixteen_blocks());
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
     let chain = params.chain.get();
-    assert_eq!(chain.blocks().len(), 16);
+    assert_eq!(chain.blocks().len(), crate::slots::MAX_SLOTS);
     for block in chain.blocks() {
-        let has = block.kind == EffectKind::Drive;
+        let has = block.kind.more_count() > 0;
         assert_eq!(pedal_top(&harness, block.slot).is_some(), has, "{:?}", block.kind);
         assert!(harness.ctx.read_response(Id::new(("more-plate", block.slot))).is_none());
     }
@@ -4384,6 +4428,22 @@ fn test_a_pedal_with_a_more_list_has_the_icon() {
     }
 }
 
+// How far under its middle the tape of a knob of `radius` ends, as the knob's own paint lays it out
+fn tape_reach(radius: f32) -> f32 {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    // The fonts take effect from the next frame on
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let mut reach = 0.0;
+    let _ = ctx.run(RawInput::default(), |ctx| {
+        CentralPanel::default().show(ctx, |ui| {
+            reach = suite_common::ui::knob_caption_reach(ui.painter(), radius, "Voicing", "10.0");
+        });
+    });
+    reach
+}
+
 // The icon's hit area is inside its pedal and wide enough at the zooms the window may have
 #[test]
 fn test_the_more_icons_hit_area_stays_inside_the_pedal_at_minimum_zoom() {
@@ -4401,25 +4461,27 @@ fn test_the_more_icons_hit_area_stays_inside_the_pedal_at_minimum_zoom() {
     // The plate is inside the face and over no part of the switch's row
     assert!(pedal.contains_rect(more::plate_rect(top)));
     assert!(more::plate_rect(top).bottom() <= top.y + PEDAL_SWITCH.y - SWITCH);
-    // Under the tapes of a trio's upper knobs, which reach 140
-    assert!(more::plate_rect(top).top() >= top.y + TRIO_KNOBS[0].y + more::MORE_TAPE_REACH);
+    // Under the tapes of a trio's upper knobs
+    let trio_tape = top.y + TRIO_KNOBS[0].y + tape_reach(TRIO_RADIUS);
+    assert!(more::plate_rect(top).top() >= trio_tape, "the plate covers a trio's tape");
 }
 
 // Every knob of a plate has the room of its scale and its tape on the plate, whatever it holds
 #[test]
 fn test_the_knobs_of_the_plate_stand_on_it() {
     let plate = more::plate_rect(Pos2::ZERO);
+    let pedal =
+        Rect::from_min_size(Pos2::new(-PEDAL_WIDTH / 2.0, 0.0), vec2(PEDAL_WIDTH, PEDAL_HEIGHT));
     let reach = more::MORE_KNOB_RADIUS + TICKS;
+    let tape = tape_reach(more::MORE_KNOB_RADIUS);
     for count in 1..=crate::slots::MORE_KNOBS {
         let places = more::knob_places(count);
         assert_eq!(places.len(), count);
         for (index, place) in places.iter().enumerate() {
             let scale = Rect::from_center_size(Pos2::ZERO + *place, Vec2::splat(2.0 * reach));
             assert!(plate.contains_rect(scale), "{count} knobs: the scale of knob {index}");
-            assert!(
-                place.y + more::MORE_TAPE_REACH <= plate.bottom(),
-                "the tape runs off the plate"
-            );
+            assert!(place.y + tape <= plate.bottom(), "the tape runs off the plate");
+            assert!(pedal.contains_rect(scale), "the scale of knob {index} leaves the face");
             if index > 0 {
                 assert!(place.x - places[index - 1].x >= 2.0 * reach - 8.0, "{count}: too close");
             }
@@ -4662,4 +4724,128 @@ fn test_the_drives_more_view_shows_its_three_positions() {
     view.borrow_mut().views = more::Views::default().turned(drive);
     harness.run_ok();
     harness.snapshot("more_drive_voicing");
+}
+
+// The EQ's More side (#482): Low cut and High cut, on the pedal that stands on its own
+// parameters and on a duplicate on a slot, with the lists the plugin ships
+#[cfg(target_os = "linux")]
+fn two_eqs() -> (Chain, u8, u8) {
+    let chain = chain_of(&[EffectKind::Eq, EffectKind::Eq], &[]);
+    let slot_of = |home: bool| {
+        chain
+            .blocks()
+            .iter()
+            .find(|&&block| block.kind == EffectKind::Eq && Chain::is_home(block) == home)
+            .unwrap()
+            .slot
+    };
+    let slots = (slot_of(true), slot_of(false));
+    (chain, slots.0, slots.1)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_eqs_more_plate_turns_the_pedals_own_cuts_and_a_duplicates_more_values() {
+    let params = GuitarAmpParams::default();
+    let (chain, home, duplicate) = two_eqs();
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    assert!(pedal_top(&harness, home).is_some() && pedal_top(&harness, duplicate).is_some());
+    let touched = |ptr: ParamPtr| host.set.lock().unwrap().iter().any(|&(set, _)| set == ptr);
+    let places = more::knob_places(2);
+    let own = [params.eq_low_cut.as_ptr(), params.eq_high_cut.as_ptr()];
+    let slot_more = [
+        params.more_of_slot(duplicate as usize).m1.as_ptr(),
+        params.more_of_slot(duplicate as usize).m2.as_ptr(),
+    ];
+    for (slot, wanted) in [(home, own), (duplicate, slot_more)] {
+        let at = pedal_top(&harness, slot).unwrap() + more::MORE_ICON;
+        let at = screen(&harness, at);
+        click(&mut harness, at);
+        assert_eq!(view.borrow().views.of(slot), more::PedalView::More);
+        let top = pedal_top(&harness, slot).unwrap();
+        for (index, ptr) in wanted.into_iter().enumerate() {
+            drag(&mut harness, top + places[index], top + places[index] + vec2(0.0, -30.0));
+            assert!(touched(ptr), "slot {slot}: knob {index} did not turn its parameter");
+        }
+    }
+    // Nothing but the cuts was turned
+    assert!(!touched(params.eq_low.as_ptr()));
+}
+
+// The More view of the EQ with both cuts Off: the two knobs, each reading Off, on the pedal that
+// stands on its own parameters and on a duplicate. (A parameter can only be set through a host,
+// so a set cut is not drawn here: `test_the_eq_cuts_are_dials_that_start_off` holds what a set
+// one reads)
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_eqs_more_view_looks_as_it_did_with_the_cuts_off() {
+    let params = GuitarAmpParams::default();
+    let (chain, home, duplicate) = two_eqs();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
+    harness.run_ok();
+    harness.snapshot("more_eq_off");
+}
+
+// The Fuzz's voicing end to end (#483), with the lists the plugin ships: a plate of three positions
+// that set the pedal's `fuzz_voicing` or the slot's More 1 to the same normalized values, and the
+// More view with Smooth lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_fuzzs_more_plate_sets_its_voicing_on_the_pedal_and_on_a_slot() {
+    use crate::fuzz::FuzzVoicing;
+    let params = GuitarAmpParams::default();
+    let chain = chain_of(&[EffectKind::Fuzz, EffectKind::Fuzz], &[]);
+    let slot_of = |home: bool| {
+        chain
+            .blocks()
+            .iter()
+            .find(|&&block| block.kind == EffectKind::Fuzz && Chain::is_home(block) == home)
+            .unwrap()
+            .slot
+    };
+    let (own, duplicate) = (slot_of(true), slot_of(false));
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(duplicate).turned(own);
+    harness.run_ok();
+    let voicing = params.fuzz_voicing.as_ptr();
+    let more_1 = params.more_of_slot(duplicate as usize).m1.as_ptr();
+    for (slot, ptr) in [(own, voicing), (duplicate, more_1)] {
+        let top = pedal_top(&harness, slot).unwrap();
+        for (index, wanted) in [(1, 0.5), (2, 1.0), (0, 0.0)] {
+            host.set.lock().unwrap().clear();
+            click(&mut harness, top + more::step_button(index, 3));
+            let set = host.set.lock().unwrap().clone();
+            assert_eq!(set, vec![(ptr, wanted)], "slot {slot}, position {index}");
+        }
+    }
+    assert_eq!(params.fuzz_voicing.preview_plain(0.5), FuzzVoicing::Gated);
+    assert_eq!(params.fuzz_voicing.preview_plain(1.0), FuzzVoicing::WideOpen);
+}
+
+// The Fuzz's More view as shipped: Voicing over Smooth, Gated and Wide open, Smooth lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_fuzzs_more_view_shows_its_three_positions() {
+    let params = GuitarAmpParams::default();
+    let chain = chain_of(&[EffectKind::Fuzz], &[]);
+    let fuzz = chain.blocks()[0].slot;
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(fuzz);
+    harness.run_ok();
+    harness.snapshot("more_fuzz_voicing");
 }

@@ -5,6 +5,64 @@ GitHub release.
 
 ## Unreleased
 
+### Resources
+
+- Chord Progressions, a third tool on the Resources shelf: pick a key and a mode (Major, Minor, Dorian or Mixolydian), tap
+  chords into a row of up to 16 bars and move, repeat or remove each one, hold a chord for one to four bars, and see which
+  chords usually come next, tagged tonic, subdominant or dominant. Five moods (Bright, Sad, Tense, Dreamy, Driving) put a
+  stock progression on the row and reorder that list; they are presets, not analysis. Every bar and the chord under the
+  pointer show their guitar shape from the Guitar Chord Atlas, with a link to its card there. Tempo, bars per chord and the
+  row are in the address, so a copied link opens the same row. It runs in the browser and sends nothing anywhere; it only
+  remembers your last key, mode and tempo, and whether the click and the loop are on, in that browser.
+- Chord Progressions plays: a footswitch Play button loops the row at the chosen tempo, each chord a strum of its atlas shape,
+  with a click you can switch off and a Loop switch. The bar that sounds is lit. Changing the row or the tempo while it plays
+  restarts it from the first bar. It starts only when you press it, and says what to check if the browser keeps the sound
+  muted. Two downloads, WAV (one pass of the loop with a short tail, 44.1 kHz, 16 bit, mono) and MIDI (the same notes, with the
+  tempo and the exact length of the row), both made in the browser and both without the click. A short note says how to
+  play along through the amp's looper (the amp has no audio import)
+
+### Guitar Amp
+
+- Four more amps, sixteen in all, at the end of the amps' drawer (each head and its own cabinet have a picture like the
+  other twelve: Flat a light grey steel case with a slotted silver grille and a green lamp, Velvet deep teal with a dark
+  chocolate cloth, a brass nameplate and a rosewood panel, Pocket sage green with ivory corners and an oatmeal cloth,
+  Solid graphite with a black perforated grille and orange print; the drawer holds sixteen amps in two rows of eight and
+  scrolls beyond that):
+  - **Pocket**: a small amp turned up. It breaks up from about Gain 3, the way hard playing pushes it down is stronger than
+    in any other amp so a chord squashes and blooms, the lows are loose, the mids hump at 900 Hz and the top is gone by
+    5 kHz: fuzzy rather than high-gain at Gain 10. Its own cabinet is one 8" in a small box, set high
+  - **Solid**: a transistor-style amp. Nothing sags and it clips symmetrically (odd harmonics only), with an abrupt knee:
+    clean until the signal reaches it and then hard. Bright and edgy with a tight low end and the top held to about
+    5 kHz. Its own cabinet is two 10" in a closed box (the first with a two-speaker 10" picture)
+  - Four more factory presets: `Stue` and `Kælder` (Pocket), `Stål` and `Kant` (Solid)
+  - **Flat**: the neutral amp, to put pedals in front of. With the dials at 5 it is within 1.5 dB of flat from 80 Hz
+    to 8 kHz, with no bright boost and no sag, and its ceilings are so high that a guitar at the level it is recorded at is
+    not bent anywhere up to Gain 7.5. Its own cabinet is one 12" in an open back with a speaker's top. It pairs with
+    `FULL RANGE`
+  - **Velvet**: a dark, warm, round clean for jazz and soul. A warm bump near 200 Hz, a top rolled off from about
+    4.5 kHz, a Bass dial that reaches further than any other amp's, and a breakup that comes only at the top of the Gain
+    dial and then softly. Its own cabinet is one 15" in a closed box
+  - Four factory presets at the end of the list, two each: `Bund` and `Studie` (Flat), `Blød` and `Natklub` (Velvet)
+- Three more built-in cabinets, seventeen in all, in the cabinets' drawer after `FULL RANGE` (each with a picture like
+  the others: black with grey-mauve corners, oxblood with a wheat cloth and a wood strip, charcoal felt with a dark foam
+  grille):
+  - `1X12 SEAL`: one 12" in a sealed box, a tight thump at 95 Hz, a forward honk at 1.5 kHz, bite at 3 kHz and the top gone
+    by 6 kHz. The focused single 12" where the others are open and loose
+  - `2X12 VINT`: two 12"s in a closed box, old and soft: a loose low end, a thick 250 Hz, a clear honk at 1 kHz, a
+    wool-like top from 4.5 kHz and a lot of cone breakup
+  - `1X12 HUSH`: one 12" with no honk and a steep, smooth top from about 4 kHz and hardly any cone breakup, to tame
+    the fizz of a high-gain amp
+- The Fuzz pedal has a voicing on its More side (the dots left of the footswitch), three buttons: Smooth (the pedal as it
+  was, and the default, so no saved sound changes), Gated (the note cuts off sharply as it dies and the last of it spits)
+  and Wide open (more of an octave-like top and a looser low end). Each is as loud as Smooth. It works on either side of
+  the amp and on a copy of the pedal, is saved with presets and projects, and is `fuzz_voicing` in the host's parameter list
+- The EQ pedal has a Low cut and a High cut on its More side (the dots left of the footswitch). Each is a dial that is
+  Off at 0 and cuts more as it is turned up: the Low cut sweeps its corner from 30 Hz to 400 Hz, the High cut from
+  16 kHz down to 2 kHz, 12 dB an octave. Off leaves the signal untouched, so no saved sound changes. They work on either
+  side of the amp, on a copy of the pedal, and are saved with presets and projects (`eq_low_cut`, `eq_high_cut` for a host to automate)
+
+## 0.6.0
+
 ### All plugins
 
 - The page and the source moved to https://hojte.net/hojte-audio/ and https://github.com/FrankDrebin893/hojte-audio. The old
@@ -18,6 +76,10 @@ GitHub release.
 
 ### Guitar Amp
 
+- The effects bank shows each pedal as a small copy of the pedal itself, in its own paint, art, title,
+  LED, knobs and footswitch, in one row of twelve, with how many of it are in the chain under it
+  (dimmed when it is not in the chain). The pedal you drag out of the bank is the same small copy.
+  Clicking, dragging, the counts and Undo work as before.
 - Glow, Song, Crack and Spark have a small retune: a touch more top end and air, most on Crack and Song, and slightly
   leaner low mids on Song, Crack and Spark. The Gain
   dial clips as before, and each is as loud as before, within 1 LU
@@ -173,10 +235,6 @@ GitHub release.
 
 ### Guitar Amp
 
-- The effects bank shows each pedal as a small copy of the pedal itself, in its own paint, art, title,
-  LED, knobs and footswitch, in one row of twelve, with how many of it are in the chain under it
-  (dimmed when it is not in the chain). The pedal you drag out of the bank is the same small copy.
-  Clicking, dragging, the counts and Undo work as before.
 - The looper snaps to whole bars when the metronome is on: the first press waits for the next downbeat
   and starts recording there, and the press that closes the loop rounds its length to the nearest whole
   bar (at least one, so 1.4 bars is one and 1.6 is two), at the host's tempo too when the click follows

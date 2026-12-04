@@ -151,10 +151,30 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-check-fmt.sh
 
+      # The test steps' toolchain and the cpio skip of scripts/check.sh, with a fake rustup
+      - name: Test the check toolchain
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-check-toolchain.sh
+
+      # The Stop hook of the page check judges the hook's own working directory
+      - name: Test the page hook
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-page-hook.sh
+
       # The wait for a gate (scripts/wait-check.sh): exit 0, 1, 2 and 3, with stub logs
       - name: Test the gate wait
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-wait-check.sh
+
+      # A report that takes minutes, started with a log wait-check.sh waits for (scripts/run-report.sh)
+      - name: Test the report run
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-run-report.sh
+
+      # Where a changed snapshot render differs (scripts/snapshot-diff.py), in a scratch repository
+      - name: Test the snapshot diff
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-snapshot-diff.sh
 
       # The hook that refuses a heredoc rewrite of a tracked file (scripts/check.sh edit-hook), with stub tool calls
       - name: Test the edit hook
@@ -190,6 +210,13 @@ jobs:
       # Markdown only, so it runs for every change, code or not
       - name: Amp notes
         run: bash scripts/check.sh notes
+
+      # Plain Node on the runner, no packages, so it runs for every change, code or not
+      - name: Guitar chord atlas data
+        run: node scripts/check-guitar-chords.js
+
+      - name: Chord progressions theory
+        run: node scripts/check-progressions.js
 
       - name: Format
         if: needs.changes.outputs.code == 'true'

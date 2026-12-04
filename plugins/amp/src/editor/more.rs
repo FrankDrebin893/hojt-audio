@@ -23,21 +23,21 @@ const MORE_ICON_RADIUS: f32 = 11.0;
 /// The side of the icon's hit area: wider than the icon, so that at the least zoom
 /// (`MIN_ZOOM`, 0.45) it is still about 21 pixels across. It stands inside the pedal
 pub(crate) const MORE_ICON_HIT: f32 = 48.0;
-/// The plate: from `MORE_PLATE_TOP` to `MORE_PLATE_BOTTOM` down the face, `MORE_PLATE_HALF` either
-/// side of the middle (the face is 90 either side). Over the Level knob of a trio and the lower
-/// knob of a diagonal pair, under the upper knobs and over the footswitch's row, which it clears
+/// The top of the plate, down the face: over the Level knob of a trio and the lower knob of a
+/// diagonal pair, under the upper knobs
 const MORE_PLATE_TOP: f32 = 142.0;
+/// The bottom of the plate, down the face: over the footswitch's row, which it clears
 const MORE_PLATE_BOTTOM: f32 = 247.0;
+/// How far the plate stands either side of the middle (the face is 90 either side)
 const MORE_PLATE_HALF: f32 = 84.0;
+/// The radius of the plate's corners
 const MORE_PLATE_CORNER: f32 = 7.0;
-/// The middle of the knobs' row
-/// The tape under a knob reaches `MORE_TAPE_REACH` below its middle; the upper knobs' tapes on a
-/// trio reach 140, so the plate stands under them
+/// The middle of the knobs' row: the tape under a knob (`ui::knob_caption_reach`) ends on the
+/// plate, and the plate starts under the tapes of a trio's upper knobs
 const MORE_KNOBS_Y: f32 = 175.0;
-#[cfg(test)]
-pub(crate) const MORE_TAPE_REACH: f32 = 67.0;
 /// How far apart the knobs stand (three of the trio's size and their scales fit the plate)
 const MORE_KNOB_PITCH: f32 = 52.0;
+/// The radius of a knob of the plate
 pub(crate) const MORE_KNOB_RADIUS: f32 = 15.0;
 
 /// What a pedal's More list is: how many of a slot's `MORE_KNOBS` a kind uses, what each is
@@ -56,30 +56,50 @@ pub(crate) struct MoreLists {
 pub(crate) const SHIPPED: MoreLists =
     MoreLists { count: EffectKind::more_count, caption: shipped_caption, steps: shipped_steps };
 
-fn shipped_caption(kind: EffectKind, _: usize) -> &'static str {
-    match kind {
-        EffectKind::Drive => "Voicing",
+fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
+    match (kind, index) {
+        (EffectKind::Drive | EffectKind::Fuzz, _) => "Voicing",
+        // The EQ's cuts (#482)
+        (EffectKind::Eq, 0) => "Low cut",
+        (EffectKind::Eq, 1) => "High cut",
         _ => "More",
     }
 }
 
-/// The Drive's voicing: the positions in the order of `DriveVoicing`, whose normalized values
+/// The pedal's own parameter that a More knob of the plate stands for, where the pedal has one
+/// that is a knob (the Drive's and the Fuzz's voicing are rows of positions and have none): it is what the knob
+/// of a pedal's own slot turns, and what a slot's knob reads its value as (`Off`, 0.0 to 10.0)
+fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<&FloatParam> {
+    match (kind, index) {
+        (EffectKind::Eq, 0) => Some(&params.eq_low_cut),
+        (EffectKind::Eq, 1) => Some(&params.eq_high_cut),
+        _ => None,
+    }
+}
+
+/// The Drive's and the Fuzz's voicing: the positions in the order of `DriveVoicing` and `FuzzVoicing`, whose normalized values
 /// (0, 0.5 and 1.0) are what a position holds on the pedal's own parameter and in a slot's More 1
 fn shipped_steps(kind: EffectKind, _: usize) -> &'static [&'static str] {
     match kind {
         EffectKind::Drive => &["Soft", "Hard", "Asym"],
+        // The Fuzz's voicing (#483): the positions in the order of `FuzzVoicing`
+        EffectKind::Fuzz => &["Smooth", "Gated", "Wide open"],
         _ => &[],
     }
 }
 
-/// The title of a row of positions, from the plate's top; the lamps, the buttons and the labels
-/// follow it down the plate, which the row fills (a list with one is made of that one alone)
+/// Where the title of a row of positions stands, down from the pedal's top centre (a list with a
+/// row is made of that one alone, and the row fills the plate)
 const MORE_STEPS_TITLE_Y: f32 = 160.0;
+/// Where the lamps of a row of positions stand, under its title
 const MORE_STEPS_LAMP_Y: f32 = 181.0;
+/// Where the push buttons of a row of positions stand, under its lamps
 const MORE_STEPS_BUTTON_Y: f32 = 203.0;
+/// Where the labels of a row of positions stand, under its buttons
 const MORE_STEPS_LABEL_Y: f32 = 227.0;
-/// How far apart the positions of a row stand, and how many fit the plate
+/// How far apart the positions of a row stand
 const MORE_STEPS_PITCH: f32 = 52.0;
+/// How many positions of a row fit the plate
 pub(crate) const MORE_STEPS_MAX: usize = 3;
 
 /// Where the `count` positions of a row stand, about the plate's middle
@@ -206,7 +226,7 @@ impl Pedals<'_> {
     /// list gets nothing. `face` is the pedal's top face
     ///
     /// The controls are the parameters of `GuitarAmpParams::more_params_of`: the slot's More
-    /// values, or on a pedal's own slot the pedal's own (the Drive's voicing). A knob is drawn
+    /// values, or on a pedal's own slot the pedal's own (the Drive's or the Fuzz's voicing). A knob is drawn
     /// for a slot's value only; a pedal's own is a row of positions
     pub(super) fn more_layer(&self, ui: &mut Ui, src: Src, block: Block, face: Rect) {
         // A slot has all its More values, whatever the kind says it uses (a test lists more);
@@ -241,16 +261,40 @@ impl Pedals<'_> {
                 let steps = (self.more.steps)(block.kind, index);
                 if !steps.is_empty() {
                     self.paint_steps(ui, block, top, caption, steps, controls[index]);
-                } else if let Src::Slot(..) = src {
-                    param_knob(
-                        ui,
-                        self.setter,
-                        knobs[index],
-                        top + offset,
-                        MORE_KNOB_RADIUS,
-                        caption,
-                        None,
-                    );
+                } else {
+                    let own = own_knob(self.params, block.kind, index);
+                    let at = top + offset;
+                    match (src, own) {
+                        // A pedal's own slot turns the pedal's own parameter
+                        (Src::Own, Some(own)) => {
+                            param_knob(ui, self.setter, own, at, MORE_KNOB_RADIUS, caption, None);
+                        }
+                        // A slot's value, told as the pedal's own would be
+                        (Src::Slot(..), Some(own)) => {
+                            ui::param_knob_as(
+                                ui,
+                                self.setter,
+                                knobs[index],
+                                own,
+                                at,
+                                MORE_KNOB_RADIUS,
+                                caption,
+                                None,
+                            );
+                        }
+                        (Src::Slot(..), None) => {
+                            param_knob(
+                                ui,
+                                self.setter,
+                                knobs[index],
+                                at,
+                                MORE_KNOB_RADIUS,
+                                caption,
+                                None,
+                            );
+                        }
+                        (Src::Own, None) => {}
+                    }
                 }
             }
         }

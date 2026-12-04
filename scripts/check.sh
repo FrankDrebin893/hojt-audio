@@ -99,6 +99,29 @@ lint_toolchain() {
     fi
 }
 
+# The toolchain of the test jobs (the same pin: the default one, 1.93 on a cloud image, crashes the amp's tests), as
+# `+1.100.0` if rustup has it; otherwise a notice on stderr and the default toolchain runs the tests (issue 541).
+test_toolchain() {
+    local version
+    version="$(grep -o 'rust-toolchain@[0-9][0-9.]*' "$ci" | head -1 | cut -d@ -f2)"
+    if [[ -n "$version" ]] && rustup run "$version" rustc --version > /dev/null 2>&1; then
+        echo "+$version"
+    else
+        echo "Rust $version, which CI tests with, is not installed (rustup toolchain install $version);" \
+            "the tests run on the default toolchain, which may crash where CI's does not" >&2
+    fi
+}
+
+# The macOS package's script test needs `cpio`, which Windows and some cloud images lack. Skipped there with a
+# notice so the later steps run; never skipped in CI (CI is set), where a missing `cpio` must fail.
+macos_pkg_step() {
+    if ! command -v cpio > /dev/null 2>&1 && [[ -z "${CI:-}" ]]; then
+        echo "== scripts/test-macos-pkg.sh skipped: cpio is not installed (CI runs it)"
+        return 0
+    fi
+    step bash scripts/test-macos-pkg.sh
+}
+
 # Quiet mode, for an agent (issue 376): Claude Code sets CLAUDECODE=1 in its shell. A step then keeps its
 # output in a log and prints one line; a person's terminal, CI (CI is set) and --verbose / CHECK_VERBOSE=1
 # print everything as before.
@@ -204,6 +227,17 @@ amp_notes() {
     echo "== The amp's router and its topic files agree"
 }
 
+# The page's data checks (plain Node, no packages): the guitar chord atlas's fingerings and the chord
+# progressions tool's theory (issue 533). Skipped, with a line saying so, where Node is not installed.
+site_data() {
+    if ! command -v node > /dev/null; then
+        echo "== Node is not installed: skipping scripts/check-guitar-chords.js and scripts/check-progressions.js"
+        return 0
+    fi
+    step node scripts/check-guitar-chords.js
+    step node scripts/check-progressions.js
+}
+
 # Formats the workspace with the toolchain CI checks it with (issue 518). Unlike `quick`, which only checks, this
 # rewrites files.
 fmt() {
@@ -219,6 +253,7 @@ quick() {
     check_linux_packages
     script_modes
     amp_notes
+    site_data
     tc="$(lint_toolchain)"
     # $tc is `+1.100.0` or empty, so it stays unquoted
     # shellcheck disable=SC2086
@@ -352,7 +387,8 @@ check_cold_target() {
 
 # Prints the target directory in use and how many other cargo processes run, and stops when CARGO_TARGET_DIR
 # points outside the checkout: two sessions naming one directory fight over cargo's build lock (a 45-minute
-# gate). CHECK_SHARED_TARGET=1 is for a person whose machine is theirs alone.
+# gate). CHECK_SHARED_TARGET=1 is for a person whose machine is theirs alone, and for a cloud session whose
+# environment presets a warm CARGO_TARGET_DIR (`check.sh target` says warm, no other cargo process runs).
 check_target_dir() {
     local target="${CARGO_TARGET_DIR:-$root/target}" abs
     if [[ "$target" == /* ]]; then abs="$target"; else abs="$PWD/$target"; fi
@@ -367,14 +403,15 @@ check_target_dir() {
             echo "scripts/check.sh: CARGO_TARGET_DIR is $abs, outside this checkout ($root)."
             echo "  Another session can name the same directory and hold cargo's build lock for the whole gate."
             echo "  Fix: unset CARGO_TARGET_DIR (the checkout's own target/ is used)."
-            echo "  On a machine that is yours alone: CHECK_SHARED_TARGET=1 scripts/check.sh"
+            echo "  On a machine that is yours alone, or in a cloud session whose preset target is warm and no other"
+            echo "  cargo process runs: CHECK_SHARED_TARGET=1 scripts/check.sh"
         } >&2
         exit 1
     fi
 }
 
 full() {
-    local kind
+    local kind tc
     scope_line "${1:-}"
     kind="$(scope "${1:-}")"
     if [[ "$kind" != full ]]; then
@@ -389,13 +426,17 @@ full() {
     check_disk_space
     quick
     STEP_EXPECT="about ${EXPECT_TEST_WARM_MIN} min warm, about ${EXPECT_COLD_MIN} min cold"
-    step cargo test --workspace --locked
+    tc="$(test_toolchain)"
+    # $tc is `+1.100.0` or empty, so it stays unquoted
+    # shellcheck disable=SC2086
+    step cargo $tc test --workspace --locked
     # The clippers' two-at-a-time path is only compiled in optimised x86-64 builds, and the bass's
     # cost bound only means something optimised
     STEP_EXPECT="about ${EXPECT_OPT_WARM_MIN} min warm, about ${EXPECT_COLD_MIN} min cold"
-    step cargo test -p amp -p bass --profile optimised --locked
+    # shellcheck disable=SC2086
+    step cargo $tc test -p amp -p bass --profile optimised --locked
     [[ "$(uname -s)" == Linux ]] && step bash scripts/test-linux-install.sh
-    step bash scripts/test-macos-pkg.sh
+    macos_pkg_step
     step bash scripts/test-pin-nih-plug.sh
     step bash scripts/test-check-light.sh
     step bash scripts/test-check-space.sh
@@ -404,7 +445,11 @@ full() {
     step bash scripts/test-check-notes.sh
     step bash scripts/test-check-quiet.sh
     step bash scripts/test-check-fmt.sh
+    step bash scripts/test-check-toolchain.sh
+    step bash scripts/test-page-hook.sh
     step bash scripts/test-wait-check.sh
+    step bash scripts/test-run-report.sh
+    step bash scripts/test-snapshot-diff.sh
     step bash scripts/test-edit-hook.sh
     echo "== All of CI's steps pass"
 }
@@ -505,6 +550,8 @@ deps) deps ;;
 hook) hook ;;
 fmt) fmt ;;
 edit-hook) edit_hook ;;
+test-toolchain) test_toolchain ;; # what the test steps are prefixed with, what scripts/test-check-toolchain.sh runs
+macos-pkg-step) macos_pkg_step ;; # the macOS package step on its own, likewise
 step) # one step on its own, what scripts/test-check-quiet.sh runs
     shift
     step "$@"

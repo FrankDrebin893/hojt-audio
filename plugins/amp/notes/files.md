@@ -6,7 +6,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - `src/chain.rs` - `AmpChain`: the whole chain, dial smoothing, bypass crossfade, amp switching
 - `src/gate.rs`, `src/drive.rs` - Noise gate; overdrive pedal
 - `src/fuzz.rs` - Fuzz pedal: clipper with a bias that moves with the playing, Tone, its level
-  matched inside
+  matched inside, three voicings (`fuzz/tests.rs` holds its tests)
 - `src/amp/` - `model.rs` (`Amp` and one `AmpModel` of constants per amp; `SPEAKERS`, the
   built-in cabinets), `preamp.rs`,
   `tonestack.rs`, `poweramp.rs`
@@ -18,7 +18,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `CabLoader` (reads the chosen file on a background task)
 - `src/delay.rs`, `src/reverb.rs` - Stereo delay; stereo reverb (8-line feedback delay network)
 - `src/comp.rs` - Compressor pedal
-- `src/eq.rs` - EQ pedal: Low and High shelves, Mid bell with a sweepable centre (`Eq`, `EqSettings`)
+- `src/eq.rs` - EQ pedal: Low cut and High cut, Low and High shelves, Mid bell with a sweepable centre (`Eq`, `EqSettings`); its tests are in `src/eq/tests.rs`
 - `src/wah.rs` - Wah pedal: a resonant band-pass (`Wah`, `WahSettings`, `WahMode`), the rocker by
   hand or by the playing (Auto)
 - `src/pitch.rs` - Pitch shifter pedal: `suite_common::dsp::pitch::PitchShifter` (the Pitch Shifter

@@ -779,12 +779,17 @@ impl PersistentField<'_, Vec<String>> for LegacyOrder {
     }
 }
 
-// The parameters of a pedal's More side that are the pedal's own (#481): the Drive's voicing, as
-// its normalized positions 0, 0.5 and 1.0 that a slot's `slot<n>_m1` holds as 0.0, 0.5 and 1.0.
+// The parameters of a pedal's More side that are the pedal's own (#481, #483): the Drive's and the
+// Fuzz's voicing, as their normalized positions 0, 0.5 and 1.0 that a slot's `slot<n>_m1` holds
+// as 0.0, 0.5 and 1.0, and the EQ's two cuts (#482), plain 0.0 to 1.0 dials like a slot's More 1 and 2.
 // Every kind that has `more:` in the table names them here, in the order of its More list
 fn pedal_more(params: &GuitarAmpParams, kind: EffectKind) -> Vec<ParamPtr> {
     match kind {
         EffectKind::Drive => vec![params.drive_voicing.as_ptr()],
+        // The Fuzz's voicing (#483), a row of positions as the Drive's
+        EffectKind::Fuzz => vec![params.fuzz_voicing.as_ptr()],
+        // The EQ's cuts (#482): the same 0.0 to 1.0 dials as a slot's More 1 and 2 hold
+        EffectKind::Eq => vec![params.eq_low_cut.as_ptr(), params.eq_high_cut.as_ptr()],
         _ => Vec::new(),
     }
 }
@@ -1574,15 +1579,22 @@ mod tests {
         }
     }
 
+    /// What a memory line of a project from before holds after the `on` flag: the `KNOBS` knob
+    /// values and no More values, however many of either there are now
+    fn knobs_only_text() -> String {
+        let knobs: Vec<String> = (0..KNOBS).map(|index| format!("0.{index}")).collect();
+        knobs.join(",")
+    }
+
     /// A kind without a More list plays the same whatever its More values are, so a duplicate with
     /// More values set plays as the pedal's own, to the bit, and a chain with every More value
-    /// at its default is the chain from before. The Drive's voicing (#481) is the one list so far
+    /// at its default is the chain from before. The Drive's and the Fuzz's voicing (#481, #483) and
+    /// the EQ's two cuts (#482) are the lists so far
     #[test]
     fn test_more_values_play_as_the_default_for_every_kind_that_has_no_more_list() {
         let params = GuitarAmpParams::default();
         for kind in EffectKind::ALL {
-            assert_eq!(kind.more_count(), usize::from(kind == EffectKind::Drive), "{kind:?}");
-            assert!(kind.more_count() <= MORE_KNOBS);
+            assert!(kind.more_count() <= MORE_KNOBS, "{kind:?}");
             for step in 0..=8usize {
                 let mut knobs = [0.0; KNOBS];
                 for (index, knob) in knobs.iter_mut().enumerate() {
@@ -1590,8 +1602,10 @@ mod tests {
                 }
                 for on in [false, true] {
                     let base = params.block_settings_from(kind, on, knobs, [0.0; MORE_KNOBS], None);
-                    // What the kind does not use changes nothing: the Drive's second and third
-                    for more in [[0.0, 1.0, 1.0], [0.0, 0.25, 0.75]] {
+                    // What the kind does not use changes nothing: the values after its list
+                    for tail in [1.0, 0.25] {
+                        let mut more = [0.0; MORE_KNOBS];
+                        more[kind.more_count()..].fill(tail);
                         let told = params.block_settings_from(kind, on, knobs, more, None);
                         assert_eq!(told, base, "{kind:?} step {step} more {more:?}");
                     }
@@ -1733,8 +1747,98 @@ mod tests {
         chain.memory().remember(EffectKind::Drive, held);
         assert_eq!(chain.memory().recall(EffectKind::Drive), Some(held));
         let old = StoredChain::new();
-        PersistentField::set(&old, vec!["mem:drive:1:0.2,0.9,0,0.5,0.25".to_string()]);
+        PersistentField::set(&old, vec![format!("mem:drive:1:{}", knobs_only_text())]);
         assert_eq!(old.memory().recall(EffectKind::Drive).unwrap().more, [0.0; MORE_KNOBS]);
+    }
+
+    /// A slot's Fuzz reads its voicing from More 1 (#483): 0.0 is Smooth, so a slot from before
+    /// plays as it did, and the three positions are the pedal's own parameter's normalized
+    /// values; written to the pedal or to a duplicate it is the same value, and the memory of a
+    /// Fuzz taken out keeps it
+    #[test]
+    fn test_a_slot_fuzz_reads_its_voicing_from_more_1_and_writes_it_like_the_pedal() {
+        use crate::fuzz::FuzzVoicing;
+        let params = GuitarAmpParams::default();
+        let voicing_of = |position: f32| match params.block_settings_from(
+            EffectKind::Fuzz,
+            true,
+            [0.5; KNOBS],
+            [position, 0.0, 0.0],
+            None,
+        ) {
+            BlockSettings::Fuzz(fuzz) => fuzz.voicing,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(voicing_of(0.0), FuzzVoicing::Smooth);
+        assert_eq!(voicing_of(0.5), FuzzVoicing::Gated);
+        assert_eq!(voicing_of(1.0), FuzzVoicing::WideOpen);
+        for voicing in [FuzzVoicing::Smooth, FuzzVoicing::Gated, FuzzVoicing::WideOpen] {
+            assert_eq!(voicing_of(params.fuzz_voicing.preview_normalized(voicing)), voicing);
+        }
+        let host = crate::user_presets::tests::Host::default();
+        let setter = nih_plug::prelude::ParamSetter::new(&host);
+        let live = Live { params: &params, setter: &setter };
+        let home = block(EffectKind::Fuzz, EffectKind::Fuzz.home().unwrap() as u8);
+        let duplicate = block(EffectKind::Fuzz, SPARE as u8);
+        let values = SlotValues { more: [0.5, 0.0, 0.0], ..SlotValues::DEFAULT };
+        for (target, ptr) in [
+            (home, params.fuzz_voicing.as_ptr()),
+            (duplicate, params.more_of_slot(SPARE).m1.as_ptr()),
+        ] {
+            host.set.lock().unwrap().clear();
+            live.write(target, values);
+            let set = host.set.lock().unwrap().clone();
+            assert!(set.contains(&(ptr, 0.5)), "{target:?}: {set:?}");
+        }
+        let chain = StoredChain::new();
+        chain.memory().remember(EffectKind::Fuzz, values);
+        assert_eq!(chain.memory().recall(EffectKind::Fuzz), Some(values));
+        // A project from before has no More values and reads Smooth
+        let old = StoredChain::new();
+        PersistentField::set(&old, vec![format!("mem:fuzz:1:{}", knobs_only_text())]);
+        assert_eq!(old.memory().recall(EffectKind::Fuzz).unwrap().more, [0.0; MORE_KNOBS]);
+    }
+
+    /// The EQ's cuts (#482) are More 1 and 2: a slot's EQ plays them as the pedal's own do, both
+    /// Off at 0.0 (a slot from before), and written to the pedal or to a slot they are the same
+    /// dial
+    #[test]
+    fn test_a_slot_eq_reads_its_cuts_from_more_1_and_2_and_writes_them_like_the_pedal() {
+        let params = GuitarAmpParams::default();
+        let told =
+            |more| match params.block_settings_from(EffectKind::Eq, true, [0.5; KNOBS], more, None)
+            {
+                BlockSettings::Eq(eq) => eq,
+                other => panic!("{other:?}"),
+            };
+        let off = told([0.0; MORE_KNOBS]);
+        assert_eq!((off.low_cut, off.high_cut), (0.0, 0.0));
+        let cut = told([0.25, 0.75, 1.0]);
+        assert_eq!((cut.low_cut, cut.high_cut), (0.25, 0.75));
+        let host = crate::user_presets::tests::Host::default();
+        let setter = nih_plug::prelude::ParamSetter::new(&host);
+        let live = Live { params: &params, setter: &setter };
+        let home = block(EffectKind::Eq, EffectKind::Eq.home().unwrap() as u8);
+        let duplicate = block(EffectKind::Eq, SPARE as u8);
+        let values = SlotValues { more: [0.3, 0.6, 0.0], ..SlotValues::DEFAULT };
+        for (target, ptrs) in [
+            (home, [params.eq_low_cut.as_ptr(), params.eq_high_cut.as_ptr()]),
+            (
+                duplicate,
+                [params.more_of_slot(SPARE).m1.as_ptr(), params.more_of_slot(SPARE).m2.as_ptr()],
+            ),
+        ] {
+            host.set.lock().unwrap().clear();
+            live.write(target, values);
+            let set = host.set.lock().unwrap().clone();
+            assert!(set.contains(&(ptrs[0], 0.3)), "{target:?}: {set:?}");
+            assert!(set.contains(&(ptrs[1], 0.6)), "{target:?}: {set:?}");
+        }
+        assert_eq!(params.values_of(home).more, [0.0; MORE_KNOBS]);
+        // The memory of an EQ taken out keeps its cuts
+        let chain = StoredChain::new();
+        chain.memory().remember(EffectKind::Eq, values);
+        assert_eq!(chain.memory().recall(EffectKind::Eq), Some(values));
     }
 
     /// With Sync on the time is the note's at the song's tempo, as for the pedal

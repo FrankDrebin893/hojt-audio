@@ -8,9 +8,10 @@ use crate::dsp::filters::{Biquad, BiquadCoeffs, OnePoleHp, OnePoleLp, ANTI_DENOR
 use crate::dsp::oversample::{factor_for, Oversampler, MAX_FACTOR};
 use crate::dsp::pair::Pair;
 use crate::dsp::shaper::AsymClipper;
-use crate::dsp::{curve, db_to_gain, lerp, smoothing_coeff};
+use crate::dsp::{curve, db_to_gain, lerp, smoothing_coeff, Ramp};
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::order::Zone;
+use nih_plug::prelude::Enum;
 
 // In front of the clipping: the lowest rumble and the pick's fizz stay out of it
 const INPUT_HIGHPASS_HZ: f32 = 60.0;
@@ -19,16 +20,93 @@ const INPUT_LOWPASS_HZ: f32 = 5000.0;
 // Gain into the clipper in dB with Fuzz at 0 and at 10
 const FUZZ_DB: [f32; 2] = [26.0, 56.0];
 
-// Where the clipper tops out, upwards and downwards. The difference leaves the waveform
-// lopsided, which is what the bias below feeds on
-const CLIP_LEVEL: [f32; 2] = [0.5, 0.75];
-
 // The bias shifts with what the pedal plays: the average of the clipped signal, followed this
-// fast, is taken off the clipper's input this strongly. A hard note pushes the operating point
-// away from the side it clips on less, and a note dying away rides an operating point that is
-// still on its way back: it thins out and breaks up instead of fading cleanly
+// fast, is taken off the clipper's input (by the pull of the voicing). A hard note pushes the
+// operating point away from the side it clips on less, and a note dying away rides an operating
+// point that is still on its way back: it thins out and breaks up instead of fading cleanly
 const BIAS_MS: f32 = 25.0;
-const BIAS_PULL: f32 = 0.6;
+
+/// How the pedal sounds (#483)
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FuzzVoicing {
+    /// The pedal as it always was
+    #[default]
+    #[id = "smooth"]
+    #[name = "Smooth"]
+    Smooth,
+    /// The note cuts off sharply as it dies, and the last of it spits
+    #[id = "gated"]
+    #[name = "Gated"]
+    Gated,
+    /// More of an octave-like top and a rougher, looser low end
+    #[id = "wide_open"]
+    #[name = "Wide open"]
+    WideOpen,
+}
+
+/// What sets a voicing apart. Everything the audio path does differently is a number here
+#[derive(Clone, Copy, Debug)]
+pub struct FuzzTuning {
+    /// Where the clipper tops out, upwards and downwards. The difference leaves the waveform
+    /// lopsided, which is what the bias feeds on
+    pub limits: [f32; 2],
+    /// How strongly the bias is taken off the clipper's input
+    pub bias_pull: f32,
+    /// The share of the full-wave rectified input mixed in front of the clipper: the octave
+    pub rectify_mix: f32,
+    /// The level of the driven signal under which the note is gated, 0.0 for no gate
+    pub gate_threshold: f32,
+    /// What is taken off the output in dB across Fuzz (evenly spaced points), so that the
+    /// pedal is about as loud as switched off for a guitar at `PEDAL_DI_DB`, at Tone 5
+    pub trim_db: &'static [f32],
+}
+
+/// The voicings, in the order of `FuzzVoicing`. Smooth is what the pedal always had: do not
+/// touch it (`test_smooth_is_the_pedal_that_was`). The others are tuned by `fuzz_report`
+pub const FUZZ_VOICINGS: [FuzzTuning; 3] = [
+    FuzzTuning {
+        limits: [0.5, 0.75],
+        bias_pull: 0.6,
+        rectify_mix: 0.0,
+        gate_threshold: 0.0,
+        trim_db: &[-7.4, -9.7, -10.5],
+    },
+    FuzzTuning {
+        limits: [0.5, 0.75],
+        bias_pull: 0.9,
+        rectify_mix: 0.0,
+        gate_threshold: 3.0,
+        trim_db: &[-6.94, -8.67, -9.82, -10.23, -10.53],
+    },
+    FuzzTuning {
+        limits: [0.2, 1.0],
+        bias_pull: 0.1,
+        rectify_mix: 0.3,
+        gate_threshold: 0.0,
+        trim_db: &[-6.48, -7.98, -9.25, -9.70, -10.10],
+    },
+];
+
+impl FuzzVoicing {
+    fn index(self) -> usize {
+        self as usize
+    }
+
+    fn tuning(self) -> &'static FuzzTuning {
+        &FUZZ_VOICINGS[self.index()]
+    }
+}
+
+// The rectified input is the conditioned input, before the Fuzz gain, made this loud: the corner
+// of a rectified wave at its zero crossing folds back above the host's half rate the steeper
+// the wave is, and a wave scaled by the whole of the Fuzz gain is far too steep for that. Mixed
+// in front of the clipper it shifts the operating point with the level of the note, and the
+// clipper turns that shift into the even harmonics (the octave)
+const RECTIFY_DB: f32 = 17.0;
+
+// The gate: an envelope follower of the driven signal, quick to open and this slow to close
+const FUZZ_GATE_ATTACK_MS: f32 = 1.0;
+const FUZZ_GATE_RELEASE_MS: f32 = 40.0;
 
 // Tone: a low-pass and a high-pass of the clipped signal, blended. Tone 0 is the low-pass
 // alone (dark, woolly), Tone 10 the high-pass alone (thin, biting), and the middle scoops the
@@ -45,9 +123,6 @@ const FIZZ_Q: [f32; 2] = [0.5412, 1.3066];
 // What the asymmetric clipping leaves as a constant offset is taken out behind it
 const DC_HZ: f32 = 20.0;
 
-// Taken off the output in dB across Fuzz (0, 5, 10), so that the pedal is about as loud as
-// switched off for a guitar recorded at -24 dBFS RMS (`PEDAL_DI_DB`), at Tone 5
-const TRIM_DB: [f32; 3] = [-7.4, -9.7, -10.5];
 // Added across Tone (0, 2.5, 5, 7.5, 10): the scoop in the middle takes away what is heard
 // most, and the rest is made as loud as the middle again
 const TONE_DB: [f32; 5] = [-3.3, -1.05, 0.0, -1.45, -3.9];
@@ -70,11 +145,13 @@ pub struct FuzzSettings {
     pub fuzz: f32,
     /// 0.0 to 1.0: dark to bright, with the mids scooped in the middle
     pub tone: f32,
+    /// How the pedal sounds
+    pub voicing: FuzzVoicing,
 }
 
 impl Default for FuzzSettings {
     fn default() -> Self {
-        Self { on: false, fuzz: 0.5, tone: 0.5 }
+        Self { on: false, fuzz: 0.5, tone: 0.5, voicing: FuzzVoicing::Smooth }
     }
 }
 
@@ -85,15 +162,38 @@ struct Step {
     tone: f32,
     trim: f32,
     mix: f32,
+    // 0.0 to 1.0 across a change of voicing: the share of the one changed to
+    share: f32,
+}
+
+/// What a block is clipped by: the voicing, or while it changes the one before and the one
+/// after, and the coefficients of the followers (for a pair of samples)
+#[derive(Clone, Copy)]
+struct Course {
+    from: FuzzVoicing,
+    to: FuzzVoicing,
+    fading: bool,
+    bias_coeff: f32,
+    gate_attack: f32,
+    gate_release: f32,
 }
 
 /// One channel of the pedal, at the rate it clips at
 struct Voice {
     input_highpass: OnePoleHp,
     input_lowpass: OnePoleLp,
-    clipper: AsymClipper,
+    // One clipper per voicing, each with its limits fixed for good (a voicing is a clipper
+    // chosen, never one whose limits move)
+    clippers: [AsymClipper; 3],
     // The average of the clipped signal, which shifts the bias
     bias: f32,
+    // The envelope of the driven signal, which the gate follows, and whether it is current
+    gate_envelope: f32,
+    gate_live: bool,
+    // The rectified input of a block, for the voicing that mixes it in
+    rectified: [f32; PIECE * MAX_FACTOR],
+    // What the clipper of the voicing changed to saw last
+    last_input: f32,
     tone_lowpass: OnePoleLp,
     tone_highpass: OnePoleHp,
     fizz: [Biquad; 2],
@@ -103,15 +203,27 @@ struct Voice {
 impl Voice {
     fn new() -> Self {
         // Antialiased to the second order: this clips harder than anything else in the chain
-        let mut clipper = AsymClipper::new();
-        clipper.set_limits(CLIP_LEVEL[0], CLIP_LEVEL[1]);
-        clipper.set_second_order(true);
-        clipper.reset(0.0);
+        let clipper = |voicing: FuzzVoicing| {
+            let mut clipper = AsymClipper::new();
+            let [up, down] = voicing.tuning().limits;
+            clipper.set_limits(up, down);
+            clipper.set_second_order(true);
+            clipper.reset(0.0);
+            clipper
+        };
         Self {
             input_highpass: OnePoleHp::new(),
             input_lowpass: OnePoleLp::new(),
-            clipper,
+            clippers: [
+                clipper(FuzzVoicing::Smooth),
+                clipper(FuzzVoicing::Gated),
+                clipper(FuzzVoicing::WideOpen),
+            ],
             bias: 0.0,
+            gate_envelope: 0.0,
+            gate_live: false,
+            rectified: [0.0; PIECE * MAX_FACTOR],
+            last_input: 0.0,
             tone_lowpass: OnePoleLp::new(),
             tone_highpass: OnePoleHp::new(),
             fizz: [Biquad::new(); 2],
@@ -134,8 +246,13 @@ impl Voice {
     fn reset(&mut self) {
         self.input_highpass.reset();
         self.input_lowpass.reset();
-        self.clipper.reset(0.0);
+        for clipper in &mut self.clippers {
+            clipper.reset(0.0);
+        }
         self.bias = 0.0;
+        self.gate_envelope = 0.0;
+        self.gate_live = false;
+        self.last_input = 0.0;
         self.tone_lowpass.reset();
         self.tone_highpass.reset();
         for section in &mut self.fizz {
@@ -144,9 +261,13 @@ impl Voice {
         self.dc.reset();
     }
 
-    /// The pedal's own signal for `block`, in place: `factor` samples to each step.
-    /// `bias_coeff` is for a pair of samples
-    fn process(&mut self, block: &mut [f32], steps: &[Step], factor: usize, bias_coeff: f32) {
+    /// The clipper of `voicing` starts from where the input stands
+    fn start(&mut self, voicing: FuzzVoicing) {
+        self.clippers[voicing.index()].reset(self.last_input);
+    }
+
+    /// The pedal's own signal for `block`, in place: `factor` samples to each step
+    fn process(&mut self, block: &mut [f32], steps: &[Step], factor: usize, course: &Course) {
         for (index, sample) in block.iter_mut().enumerate() {
             let conditioned = self.input_lowpass.process(self.input_highpass.process(*sample));
             *sample = conditioned * steps[index / factor].gain;
@@ -155,22 +276,92 @@ impl Voice {
         // the bias moves once per pair. A block is always of an even length here: the amp's
         // oversampling or the pedal's own make it so
         debug_assert!(block.len().is_multiple_of(2));
-        for pair in block.as_chunks_mut::<2>().0 {
-            let bias = -BIAS_PULL * self.bias;
-            let driven = Pair::new((pair[0] + bias) as f64, (pair[1] + bias) as f64);
-            let clipped = self.clip_pair(driven);
-            (pair[0], pair[1]) = (clipped.first() as f32, clipped.second() as f32);
-            self.bias += bias_coeff * (0.5 * (pair[0] + pair[1]) - self.bias) + ANTI_DENORMAL;
+        let rectifying = course.to.tuning().rectify_mix > 0.0
+            || (course.fading && course.from.tuning().rectify_mix > 0.0);
+        if rectifying {
+            let scale = db_to_gain(RECTIFY_DB);
+            for (index, sample) in block.iter().enumerate() {
+                self.rectified[index] = (sample / steps[index / factor].gain).abs() * scale;
+            }
+        }
+        let gating = course.to.tuning().gate_threshold > 0.0
+            || (course.fading && course.from.tuning().gate_threshold > 0.0);
+        if !gating {
+            self.gate_live = false;
+        }
+        for (index, pair) in block.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+            let rect = [self.rectified[2 * index], self.rectified[2 * index + 1]];
+            let gate = if gating { self.gate_pair(pair, course) } else { 1.0 };
+            let clipped = if course.fading {
+                let before = self.voiced_pair(course.from, *pair, rect, gate);
+                let after = self.voiced_pair(course.to, *pair, rect, gate);
+                let shares =
+                    [steps[2 * index / factor].share, steps[(2 * index + 1) / factor].share];
+                [
+                    before[0] + shares[0] * (after[0] - before[0]),
+                    before[1] + shares[1] * (after[1] - before[1]),
+                ]
+            } else {
+                self.voiced_pair(course.to, *pair, rect, gate)
+            };
+            *pair = clipped;
+            self.bias +=
+                course.bias_coeff * (0.5 * (clipped[0] + clipped[1]) - self.bias) + ANTI_DENORMAL;
         }
         for (index, sample) in block.iter_mut().enumerate() {
             *sample = self.finish(*sample, &steps[index / factor]);
         }
     }
 
+    /// The gain of the gate for a pair of driven samples: the envelope follows the driven
+    /// signal, and a soft knee takes the gain down steeply once it is under the threshold
+    fn gate_pair(&mut self, pair: &[f32; 2], course: &Course) -> f32 {
+        let level = pair[0].abs().max(pair[1].abs());
+        if !self.gate_live {
+            self.gate_envelope = level;
+            self.gate_live = true;
+        }
+        let coeff =
+            if level > self.gate_envelope { course.gate_attack } else { course.gate_release };
+        self.gate_envelope += coeff * (level - self.gate_envelope);
+        let threshold = course.to.tuning().gate_threshold.max(course.from.tuning().gate_threshold);
+        let share = (self.gate_envelope / threshold).min(1.0);
+        // A smooth step that is flat at the threshold and falls with the square below it
+        share * share * (3.0 - 2.0 * share)
+    }
+
+    /// A pair of driven samples through the clipper of `voicing`
+    #[inline(always)]
+    fn voiced_pair(
+        &mut self,
+        voicing: FuzzVoicing,
+        pair: [f32; 2],
+        rect: [f32; 2],
+        gate: f32,
+    ) -> [f32; 2] {
+        let tuning = voicing.tuning();
+        let mut samples = pair;
+        if tuning.rectify_mix > 0.0 {
+            for (sample, rect) in samples.iter_mut().zip(rect) {
+                *sample += tuning.rectify_mix * rect;
+            }
+        }
+        if tuning.gate_threshold > 0.0 {
+            for sample in &mut samples {
+                *sample *= gate;
+            }
+        }
+        let bias = -tuning.bias_pull * self.bias;
+        let driven = Pair::new((samples[0] + bias) as f64, (samples[1] + bias) as f64);
+        self.last_input = driven.second() as f32;
+        let clipped = self.clip_pair(voicing, driven);
+        [clipped.first() as f32, clipped.second() as f32]
+    }
+
     /// Kept out of the loop in `process`, as the drive pedal's: see `Drive::clip_pair`
     #[inline(never)]
-    fn clip_pair(&mut self, driven: Pair) -> Pair {
-        self.clipper.process_pair(driven)
+    fn clip_pair(&mut self, voicing: FuzzVoicing, driven: Pair) -> Pair {
+        self.clippers[voicing.index()].process_pair(driven)
     }
 
     /// Everything behind the clipping, for one sample
@@ -192,6 +383,8 @@ pub struct Fuzz {
     // oversampling it is inside
     factor: usize,
     bias_coeff: f32,
+    gate_attack: f32,
+    gate_release: f32,
 
     // Where the dials are, on their way to the settings, and what they make of it
     fuzz: f32,
@@ -201,8 +394,17 @@ pub struct Fuzz {
     // Share of the pedal in its output: 0.0 switched off, 1.0 on
     mix: f32,
 
+    // The voicing asked for, the one clipping now (or fading in) and the one fading out
+    wanted: FuzzVoicing,
+    to: FuzzVoicing,
+    from: FuzzVoicing,
+    // 0.0 to 1.0 across a change of voicing, which `fading` says is under way
+    crossfade: Ramp,
+    fading: bool,
+
     dial_coeff: f32,
     fade_step: f32,
+    fade_steps: u32,
 
     // Off and faded out: the signal is left alone
     idle: bool,
@@ -216,13 +418,21 @@ impl Fuzz {
             oversamplers: [Oversampler::new(), Oversampler::new()],
             factor: 1,
             bias_coeff: 1.0,
+            gate_attack: 1.0,
+            gate_release: 1.0,
             fuzz: defaults.fuzz,
             tone: defaults.tone,
             gain: gain_at(defaults.fuzz),
-            trim: trim_at(defaults.fuzz, defaults.tone),
+            trim: trim_at(defaults.fuzz, defaults.tone, defaults.voicing, defaults.voicing, 1.0),
             mix: 0.0,
+            wanted: defaults.voicing,
+            to: defaults.voicing,
+            from: defaults.voicing,
+            crossfade: Ramp::new(1.0),
+            fading: false,
             dial_coeff: 1.0,
             fade_step: 1.0,
+            fade_steps: 1,
             idle: true,
         };
         fuzz.set_sample_rate(176_400.0, false);
@@ -243,8 +453,11 @@ impl Fuzz {
         }
         // Once per pair of samples
         self.bias_coeff = smoothing_coeff(BIAS_MS, 0.5 * clip_rate);
+        self.gate_attack = smoothing_coeff(FUZZ_GATE_ATTACK_MS, 0.5 * clip_rate);
+        self.gate_release = smoothing_coeff(FUZZ_GATE_RELEASE_MS, 0.5 * clip_rate);
         self.dial_coeff = smoothing_coeff(DIAL_SMOOTH_MS, sample_rate);
         self.fade_step = 1.0 / (FADE_MS * 0.001 * sample_rate);
+        self.fade_steps = ((FADE_MS * 0.001 * sample_rate).round() as u32).max(1);
         self.reset();
     }
 
@@ -268,10 +481,10 @@ impl Fuzz {
         for piece in block.chunks_mut(PIECE) {
             let len = piece.len();
             let mut steps = [Step::default(); PIECE];
-            self.next_steps(settings, &mut steps[..len]);
+            let course = self.next_steps(settings, &mut steps[..len]);
             let mut wet = [0.0f32; PIECE];
             wet[..len].copy_from_slice(piece);
-            self.voices[0].process(&mut wet[..len], &steps[..len], 1, self.bias_coeff);
+            self.voices[0].process(&mut wet[..len], &steps[..len], 1, &course);
             mix_into(piece, &wet[..len], &steps[..len]);
             if self.idle {
                 return;
@@ -289,12 +502,12 @@ impl Fuzz {
         for (left, right) in left.chunks_mut(PIECE).zip(right.chunks_mut(PIECE)) {
             let len = left.len();
             let mut steps = [Step::default(); PIECE];
-            self.next_steps(settings, &mut steps[..len]);
+            let course = self.next_steps(settings, &mut steps[..len]);
             for (channel, block) in [left, right].into_iter().enumerate() {
                 let mut high = [0.0f32; PIECE * MAX_FACTOR];
                 let high = &mut high[..len * factor];
                 self.oversamplers[channel].upsample(block, high);
-                self.voices[channel].process(high, &steps[..len], factor, self.bias_coeff);
+                self.voices[channel].process(high, &steps[..len], factor, &course);
                 let mut wet = [0.0f32; PIECE];
                 self.oversamplers[channel].downsample(high, &mut wet[..len]);
                 mix_into(block, &wet[..len], &steps[..len]);
@@ -321,16 +534,48 @@ impl Fuzz {
             self.fuzz = settings.fuzz.clamp(0.0, 1.0);
             self.tone = settings.tone.clamp(0.0, 1.0);
             self.gain = gain_at(self.fuzz);
-            self.trim = trim_at(self.fuzz, self.tone);
+            // A pedal that is off takes the voicing at once
+            self.wanted = settings.voicing;
+            self.to = self.wanted;
+            self.from = self.wanted;
+            self.fading = false;
+            self.crossfade.snap();
+            self.trim = trim_at(self.fuzz, self.tone, self.from, self.to, 1.0);
             self.mix = 0.0;
             self.idle = false;
         }
         true
     }
 
-    /// Moves the dials and the switch a sample at a time over `steps`
-    fn next_steps(&mut self, settings: &FuzzSettings, steps: &mut [Step]) {
+    /// Begins the change to the voicing asked for: it fades in over the switch time as the
+    /// one before fades out, and the trim glides with it
+    fn begin_change(&mut self) {
+        self.from = self.to;
+        self.to = self.wanted;
+        self.fading = true;
+        for voice in &mut self.voices {
+            voice.start(self.to);
+        }
+        self.crossfade = Ramp::new(0.0);
+        self.crossfade.set_target(1.0, self.fade_steps);
+    }
+
+    /// Moves the dials and the switch a sample at a time over `steps`, and says what the
+    /// block is clipped by
+    fn next_steps(&mut self, settings: &FuzzSettings, steps: &mut [Step]) -> Course {
         let (fuzz, tone) = (settings.fuzz.clamp(0.0, 1.0), settings.tone.clamp(0.0, 1.0));
+        self.wanted = settings.voicing;
+        if !self.fading && self.wanted != self.to {
+            self.begin_change();
+        }
+        let course = Course {
+            from: self.from,
+            to: self.to,
+            fading: self.fading,
+            bias_coeff: self.bias_coeff,
+            gate_attack: self.gate_attack,
+            gate_release: self.gate_release,
+        };
         for step in steps.iter_mut() {
             let (fuzz_moves, tone_moves) = (self.fuzz != fuzz, self.tone != tone);
             if fuzz_moves {
@@ -340,8 +585,9 @@ impl Fuzz {
             if tone_moves {
                 self.tone = follow(self.tone, tone, self.dial_coeff);
             }
-            if fuzz_moves || tone_moves {
-                self.trim = trim_at(self.fuzz, self.tone);
+            let share = if self.fading { self.crossfade.next() } else { 1.0 };
+            if fuzz_moves || tone_moves || course.fading {
+                self.trim = trim_at(self.fuzz, self.tone, self.from, self.to, share);
             }
             if settings.on {
                 self.mix = (self.mix + self.fade_step).min(1.0);
@@ -349,8 +595,15 @@ impl Fuzz {
                 self.mix = (self.mix - self.fade_step).max(0.0);
                 self.idle = self.mix == 0.0;
             }
-            *step = Step { gain: self.gain, tone: self.tone, trim: self.trim, mix: self.mix };
+            *step =
+                Step { gain: self.gain, tone: self.tone, trim: self.trim, mix: self.mix, share };
         }
+        // The change is made when its fade has run; the next one begins with the next block
+        if self.fading && self.crossfade.value() >= 1.0 {
+            self.fading = false;
+            self.from = self.to;
+        }
+        course
     }
 }
 
@@ -359,9 +612,12 @@ fn gain_at(fuzz: f32) -> f32 {
     db_to_gain(lerp(FUZZ_DB[0], FUZZ_DB[1], fuzz))
 }
 
-/// The level the pedal's output is set to at a Fuzz and a Tone position
-fn trim_at(fuzz: f32, tone: f32) -> f32 {
-    db_to_gain(curve(&TRIM_DB, fuzz) + curve(&TONE_DB, tone))
+/// The level the pedal's output is set to at a Fuzz and a Tone position, for the voicing `from`
+/// and the one `to` that it changes to, `share` of the way (1.0 once it is made)
+fn trim_at(fuzz: f32, tone: f32, from: FuzzVoicing, to: FuzzVoicing, share: f32) -> f32 {
+    let voicing_db =
+        lerp(curve(from.tuning().trim_db, fuzz), curve(to.tuning().trim_db, fuzz), share);
+    db_to_gain(voicing_db + curve(&TONE_DB, tone))
 }
 
 /// The pedal's signal `wet` into `block`, as much of it as the switch says
@@ -420,285 +676,4 @@ impl Effect for Fuzz {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_util::*;
-
-    const SAMPLE_RATE: f32 = 44_100.0;
-
-    /// The pedal behind the cabinet, on, with its dials where they are going
-    fn new_fuzz(sample_rate: f32) -> Fuzz {
-        let mut pedal = Fuzz::new();
-        pedal.set_sample_rate(sample_rate, true);
-        pedal
-    }
-
-    fn on(fuzz: f32, tone: f32) -> FuzzSettings {
-        FuzzSettings { on: true, fuzz, tone }
-    }
-
-    /// `input` through the pedal behind the cabinet, in blocks of `block`: the left channel
-    fn run_in(settings: &FuzzSettings, input: &[f32], sample_rate: f32, block: usize) -> Vec<f32> {
-        let mut pedal = new_fuzz(sample_rate);
-        let mut left = input.to_vec();
-        let mut right = input.to_vec();
-        for (left, right) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
-            pedal.process_stereo(settings, left, right);
-        }
-        left
-    }
-
-    fn run(settings: &FuzzSettings, input: &[f32]) -> Vec<f32> {
-        run_in(settings, input, SAMPLE_RATE, 64)
-    }
-
-    /// Non-harmonic energy against the whole of a sine through the pedal, in dB
-    fn aliasing_db(settings: &FuzzSettings, freq_hz: f32, sample_rate: f32) -> f64 {
-        let len = (0.75 * sample_rate) as usize;
-        let output = run_in(settings, &sine(freq_hz, 0.178, sample_rate, len), sample_rate, 64);
-        fit_partials(&output[len / 3..], sample_rate, &harmonics_of(freq_hz, sample_rate)).1
-    }
-
-    #[test]
-    fn test_switched_off_it_leaves_the_signal_alone() {
-        let input = sine(220.0, 0.3, SAMPLE_RATE, 4800);
-        let off = FuzzSettings { on: false, ..on(1.0, 1.0) };
-        assert_eq!(run(&off, &input), input);
-        let mut pedal = Fuzz::new();
-        pedal.set_sample_rate(176_400.0, false);
-        let mut output = input.clone();
-        pedal.process_mono(&off, &mut output);
-        assert!(pedal.is_idle());
-        assert_eq!(output, input);
-    }
-
-    #[test]
-    fn test_clipping_is_antialiased() {
-        // The pedal alone behind the cabinet, at the lowest rate and at one where the rate is
-        // only doubled: everything that is not a harmonic of the note at least 80 dB under it
-        for (fuzz, tone, sample_rate) in [
-            (1.0, 1.0, SAMPLE_RATE),
-            (1.0, 0.5, SAMPLE_RATE),
-            (1.0, 0.0, SAMPLE_RATE),
-            (0.5, 1.0, SAMPLE_RATE),
-            (0.0, 1.0, SAMPLE_RATE),
-            (1.0, 0.5, 48_000.0),
-            (1.0, 1.0, 96_000.0),
-        ] {
-            for freq_hz in [1245.0, 4186.0] {
-                let aliasing = aliasing_db(&on(fuzz, tone), freq_hz, sample_rate);
-                assert!(
-                    aliasing < -80.0,
-                    "Fuzz {} Tone {} at {sample_rate} Hz: {aliasing:.1} dB at {freq_hz} Hz",
-                    fuzz * 10.0,
-                    tone * 10.0
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn test_fuzz_saturates_and_sustains() {
-        // A note dying away over 40 dB comes out falling far less: the fuzz holds it up
-        let len = (2.0 * SAMPLE_RATE) as usize;
-        let mut note = sine(196.0, 0.25, SAMPLE_RATE, len);
-        let fall = (0.01f32).powf(1.0 / len as f32);
-        let mut gain = 1.0;
-        for sample in &mut note {
-            *sample *= gain;
-            gain *= fall;
-        }
-        let output = run(&on(0.7, 0.5), &note);
-        let quarter = len / 4;
-        let early = rms(&output[quarter / 2..quarter]);
-        let late = rms(&output[3 * quarter..]);
-        assert!(to_db(early / late) < 15.0, "{:.1} dB down", to_db(early / late));
-        // And distorts heavily even at Fuzz 0
-        let held = sine(196.0, 0.1, SAMPLE_RATE, len);
-        let distortion = thd_db(&run(&on(0.0, 0.5), &held)[len / 2..], SAMPLE_RATE, 196.0);
-        assert!(distortion > -15.0, "Fuzz 0: {distortion:.1} dB");
-    }
-
-    #[test]
-    fn test_tone_goes_from_dark_to_bright() {
-        let input = power_chords(SAMPLE_RATE, 0.5);
-        let top = |tone: f32| {
-            let output = run(&on(0.5, tone), &input);
-            band_level_db(&output, SAMPLE_RATE, Some(2000.0), None)
-        };
-        let (dark, middle, bright) = (top(0.0), top(0.5), top(1.0));
-        assert!(
-            middle > dark + 3.0 && bright > middle + 3.0,
-            "Above 2 kHz: {dark:.1}, {middle:.1}, {bright:.1} dB"
-        );
-    }
-
-    #[test]
-    fn test_it_is_about_as_loud_as_switched_off() {
-        // For a guitar recorded at the level the pedal was matched at, whatever the Fuzz and the Tone
-        let recording = at_rms_db(&guitar_di(SAMPLE_RATE), PEDAL_DI_DB);
-        let off = loudness_lufs(&[&recording], SAMPLE_RATE);
-        for fuzz in [0.0, 0.25, 0.5, 0.75, 1.0] {
-            for tone in [0.0, 0.25, 0.5, 0.75, 1.0] {
-                let output = run(&on(fuzz, tone), &recording);
-                let heard = loudness_lufs(&[&output], SAMPLE_RATE) - off;
-                assert!(
-                    heard.abs() < 1.0,
-                    "Fuzz {} Tone {}: {heard:+.1} LU",
-                    fuzz * 10.0,
-                    tone * 10.0
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn test_switching_does_not_click() {
-        let input = sine(220.0, 0.3, SAMPLE_RATE, 48_000);
-        let mut pedal = new_fuzz(SAMPLE_RATE);
-        let mut left = input.clone();
-        let mut right = input.clone();
-        for (index, (left, right)) in left.chunks_mut(64).zip(right.chunks_mut(64)).enumerate() {
-            let settings = FuzzSettings { on: !(250..500).contains(&index), ..on(0.7, 0.5) };
-            pedal.process_stereo(&settings, left, right);
-        }
-        let (off, back) = (250 * 64, 500 * 64);
-        let fade = (FADE_MS * 0.001 * SAMPLE_RATE) as usize + 1;
-        // Off it is the input again, to the bit, once faded
-        assert_eq!(left[off + fade..back], input[off + fade..back]);
-        assert!(pedal.is_idle() || rms(&left[back + fade..]) > 0.01);
-        // Neither way a step larger than the signal takes by itself
-        let own_step = largest_step(&left[fade..off]).max(largest_step(&input));
-        for at in [off, back] {
-            let step = largest_step(&left[at - 1..at + fade + 1]);
-            assert!(step < own_step * 1.1, "{step} against {own_step} at {at}");
-        }
-    }
-
-    #[test]
-    fn test_dial_jumps_do_not_click() {
-        let input = sine(220.0, 0.2, SAMPLE_RATE, 24_000);
-        let mut pedal = new_fuzz(SAMPLE_RATE);
-        let mut left = input.clone();
-        let mut right = input.clone();
-        for (index, (left, right)) in left.chunks_mut(64).zip(right.chunks_mut(64)).enumerate() {
-            let settings = if index < 150 { on(0.0, 0.0) } else { on(1.0, 1.0) };
-            pedal.process_stereo(&settings, left, right);
-        }
-        let at = 150 * 64;
-        let own_step = largest_step(&left[at + 4000..]).max(largest_step(&left[..at]));
-        assert!(largest_step(&left[at - 1..at + 2000]) < own_step * 1.1);
-    }
-
-    #[test]
-    fn test_output_is_bounded_and_finite() {
-        for sample_rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
-            let input = sine(300.0, 4.0, sample_rate, 9600);
-            for (fuzz, tone) in [(0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)] {
-                let output = run_in(&on(fuzz, tone), &input, sample_rate, 64);
-                assert!(output.iter().all(|sample| sample.is_finite()));
-                // Once faded in: during the fade the input is heard as it is
-                let faded = (FADE_MS * 0.001 * sample_rate) as usize;
-                let peak = peak(&output[faded..]);
-                assert!(peak < 1.0, "Peak {peak} at {sample_rate} Hz");
-            }
-        }
-    }
-
-    #[test]
-    fn test_output_does_not_depend_on_block_size() {
-        let mut input = power_chords(SAMPLE_RATE, 0.25);
-        input.extend([0.0; 4801]);
-        let settings = on(0.8, 0.3);
-        let whole = run_in(&settings, &input, SAMPLE_RATE, 32);
-        assert!(whole.iter().all(|sample| sample.is_finite()));
-        assert!(run_in(&settings, &input, SAMPLE_RATE, 7) == whole);
-        assert!(run_in(&settings, &input, SAMPLE_RATE, 1) == whole);
-    }
-
-    #[test]
-    fn test_in_front_of_the_amp_it_works_at_the_rate_it_is_given() {
-        // At the amp's oversampled rate, without raising it again: the same tone and level
-        // as behind the cabinet, within a little
-        let input = power_chords(SAMPLE_RATE, 0.5);
-        let behind = run(&on(0.6, 0.5), &input);
-
-        let factor = factor_for(SAMPLE_RATE);
-        let mut up = Oversampler::new();
-        up.set_factor(factor);
-        let mut high = vec![0.0; input.len() * factor];
-        up.upsample(&input, &mut high);
-        let mut pedal = Fuzz::new();
-        pedal.set_sample_rate(SAMPLE_RATE * factor as f32, false);
-        for block in high.chunks_mut(128) {
-            pedal.process_mono(&on(0.6, 0.5), block);
-        }
-        let mut front = vec![0.0; input.len()];
-        up.downsample(&high, &mut front);
-        let difference = to_db(rms(&front) / rms(&behind));
-        assert!(difference.abs() < 0.5, "{difference:.2} dB apart");
-    }
-
-    /// The pedal by itself: how loud it is against switched off for a guitar at the level
-    /// the pedal was matched at, per Fuzz and Tone, and what it folds back, per Fuzz, Tone
-    /// and rate
-    #[test]
-    #[ignore]
-    fn fuzz_report() {
-        let recording = at_rms_db(&guitar_di(SAMPLE_RATE), PEDAL_DI_DB);
-        let off = loudness_lufs(&[&recording], SAMPLE_RATE);
-        println!("Loudness against off, LU (rows Fuzz, columns Tone 0, 2.5, 5, 7.5, 10)");
-        for fuzz in [0.0, 0.25, 0.5, 0.75, 1.0] {
-            let heard: Vec<String> = [0.0, 0.25, 0.5, 0.75, 1.0]
-                .iter()
-                .map(|&tone| {
-                    let output = run(&on(fuzz, tone), &recording);
-                    format!("{:+6.1}", loudness_lufs(&[&output], SAMPLE_RATE) - off)
-                })
-                .collect();
-            println!("  Fuzz {:4.1}: {}", fuzz * 10.0, heard.join(" "));
-        }
-        // What it costs per sample of the host, at 48 kHz, on either side of the amp
-        pin_thread();
-        let input = power_chords(48_000.0, 4.0);
-        let factor = factor_for(48_000.0);
-        let mut high = vec![0.0; input.len() * factor];
-        let mut up = Oversampler::new();
-        up.set_factor(factor);
-        up.upsample(&input, &mut high);
-        let mut front = Fuzz::new();
-        front.set_sample_rate(48_000.0 * factor as f32, false);
-        let start = std::time::Instant::now();
-        for block in high.chunks_mut(32 * factor) {
-            front.process_mono(&on(1.0, 0.5), block);
-        }
-        let front_ns = start.elapsed().as_secs_f64() * 1e9 / input.len() as f64;
-        let mut behind = new_fuzz(48_000.0);
-        let (mut left, mut right) = (input.clone(), input.clone());
-        let start = std::time::Instant::now();
-        for (left, right) in left.chunks_mut(32).zip(right.chunks_mut(32)) {
-            behind.process_stereo(&on(1.0, 0.5), left, right);
-        }
-        let behind_ns = start.elapsed().as_secs_f64() * 1e9 / input.len() as f64;
-        std::hint::black_box((&high, &left, &right));
-        println!(
-            "Cost at 48 kHz, ns per sample: {front_ns:.0} in front of the amp, {behind_ns:.0} \
-             behind the cabinet ({:.2} % and {:.2} % of a core)",
-            front_ns * 48_000.0 * 1e-7,
-            behind_ns * 48_000.0 * 1e-7
-        );
-
-        println!("Aliasing, dB (Fuzz, Tone, 1245 Hz and 4186 Hz)");
-        for sample_rate in [44_100.0, 48_000.0, 96_000.0] {
-            for (fuzz, tone) in [(0.0, 0.5), (0.5, 0.5), (1.0, 0.0), (1.0, 0.5), (1.0, 1.0)] {
-                let low = aliasing_db(&on(fuzz, tone), 1245.0, sample_rate);
-                let high = aliasing_db(&on(fuzz, tone), 4186.0, sample_rate);
-                println!(
-                    "  {sample_rate} Hz, Fuzz {:4.1}, Tone {:4.1}: {low:6.1} {high:6.1}",
-                    fuzz * 10.0,
-                    tone * 10.0
-                );
-            }
-        }
-    }
-}
+mod tests;

@@ -129,6 +129,7 @@ pub enum Speakers {
     One8,
     One10,
     One12,
+    Two10,
     Two12,
     Four10,
     Four12,
@@ -136,10 +137,11 @@ pub enum Speakers {
 }
 
 /// Every layout of speakers
-pub const SPEAKER_LAYOUTS: [Speakers; 7] = [
+pub const SPEAKER_LAYOUTS: [Speakers; 8] = [
     Speakers::One8,
     Speakers::One10,
     Speakers::One12,
+    Speakers::Two10,
     Speakers::Two12,
     Speakers::Four10,
     Speakers::Four12,
@@ -155,6 +157,7 @@ impl Speakers {
             Speakers::One10 => (1, 1, 0.62),
             Speakers::One12 => (1, 1, 0.78),
             Speakers::One15 => (1, 1, 0.94),
+            Speakers::Two10 => (2, 1, 0.72),
             Speakers::Two12 => (2, 1, 0.86),
             Speakers::Four10 => (2, 2, 0.74),
             Speakers::Four12 => (2, 2, 0.88),

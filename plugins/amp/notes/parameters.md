@@ -26,6 +26,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Pitch Semitones (`pitch_semitones`) | -12 to +12 | 0 | Whole semitones: the guitar down an octave to up one. Shown `-5`, `0`, `+7`; double-click returns to 0 |
 | Pitch Blend (`pitch_blend`) | 0-100 % | 100 % | The guitar as it comes in (0) to the shifted guitar alone (100). The dry part is not delayed |
 | Pitch Tracking (`pitch_latency`) | 2-50 ms | 15 ms | The most the shifted guitar may lag behind the input. The lag is fixed, whatever the note: the largest of 5.3, 10.7, 21 and 43 ms that fits (5.3 ms under that). Longer is cleaner |
+| Fuzz Voicing (`fuzz_voicing`) | Smooth, Gated, Wide open | Smooth | How the fuzz sounds (#483): Smooth is the pedal as it was; Gated cuts a dying note off and spits; Wide open an octave-like top and a looser low end. Level-matched to Smooth within 0.3 LU. Variant ids `smooth`, `gated`, `wide_open`; a new one goes at the end. The very last parameter; in presets (a preset without it plays Smooth). Not on the face: the Fuzz's More side, and on a slot `slot<n>_m1` |
 | Fuzz Tone (`fuzz_tone`) | 0.0-10.0 | 5.0 | Dark (a low-pass at 650 Hz) to bright (a high-pass at 1.1 kHz), the mids scooped in between |
 | Amp (`amp`) | Clear / Roar / Thunder / Glow / Song / Rumble / Crack / Spark / Sharp / Edge / Wood / Snap | Roar | Amp and its cabinet. Variant ids (frozen, the old Danish names) `klar`, `brol`, `torden`, `glod`, `sang`, `dron`, `knald`, `gnist`, `skarp`, `hvas`, `trae`, `smaeld`. New amps go at the end: a project remembers its amp by its number |
 | Gain, Bass, Mid, Treble, Presence, Master (`gain`, `bass`, `mid`, `treble`, `presence`, `master`) | 0.0-10.0 | 5.0 | The amp's dials |
@@ -36,6 +37,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | EQ (`eq_on`) | on / off | off | EQ pedal, either side of the amp |
 | EQ Low, Mid, High (`eq_low`, `eq_mid`, `eq_high`) | 0.0-10.0 | 5.0 | -12 to +12 dB, 5 is flat: Low and High shelves at 100 Hz and 4 kHz, Mid a bell |
 | EQ Freq (`eq_freq`) | 0.0-10.0 | 5.0 | The centre of Mid, 200 Hz to 5 kHz on a log scale (5 is 1 kHz) |
+| EQ Low Cut, EQ High Cut (`eq_low_cut`, `eq_high_cut`, #482) | Off, 0.1-10.0 | Off (0.0) | The EQ's More side, the last two ids. Off under 0.01 of a turn; above it the corner of a 12 dB/octave high-pass sweeps 30 Hz to 400 Hz and of a low-pass 16 kHz down to 2 kHz, on a log scale. On a slot they are `slot<n>_m1` and `_m2` |
 | Wah (`wah_on`) | on / off | off | Wah pedal, in front of the amp or behind the cabinet |
 | Wah Pedal (`wah_pedal`) | 0.0-10.0 | 5.0 | The rocker: 0 is the heel (350 Hz), 10 the toe (2.2 kHz), on a log scale. Map a controller or an expression pedal to it in the host. In Auto mode, where the rocker rests |
 | Wah Bite (`wah_q`) | 0.0-10.0 | 5.0 | The resonance, Q 3 to 9: a wider, woofier peak to a narrow, vocal one |

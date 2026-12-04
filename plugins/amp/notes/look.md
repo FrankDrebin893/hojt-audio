@@ -51,6 +51,13 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | Thunder | black bronco | perforated steel | black anodised, cream, one red line | black fluted | red |
   | Song | deep blue smooth | salt-and-pepper cloth | brushed brass, ink | black chicken-head | silver |
   | Rumble | dark green bronco | black felt | dark wood, cream | gold top | none |
+  | Flat (#563) | light grey powder-coated steel | silver, horizontal slots | black brushed, white | chrome skirt | none |
+  | Velvet (#563) | deep teal smooth | dark chocolate cloth, brass nameplate | rosewood, cream | cream chicken-head | none |
+
+  | Pocket (#564) | sage green, ivory corners | oatmeal cloth, ivory nameplate | cream lacquer, dark | gold top | none |
+  | Solid (#564) | graphite hammertone | black perforated metal, steel nameplate | black, orange | black fluted | none |
+
+  (Flat, Velvet, Pocket and Solid have pictures and baked layouts since #565. The pictures are the look: Flat is light grey powder-coated steel with a slotted silver grille, a black panel, a white-on-black nameplate and a green lamp; Velvet deep teal with a dark chocolate cloth, a brass nameplate, a rosewood panel and an amber lamp; Pocket sage green with ivory corners, an oatmeal cloth, a cream panel and a red lamp; Solid graphite with a black perforated grille, a steel nameplate, a black panel with orange print and an orange lamp. The covering, cloth and panel colours in `looks.rs` (burgundy, warm red, slate and the rest) are not what the pictures show: they are the values the code-drawn fallback and the tests that keep looks apart use, and the table rows above say what the pictures show.)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -72,6 +79,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `OWN`, Thunder | black bronco | perforated steel | four 12" | steel corners |
   | `OWN`, Song | deep blue smooth | salt-and-pepper cloth | two 12" | silver piping |
   | `OWN`, Rumble | dark green bronco | black felt | four 12" | none |
+  | `OWN`, Flat | light grey steel | silver slotted grille (vertical slots) | one 12" | none |
+  | `OWN`, Velvet | deep teal smooth | dark chocolate cloth | one 15" | none |
+  | `OWN`, Pocket | sage green, ivory corners | oatmeal cloth | one 8", set high (the picture shows one large speaker, centred) | none |
+  | `OWN`, Solid | graphite hammertone | black perforated metal | two 10" (`Speakers::Two10`, #564; the picture shows no speaker shapes) | none |
   | `1X10 SMALL` | tan, smooth | wheat cloth | one 10", set high | none |
   | `1X12 OPEN` | cream levant | silver cloth | one 12" | none |
   | `2X12 OPEN` | grey levant | silver cloth | two 12" | none |
@@ -86,13 +97,16 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `1X10 SNAP` | red levant | salt-and-pepper cloth | one 10", set high | none |
   | `2X12 CHIME` | pale tweed | silver cloth | two 12" | none |
   | `FULL RANGE` | grey, smooth | perforated steel | one 12" | none |
+  | `1X12 SEAL` | black smooth | charcoal cloth | one 12" | grey-mauve corners |
+  | `2X12 VINT` | oxblood-brown | aged wheat cloth, fine gold thread | two 12" | dark wood strip along the top |
+  | `1X12 HUSH` | charcoal-grey felt-like | dark foam-textured grille | one 12" | dark corners |
   | a WAV file | charcoal, smooth | grey felt | one 12", a shadow behind the felt | none |
 
   A choice shown with `?` (missing, or a built-in cabinet of another build) or a file shown
   with `!` (unusable) plays the amp's own cabinet and shows its look. Switching the cabinet off
   does not change the look: its LED says so. A new built-in cabinet needs a look in
   `SPEAKER_CABS` (a test walks `SPEAKERS`), and no two built-in looks share covering, grille
-  and speakers. Every cabinet is the same size (a lane's, `LANE_CAB_WIDTH` wide and
+  and speakers (the last three, from #562, have pictures since #565: `1X12 SEAL` black with grey-mauve corners, `2X12 VINT` oxblood with a wheat cloth and a wood strip along the top, `1X12 HUSH` charcoal felt with a dark foam grille, none with a nameplate: the editor draws the name). Every cabinet is the same size (a lane's, `LANE_CAB_WIDTH` wide and
   as tall as the lane); its controls are not on it but on its lane's head and the shared plate
   (above)
 - **Pedal art:** every mini pedal has its own `PAINT_*` and its own `Motif`, all on one theme
@@ -209,7 +223,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   250, which leaves the tops of the pedals and the gaps' plus in view above it. The ghost under a
   dragged card is the same miniature
 - **The amp drawer** (#447, `editor/drawer.rs`, built to be reused for cabinets by #448): a sheet like
-  the bank's (handle, title `AMPS` and a note naming the lane, Close), two rows of six cards, each a
+  the bank's (handle, title `AMPS` and a note naming the lane, Close), two rows of eight cards (sixteen
+  places since #563, the cards 270 wide; more amps scroll one row with the wheel, as the cabinets' drawer does), each a
   miniature head at a third of its size (`ui::amp_head` drawn into `ui::miniature`, in the look of
   `looks::look`, so a new amp has one with nothing else to do; no dial captions or tapes), its name
   and an `On Amp 1` / `On Amp 2` mark for each lane it plays on. The amp that plays on the drawer's lane
@@ -222,7 +237,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - **The cabinet drawer** (#448, `drawer::CABS`, `show_cabs`): the same sheet titled `CABINETS`, cards of a cabinet
   miniature (`ui::cabinet` at 90 wide, no plate, in `looks::cab_look`) and its name, rows of eight, two rows high. The
   cards, in order (`cab_choices`): what is chosen but not there (a `?` card in the amp's own look, first lane
-  only, picking it changes nothing), `OWN`, the fourteen of `SPEAKERS`, the files of the cabinets folder (first
+  only, picking it changes nothing), `OWN`, the seventeen of `SPEAKERS`, the files of the cabinets folder (first
   lane only; the charcoal file look) and an `Open folder` card (a brass folder; it creates the folder and shows it).
   More cards than two rows scroll: the wheel over the sheet moves the rows one at a time (`Drawer.row`, so a card
   is never half cut) and a thin bar at the right edge says where. A click picks the choice as a step did
@@ -291,7 +306,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 
 ## A pedal's More side (#480)
 
-- A kind with a More list (`EffectKind::more_count` > 0: the Drive's voicing so far) wears an icon of three dots at the foot of its face, left of the footswitch; a kind without one has no icon, so no face changes by this pattern alone. A click on it raises a plate over the lower face (`editor/more.rs`): the pedal's own paint taken toward black, the More knobs on it, the upper knobs, the LED and the footswitch left in sight. The icon lights and takes it down
+- A kind with a More list (`EffectKind::more_count` > 0: the Drive's and the Fuzz's voicing, the EQ's cuts) wears an icon of three dots at the foot of its face, left of the footswitch; a kind without one has no icon, so no face changes by this pattern alone. A click on it raises a plate over the lower face (`editor/more.rs`): the pedal's own paint taken toward black, the More knobs on it, the upper knobs, the LED and the footswitch left in sight. The icon lights and takes it down
 - The plate is drawn after the face and takes every click and drag over it, so the face's knobs under it answer nothing; it is under the tapes of a trio's upper knobs (`MORE_PLATE_TOP`)
 - Which view shows is `PedalView { Face, More }`, held by the window per slot (`View::views`, `Views`), never stored and never a parameter: every pedal opens on its face, and a pedal taken out loses its view. A click asks for a repaint in the frame that draws the change (ADR 0006)
 - A control of a More list is a knob or a row of positions (`MoreLists::steps`, labels per control; none means a knob). A row of positions is the Delay's Sync idiom (a lamp, a chrome push button and a label per position, the chosen one lit, under a title) and fills the plate, so a list that has one has it alone: the Drive's voicing is "Voicing" over Soft / Hard / Asym (`paint_steps`). A position `i` of `n` is the normalized value `i / (n - 1)` on the pedal's own parameter (`pedal_more` in `slots.rs`) and on a slot's More value alike, so one set of code serves a block on its own slot (`Src::Own`) and on a slot of its own (`slot<n>_m1..m3`); only a slot's knob is drawn for a plain control (`Pedals::more_layer`)

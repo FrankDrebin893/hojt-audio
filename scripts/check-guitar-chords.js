@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks every fingering of the Guitar Chord Atlas (site/resources/guitar-chords/atlas.js) in all
+// Checks every fingering of the Guitar Chord Atlas (site/resources/guitar-chords/data.js) in all
 // 12 keys: each sounding note belongs to the chord, every defining tone is there, the root is
 // there, the frets are on the neck, and the hand can play it (four fingers, a barre only
 // over strings that are pressed). Exits non-zero and says which shape if one fails.
@@ -8,9 +8,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'site/resources/guitar-chords/atlas.js'), 'utf8');
-const data = src.slice(src.indexOf('// @@DATA_START'), src.indexOf('// @@DATA_END'));
-const A = new Function(data + '\nreturn { OPEN_PC, TYPES, FAMILIES, shapesFor, degreesOf };')();
+const src = fs.readFileSync(path.join(__dirname, '..', 'site/resources/guitar-chords/data.js'), 'utf8');
+const A = new Function(src + '\nreturn { OPEN_PC, TYPES, FAMILIES, shapesFor, degreesOf, chordFromHash };')();
 
 let shapes = 0;
 const errors = [];
@@ -88,6 +87,18 @@ A.TYPES.forEach((t) => {
     });
   }
 });
+
+// The link from the Chord Progressions page: a good hash names a root, a type and its family; a bad one is ignored
+(function () {
+  const ok = A.chordFromHash('#c=9.min');
+  const minor = A.TYPES.find((t) => t.id === 'min');
+  if (!ok || ok.root !== 9 || ok.type !== 'min' || ok.fam !== minor.fam) fail('#c=9.min does not open A minor: ' + JSON.stringify(ok));
+  const dim = A.chordFromHash('#c=11.dim');
+  if (!dim || dim.root !== 11 || dim.type !== 'dim') fail('#c=11.dim does not open B diminished');
+  ['', '#', '#c=', '#c=99.x', '#c=12.min', '#c=3.nope', '#c=-1.min', '#c=3.%E0%A4%A', '#c=3.min&x=1', '#k=A', null, undefined].forEach((bad) => {
+    if (A.chordFromHash(bad) !== null) fail('a broken atlas link (' + String(bad) + ') is not ignored');
+  });
+})();
 
 if (errors.length) { console.error(errors.join('\n')); console.error(errors.length + ' problem(s)'); process.exit(1); }
 console.log('guitar chords: ' + shapes + ' fingerings in ' + A.TYPES.length + ' chord types x 12 keys, all fine');

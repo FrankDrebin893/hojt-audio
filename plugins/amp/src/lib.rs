@@ -54,7 +54,7 @@ use delay::{DelaySettings, FEEDBACK_MAX, TIME_MAX_MS, TIME_MIN_MS};
 use dial_memory::DialMemory;
 use drive::DriveVoicing;
 use eq::EqSettings;
-use fuzz::FuzzSettings;
+use fuzz::{FuzzSettings, FuzzVoicing};
 use gate::{GATE_RELEASE_MS, GATE_THRESHOLD_DB};
 use layout::Layout;
 use looper::{CountInPlan, Looper, LooperSettings};
@@ -544,6 +544,20 @@ pub struct GuitarAmpParams {
     // sound: presets hold it. It has no control on the pedal's face
     #[id = "drive_voicing"]
     pub drive_voicing: EnumParam<DriveVoicing>,
+
+    // The EQ's cuts (#482), on its More side: Off at 0.0, a high-pass and a low-pass whose
+    // corners move in as the dial goes up. After every other parameter, so none moves. Part of
+    // a sound: presets hold them
+    #[id = "eq_low_cut"]
+    pub eq_low_cut: FloatParam,
+
+    #[id = "eq_high_cut"]
+    pub eq_high_cut: FloatParam,
+
+    // How the fuzz pedal sounds (#483). After every other parameter, so none moves. Part of a
+    // sound: presets hold it
+    #[id = "fuzz_voicing"]
+    pub fuzz_voicing: EnumParam<FuzzVoicing>,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -842,6 +856,9 @@ impl Default for GuitarAmpParams {
             more15: SlotMoreParams::new(15),
             more16: SlotMoreParams::new(16),
             drive_voicing: EnumParam::new("Drive Voicing", defaults.drive_voicing),
+            eq_low_cut: cut_param("EQ Low Cut", defaults.eq.low_cut),
+            eq_high_cut: cut_param("EQ High Cut", defaults.eq.high_cut),
+            fuzz_voicing: EnumParam::new("Fuzz Voicing", defaults.fuzz.voicing),
         }
     }
 }
@@ -903,6 +920,7 @@ impl GuitarAmpParams {
                 on: self.fuzz_on.value(),
                 fuzz: self.fuzz_fuzz.value(),
                 tone: self.fuzz_tone.value(),
+                voicing: self.fuzz_voicing.value(),
             },
             comp: CompSettings {
                 on: self.comp_on.value(),
@@ -915,6 +933,8 @@ impl GuitarAmpParams {
                 mid: self.eq_mid.value(),
                 freq: self.eq_freq.value(),
                 high: self.eq_high.value(),
+                low_cut: self.eq_low_cut.value(),
+                high_cut: self.eq_high_cut.value(),
             },
             wah: WahSettings {
                 on: self.wah_on.value(),
@@ -1019,6 +1039,26 @@ fn dial_param(name: &str, default: f32) -> FloatParam {
         .with_value_to_string(Arc::new(|value| format!("{:.1}", value * 10.0)))
         .with_string_to_value(Arc::new(|text| {
             text.trim().parse::<f32>().ok().map(|dial| dial / 10.0)
+        }))
+}
+
+/// A cut's dial: `dial_param`'s 0.0 to 10.0, with Off at 0.0 (`eq::low_cut_hz`)
+fn cut_param(name: &str, default: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
+        .with_value_to_string(Arc::new(|value| {
+            if value < 0.01 {
+                "Off".to_owned()
+            } else {
+                format!("{:.1}", value * 10.0)
+            }
+        }))
+        .with_string_to_value(Arc::new(|text| {
+            let text = text.trim();
+            if text.eq_ignore_ascii_case("off") {
+                Some(0.0)
+            } else {
+                text.parse::<f32>().ok().map(|dial| dial / 10.0)
+            }
         }))
 }
 
@@ -2332,7 +2372,12 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The drive's voicing (#481) is the very last of all
+        // The fuzz's voicing (#483) is the very last of all, after the EQ's cuts (#482)
+        assert_eq!(ids[ids.len() - 1], "fuzz_voicing");
+        ids.truncate(ids.len() - 1);
+        // The EQ's cuts (#482) come after the drive's voicing (#481)
+        assert_eq!(ids[ids.len() - 2..], ["eq_low_cut", "eq_high_cut"]);
+        ids.truncate(ids.len() - 2);
         assert_eq!(ids[ids.len() - 1], "drive_voicing");
         ids.truncate(ids.len() - 1);
         // The slots' More values (#480) are the very last of all: slot1_m1 to slot16_m3
@@ -2528,12 +2573,33 @@ mod tests {
             &params.eq_mid,
             &params.eq_freq,
             &params.eq_high,
+            &params.eq_low_cut,
+            &params.eq_high_cut,
             &params.wah_pedal,
             &params.wah_q,
             &params.wah_sens,
         ] {
             assert_eq!(range(dial), (0.0, 1.0));
         }
+    }
+
+    /// The EQ's cuts (#482): 0.0 to 1.0, default 0.0 (Off), shown Off and then 0.1 to 10.0
+    #[test]
+    fn test_the_eq_cuts_are_dials_that_start_off() {
+        let params = GuitarAmpParams::default();
+        for cut in [&params.eq_low_cut, &params.eq_high_cut] {
+            assert_eq!((cut.preview_plain(0.0), cut.preview_plain(1.0)), (0.0, 1.0));
+            assert_eq!(cut.default_plain_value(), 0.0);
+            assert_eq!(cut.value(), 0.0);
+            assert_eq!(cut.normalized_value_to_string(0.0, false), "Off");
+            assert_eq!(cut.normalized_value_to_string(0.5, false), "5.0");
+            assert_eq!(cut.normalized_value_to_string(1.0, false), "10.0");
+            assert_eq!(cut.string_to_normalized_value("Off"), Some(0.0));
+            assert_eq!(cut.string_to_normalized_value("2.5"), Some(0.25));
+        }
+        // They reach the pedal as the dials say
+        let eq = params.settings(None).eq;
+        assert_eq!((eq.low_cut, eq.high_cut), (0.0, 0.0));
     }
 }
 

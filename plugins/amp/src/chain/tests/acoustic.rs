@@ -4,7 +4,7 @@
 use super::*;
 
 /// Two notes a major third apart held together, as loud together as `level_db`
-fn two_held_notes(level_db: f32) -> Vec<f32> {
+pub(super) fn two_held_notes(level_db: f32) -> Vec<f32> {
     let len = 2 * SAMPLE_RATE as usize;
     let (low, high) = (sine(196.0, 1.0, SAMPLE_RATE, len), sine(247.0, 1.0, SAMPLE_RATE, len));
     let both: Vec<f32> = low.iter().zip(&high).map(|(a, b)| a + b).collect();
@@ -13,7 +13,7 @@ fn two_held_notes(level_db: f32) -> Vec<f32> {
 
 /// What an amp adds between two held notes and their harmonics, in dB below the whole: the
 /// sum and difference tones a stage makes when it bends, which is what blurs a chord
-fn blur_db(settings: &AmpSettings, level_db: f32) -> f64 {
+pub(super) fn blur_db(settings: &AmpSettings, level_db: f32) -> f64 {
     let output = run(settings, &two_held_notes(level_db), SAMPLE_RATE);
     let mut partials = harmonics_of(196.0, SAMPLE_RATE);
     partials.extend(harmonics_of(247.0, SAMPLE_RATE));

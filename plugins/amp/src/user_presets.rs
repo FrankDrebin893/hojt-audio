@@ -49,6 +49,7 @@ use std::path::{Path, PathBuf};
 use crate::cab::MicType;
 use crate::dial_memory;
 use crate::drive::DriveVoicing;
+use crate::fuzz::FuzzVoicing;
 use crate::order::ChainOrder;
 use crate::presets::{self, Edit, MATCH_TOLERANCE};
 use crate::slots::{Block, Chain, Live, SlotValues, MAX_SLOTS};
@@ -192,6 +193,7 @@ enum Control<'a> {
     Note(&'a EnumParam<NoteValue>),
     Wah(&'a EnumParam<WahMode>),
     Voicing(&'a EnumParam<DriveVoicing>),
+    FuzzVoicing(&'a EnumParam<FuzzVoicing>),
 }
 
 impl Control<'_> {
@@ -206,6 +208,7 @@ impl Control<'_> {
             Control::Note(param) => param.unmodulated_plain_value().to_index() as f32,
             Control::Wah(param) => param.unmodulated_plain_value().to_index() as f32,
             Control::Voicing(param) => param.unmodulated_plain_value().to_index() as f32,
+            Control::FuzzVoicing(param) => param.unmodulated_plain_value().to_index() as f32,
         }
     }
 
@@ -219,6 +222,7 @@ impl Control<'_> {
             Control::Note(param) => param.default_plain_value().to_index() as f32,
             Control::Wah(param) => param.default_plain_value().to_index() as f32,
             Control::Voicing(param) => param.default_plain_value().to_index() as f32,
+            Control::FuzzVoicing(param) => param.default_plain_value().to_index() as f32,
         }
     }
 
@@ -234,6 +238,9 @@ impl Control<'_> {
             Control::Voicing(param) => {
                 param.preview_normalized(DriveVoicing::from_index(plain as usize))
             }
+            Control::FuzzVoicing(param) => {
+                param.preview_normalized(FuzzVoicing::from_index(plain as usize))
+            }
         }
     }
 
@@ -247,6 +254,7 @@ impl Control<'_> {
             Control::Note(param) => param.unmodulated_normalized_value(),
             Control::Wah(param) => param.unmodulated_normalized_value(),
             Control::Voicing(param) => param.unmodulated_normalized_value(),
+            Control::FuzzVoicing(param) => param.unmodulated_normalized_value(),
         }
     }
 
@@ -260,6 +268,7 @@ impl Control<'_> {
             Control::Note(param) => Edit::of(param, NoteValue::from_index(plain as usize)),
             Control::Wah(param) => Edit::of(param, WahMode::from_index(plain as usize)),
             Control::Voicing(param) => Edit::of(param, DriveVoicing::from_index(plain as usize)),
+            Control::FuzzVoicing(param) => Edit::of(param, FuzzVoicing::from_index(plain as usize)),
         }
     }
 
@@ -274,6 +283,7 @@ impl Control<'_> {
             Control::Note(_) => enum_id::<NoteValue>(plain as usize).to_owned(),
             Control::Wah(_) => enum_id::<WahMode>(plain as usize).to_owned(),
             Control::Voicing(_) => enum_id::<DriveVoicing>(plain as usize).to_owned(),
+            Control::FuzzVoicing(_) => enum_id::<FuzzVoicing>(plain as usize).to_owned(),
         }
     }
 
@@ -292,6 +302,7 @@ impl Control<'_> {
             Control::Note(_) => enum_index::<NoteValue>(text).map(|index| index as f32),
             Control::Wah(_) => enum_index::<WahMode>(text).map(|index| index as f32),
             Control::Voicing(_) => enum_index::<DriveVoicing>(text).map(|index| index as f32),
+            Control::FuzzVoicing(_) => enum_index::<FuzzVoicing>(text).map(|index| index as f32),
         }
     }
 }
@@ -306,8 +317,8 @@ fn enum_index<T: Enum>(id: &str) -> Option<usize> {
 
 /// Every parameter a preset holds, by its id: all of them but `LEFT_ALONE`. The amp comes
 /// first, so the host hears it change before its dials do
-fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 69] {
-    use Control::{Knob, Mic, Note, Switch, Voicing, Wah, Whole};
+fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 72] {
+    use Control::{FuzzVoicing, Knob, Mic, Note, Switch, Voicing, Wah, Whole};
     [
         ("amp", Control::Amp(&params.amp)),
         ("gain", Knob(&params.gain)),
@@ -377,6 +388,10 @@ fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 69] {
         ("eq_mid", Knob(&params.eq_mid)),
         ("eq_freq", Knob(&params.eq_freq)),
         ("eq_high", Knob(&params.eq_high)),
+        // The EQ's cuts (#482): a file from before names neither, and loads with both Off
+        ("eq_low_cut", Knob(&params.eq_low_cut)),
+        ("eq_high_cut", Knob(&params.eq_high_cut)),
+        ("fuzz_voicing", FuzzVoicing(&params.fuzz_voicing)),
         // The wah: likewise
         ("wah_on", Switch(&params.wah_on)),
         ("wah_pedal", Knob(&params.wah_pedal)),
@@ -826,6 +841,7 @@ pub(crate) mod tests {
             Control::Note(param) => param.as_ptr(),
             Control::Wah(param) => param.as_ptr(),
             Control::Voicing(param) => param.as_ptr(),
+            Control::FuzzVoicing(param) => param.as_ptr(),
         }
     }
 
@@ -878,7 +894,8 @@ pub(crate) mod tests {
         }
         // Every parameter is written out, also those at their defaults, and the pedal order, the chain and
         // the two cabinets after them
-        assert_eq!(text.lines().filter(|line| line.contains(" = ")).count(), 73);
+        let written = controls(&params).len() + 4;
+        assert_eq!(text.lines().filter(|line| line.contains(" = ")).count(), written);
         assert_eq!(UserPreset::parse(&params, &text), saved);
     }
 
@@ -1024,6 +1041,22 @@ pub(crate) mod tests {
         }
     }
 
+    /// A preset from before the EQ's cuts (#482) plays both Off, and a new one keeps them
+    #[test]
+    fn test_a_preset_from_before_the_cuts_plays_both_off_and_a_new_one_keeps_them() {
+        let params = GuitarAmpParams::default();
+        let old = UserPreset::parse(&params, SAVED);
+        assert_eq!(old.value(&params, "eq_low_cut"), 0.0);
+        assert_eq!(old.value(&params, "eq_high_cut"), 0.0);
+        let cut =
+            UserPreset::parse(&params, &format!("{SAVED}eq_low_cut = 0.3\neq_high_cut = 0.8\n"));
+        assert_eq!(cut.value(&params, "eq_low_cut"), 0.3);
+        assert_eq!(cut.value(&params, "eq_high_cut"), 0.8);
+        let written = cut.to_text(&params);
+        assert!(written.lines().any(|line| line == "eq_low_cut = 0.3"), "{written}");
+        assert_eq!(UserPreset::parse(&params, &written), cut);
+    }
+
     #[test]
     fn test_a_preset_from_before_the_voicing_plays_soft_and_a_new_one_keeps_its_voicing() {
         use crate::drive::DriveVoicing;
@@ -1045,6 +1078,27 @@ pub(crate) mod tests {
         let now = UserPreset::capture(&params);
         let moved =
             UserPreset::parse(&params, &format!("{}drive_voicing = hard\n", now.to_text(&params)));
+        assert_ne!(moved, now);
+        assert!(!moved.matches(&params));
+    }
+
+    #[test]
+    fn test_a_preset_from_before_the_fuzz_voicing_plays_smooth_and_a_new_one_keeps_it() {
+        use crate::fuzz::FuzzVoicing;
+        let params = GuitarAmpParams::default();
+        let old = UserPreset::parse(&params, SAVED);
+        assert_eq!(old.value(&params, "fuzz_voicing"), FuzzVoicing::Smooth.to_index() as f32);
+        let text = format!("{SAVED}fuzz_voicing = wide_open\n");
+        let voiced = UserPreset::parse(&params, &text);
+        assert_eq!(voiced.value(&params, "fuzz_voicing"), FuzzVoicing::WideOpen.to_index() as f32);
+        let written = voiced.to_text(&params);
+        assert!(written.lines().any(|line| line == "fuzz_voicing = wide_open"), "{written}");
+        assert_eq!(UserPreset::parse(&params, &written), voiced);
+        let unknown = UserPreset::parse(&params, &format!("{SAVED}fuzz_voicing = nonsense\n"));
+        assert_eq!(unknown.value(&params, "fuzz_voicing"), FuzzVoicing::Smooth.to_index() as f32);
+        let now = UserPreset::capture(&params);
+        let moved =
+            UserPreset::parse(&params, &format!("{}fuzz_voicing = gated\n", now.to_text(&params)));
         assert_ne!(moved, now);
         assert!(!moved.matches(&params));
     }
@@ -1372,6 +1426,17 @@ pub(crate) mod tests {
         assert_eq!(other.chain.get(), Chain::from_ids(RIG));
         assert!(read.matches(&other));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An EQ on a slot of its own keeps both cuts (More 1 and 2) in a saved preset's line
+    #[test]
+    fn test_a_slot_eqs_cuts_survive_a_saved_preset_line() {
+        use crate::slots::{EffectKind, SlotValues};
+        let eq = Block { slot: 12, kind: EffectKind::Eq };
+        let values = SlotValues { on: true, more: [0.4, 0.9, 1.0], ..SlotValues::DEFAULT };
+        let kept = tidy(eq, values);
+        assert_eq!(kept.more, [0.4, 0.9, 0.0]);
+        assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
     }
 
     /// A Drive on a slot of its own keeps its voicing (More 1) in a saved preset's line, and the

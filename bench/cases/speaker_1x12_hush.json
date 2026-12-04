@@ -1,0 +1,9 @@
+[
+  {
+    "name": "speaker_1x12_hush",
+    "di": "bench/di/di_metal.wav",
+    "ref": "bench/ref/fx_metal.wav",
+    "cab_off": false,
+    "gain": 0.7
+  }
+]

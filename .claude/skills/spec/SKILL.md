@@ -30,7 +30,10 @@ in CLAUDE.md.
    taken by the speaker constant, so the amp's is `CLEAR_AMP_CAB`"), so the builder chooses nothing. With none, say
    "no collisions found, searched: <words>".
 3. Post one comment headed `## Spec`, short, in the house voice of CLAUDE.md:
-   - **What changes** for the player, then in the code (modules, not line by line)
+   - **What changes** for the player, then in the code (modules, not line by line). For a pedal's More list (or any
+     parameter the plate shows), say both sides: the pedal's own slot (its parameters, read through `pedal_more` in
+     `plugins/amp/src/slots.rs`) and a duplicated slot (`slot<n>_m<k>`, `SlotMoreParams`), with the normalized values each
+     position takes; a spec that names one side is incomplete
    - **Ids**: parameters added with their `#[id]`, range and default; persisted fields. Never
      a renamed or removed id (Versioning)
    - **Look**: where it sits on the pedal by the style guide; "none" if nothing is drawn. For a
@@ -39,6 +42,9 @@ in CLAUDE.md.
      component does; a spacing or colour fix does not). Done when includes the renders and the
      design reviewer's accept
    - **Proof**: the tests to add and the reports to compare before and after. A cloud session cannot open a standalone editor, so a spec whose reproduction is "run the standalone" names the editor's `egui_kittest` harness test (`suite_common::ui::snapshot`) instead
+     A spec for a tuning (a sound change measured against references) names, in **Proof**, the reference renders that
+     exist per Gain setting (`bench/cases/*.json` lists them) and says which Gain positions have none; it does not
+     ask for tuning, or a claim, at a setting without a reference
    - **Done when**: acceptance criteria somebody can check, including a listen for a sound change
    - **Left to others**: for a rename (a brand word, a path, a title), per sibling or parent issue, what that issue
      owns (its title and link) and what is frozen (tags, ids, the vendor string). "Brand words only" is never the whole

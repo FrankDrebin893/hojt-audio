@@ -5,7 +5,7 @@ reasons behind the amp's design are in `DESIGN.md` next to this file; open work 
 `plugin:amp` issues.
 
 A guitar amp with a full signal chain, all our own designs: own names, no real makers' names,
-trademarks or circuit names anywhere (code, comments, docs, commit messages). Twelve amps, each
+trademarks or circuit names anywhere (code, comments, docs, commit messages). Sixteen amps, each
 with its own cabinet: Clear (clean, glassy), Roar (mid-forward crunch), Thunder (modern tight high
 gain), Glow (warm edge of breakup, between Clear and Roar), Song (a smooth, compressed singing
 lead), Rumble (a big, loose, dark amp with the low end let through), and, from #263, Crack (thick,
@@ -14,7 +14,13 @@ gain with a bite at 3.6 kHz and deep sag) and Edge (dense, hot-rodded high gain,
 Wood (#400: an electric guitar made to sound acoustic, its "cabinet" the body of a guitar open to
 9 kHz, nothing clipping at the reference level up to Gain 7.5; `wood_report` and
 `chain/tests/acoustic.rs`) and Snap (#413: clean with a snap, bright, tight and quick, whose power
-stage keeps two notes played together apart; `clean_report` holds it against the others). They
+stage keeps two notes played together apart; `clean_report` holds it against the others), and, from #563, Flat
+(neutral: within 1.5 dB of flat from 80 Hz to 8 kHz with the dials at 5, no bright boost, no sag, nothing bent at the
+reference level up to Gain 7.5) and Velvet (dark and warm: a bump near 200 Hz, a top rolled off from 4.5 kHz, a wide Bass
+range, a late soft breakup at Gain 10 only; `flat_and_velvet_report` and `chain/tests/flat_and_velvet.rs`), and, from #564, Pocket (a small amp turned up: breaks up from
+about Gain 3, the strongest bias shift, a mid hump at 900 Hz, a top gone by 5 kHz, fuzzy at Gain 10) and Solid (transistor style:
+symmetric, no sag, bright, its stages only add gain and the power stage's knee, `clean_to` 0.8, is what clips;
+`pocket_and_solid_report` and `chain/tests/pocket_and_solid.rs`). They
 share the six dials. New amps go at the end of `Amp`: ids are frozen (`test_amp_ids_are_frozen`).
 
 This file is a router: it keeps what every amp change must know and says which topic file to read

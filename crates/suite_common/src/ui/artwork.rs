@@ -22,7 +22,7 @@ pub const BELLS: &[u8] = include_bytes!("../../assets/art/bells.png");
 pub const MINI: &[u8] = include_bytes!("../../assets/art/mini.png");
 /// The artwork of the Guitar Amp's head
 pub const AMP: &[u8] = include_bytes!("../../assets/art/amp.png");
-/// Photorealistic chassis sprites for all 12 amp heads and their OWN cabinets
+/// Photorealistic chassis sprites for all 16 amp heads and their OWN cabinets
 pub const HEAD_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/head_clear.png");
 pub const HEAD_ROAR: &[u8] = include_bytes!("../../assets/art/amps/head_roar.png");
 pub const HEAD_THUNDER: &[u8] = include_bytes!("../../assets/art/amps/head_thunder.png");
@@ -35,6 +35,10 @@ pub const HEAD_SHARP: &[u8] = include_bytes!("../../assets/art/amps/head_sharp.p
 pub const HEAD_EDGE: &[u8] = include_bytes!("../../assets/art/amps/head_edge.png");
 pub const HEAD_WOOD: &[u8] = include_bytes!("../../assets/art/amps/head_wood.png");
 pub const HEAD_SNAP: &[u8] = include_bytes!("../../assets/art/amps/head_snap.png");
+pub const HEAD_FLAT: &[u8] = include_bytes!("../../assets/art/amps/head_flat.png");
+pub const HEAD_VELVET: &[u8] = include_bytes!("../../assets/art/amps/head_velvet.png");
+pub const HEAD_POCKET: &[u8] = include_bytes!("../../assets/art/amps/head_pocket.png");
+pub const HEAD_SOLID: &[u8] = include_bytes!("../../assets/art/amps/head_solid.png");
 
 pub const CAB_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/cab_clear.png");
 pub const CAB_ROAR: &[u8] = include_bytes!("../../assets/art/amps/cab_roar.png");
@@ -48,6 +52,10 @@ pub const CAB_SHARP: &[u8] = include_bytes!("../../assets/art/amps/cab_sharp.png
 pub const CAB_EDGE: &[u8] = include_bytes!("../../assets/art/amps/cab_edge.png");
 pub const CAB_WOOD: &[u8] = include_bytes!("../../assets/art/amps/cab_wood.png");
 pub const CAB_SNAP: &[u8] = include_bytes!("../../assets/art/amps/cab_snap.png");
+pub const CAB_FLAT: &[u8] = include_bytes!("../../assets/art/amps/cab_flat.png");
+pub const CAB_VELVET: &[u8] = include_bytes!("../../assets/art/amps/cab_velvet.png");
+pub const CAB_POCKET: &[u8] = include_bytes!("../../assets/art/amps/cab_pocket.png");
+pub const CAB_SOLID: &[u8] = include_bytes!("../../assets/art/amps/cab_solid.png");
 
 /// Photorealistic blank stompbox enclosure sprites for all 13 guitar pedals
 pub const PEDAL_GATE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_gate.png");
@@ -64,7 +72,7 @@ pub const PEDAL_PITCH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_pit
 pub const PEDAL_EQ: &[u8] = include_bytes!("../../assets/art/pedals/pedal_eq.png");
 pub const PEDAL_WAH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_wah.png");
 
-/// Photorealistic studio cabinet sprites for all 14 built-in speaker cabs and the file cab
+/// Photorealistic studio cabinet sprites for the 17 built-in speaker cabs and the file cab
 pub const CAB_1X10_SMALL: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_small.png");
 pub const CAB_1X12_OPEN: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_open.png");
 pub const CAB_2X12_OPEN: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_open.png");
@@ -79,6 +87,9 @@ pub const CAB_1X12_CLEAR: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12
 pub const CAB_1X10_SNAP: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_snap.png");
 pub const CAB_2X12_CHIME: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_chime.png");
 pub const CAB_FULL_RANGE: &[u8] = include_bytes!("../../assets/art/cabs/cab_full_range.png");
+pub const CAB_1X12_CLOSED: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_closed.png");
+pub const CAB_2X12_VINTAGE: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x12_vintage.png");
+pub const CAB_1X12_HUSH: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_hush.png");
 pub const CAB_FILE_CAB: &[u8] = include_bytes!("../../assets/art/cabs/cab_file_cab.png");
 
 /// Photorealistic studio UI plates (center mix plate, top rack strip, and studio wall)

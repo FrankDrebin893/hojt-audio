@@ -1,0 +1,194 @@
+"""Blend a tuned constant set into the baked one, and check the 1 dB limit between amps.
+
+No numpy: `optimize.py blend` (the command) uses this module; the tests run on fixtures.
+
+The rules a blend applies, so nobody finds them again by hand (retros of the first tuning
+steps, 2026-11-30):
+
+- A filter whose depth (dB) is 0 in the tuned set keeps its old frequency and Q: a switched-off
+  filter has none worth moving, and the amp ignores them (`|dB| < OFF_DB`, as `preamp.rs`).
+  Its depth is still blended. A filter that is off in the baked set and on in the tuned one
+  takes the tuned frequency and Q (there is nothing to blend from) and a blended depth.
+- Each stage's `gain_db` stays monotonic `[g0, g5, g10]`; a blend that breaks it is refused,
+  never repaired.
+- Fields the amp does not read are left alone and a line says so: stages from `stage_count` on,
+  `none` values, and whatever `--skip` names.
+- An array may be written `a, b, c`, `[a, b, c]` or `[x; N]` (Rust's repeat form).
+"""
+
+from __future__ import annotations
+
+import re
+
+OFF_DB = 1e-4
+LIMIT_DB = 1.0
+
+# Filters as [hz, q, db] and [hz, db]: the index of the depth in dB
+FILTER_DEPTH = {"focus": 2, "mud_cut": 2, "cab.body": 2, "cab.dip": 2, "cab.bite": 2, "air_shelf": 1}
+
+
+class BlendError(Exception):
+    """A blend that must not be written."""
+
+
+def parse_values(raw: str) -> list[float] | None:
+    """`1, 2`, `[1, 2]`, `[0.5; 3]` or one number as a list; `none` as None."""
+    text = raw.strip()
+    if text.lower() == "none":
+        return None
+    text = text.removeprefix("[").removesuffix("]").strip()
+    if ";" in text:
+        value, count = text.split(";", 1)
+        return [float(value)] * int(count)
+    return [float(part) for part in text.split(",")]
+
+
+def parse_overrides(text: str) -> dict[str, str]:
+    """`key = value` lines, comments (`#`) and blank lines ignored, values left as written."""
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if "=" not in line:
+            raise BlendError(f"expected 'key = value', got '{line}'")
+        key, val = line.split("=", 1)
+        out[key.strip()] = val.strip()
+    return out
+
+
+def _stage_index(key: str) -> int | None:
+    m = re.match(r"stage(\d+)\.", key)
+    return int(m.group(1)) if m else None
+
+
+def blend(
+    base: dict[str, str],
+    tuned: dict[str, str],
+    fraction: float,
+    skip: set[str] | frozenset[str] = frozenset(),
+) -> tuple[dict[str, list[float]], list[str]]:
+    """The overrides that move `fraction` of the way from `base` to `tuned`, and a line per field left alone."""
+    if not 0.0 <= fraction <= 1.0:
+        raise BlendError(f"fraction {fraction} is not between 0 and 1")
+    stage_count = int(float(base["stage_count"])) if "stage_count" in base else None
+    result: dict[str, list[float]] = {}
+    notes: list[str] = []
+    for key, raw in sorted(tuned.items()):
+        if key in skip:
+            notes.append(f"{key}: skipped (--skip)")
+            continue
+        index = _stage_index(key)
+        if index is not None and stage_count is not None and index >= stage_count:
+            notes.append(f"{key}: skipped, the amp has {stage_count} stage(s) and does not read it")
+            continue
+        if key not in base:
+            raise BlendError(f"{key} is not in the baked constants")
+        t = parse_values(raw)
+        b = parse_values(base[key])
+        if t is None or b is None:
+            notes.append(f"{key}: left unchanged ('none' is not blended)")
+            continue
+        if len(t) != len(b):
+            raise BlendError(f"{key}: {len(t)} values in the tuned set, {len(b)} baked")
+        mixed = [bv + fraction * (tv - bv) for bv, tv in zip(b, t)]
+        depth = FILTER_DEPTH.get(key)
+        if depth is not None:
+            base_off = abs(b[depth]) < OFF_DB
+            tuned_off = abs(t[depth]) < OFF_DB
+            if tuned_off:
+                # Off after the blend's target: keep the old frequency and Q, move only the depth
+                kept = list(b)
+                kept[depth] = mixed[depth]
+                mixed = kept
+                if base_off:
+                    notes.append(f"{key}: off in both sets, left unchanged")
+                else:
+                    notes.append(f"{key}: off in the tuned set, frequency and Q kept, depth blended")
+            elif base_off:
+                mixed = list(t[:depth]) + [mixed[depth]] + list(t[depth + 1 :])
+                notes.append(f"{key}: off in the baked set, tuned frequency and Q taken, depth blended")
+        if key.endswith(".gain_db") and any(a > c + 1e-9 for a, c in zip(mixed, mixed[1:])):
+            raise BlendError(f"{key}: the blend {mixed} is not monotonic [g0, g5, g10]; try another fraction")
+        result[key] = mixed
+    return result, notes
+
+
+def overrides_text(values: dict[str, list[float]], header: str = "") -> str:
+    lines = ["# Generated by tools/amp_opt/optimize.py blend"]
+    if header:
+        lines.append(f"# {header}")
+    for key, vals in sorted(values.items()):
+        lines.append(f"{key} = " + ", ".join(f"{round(v, 6):g}" for v in vals))
+    return "\n".join(lines) + "\n"
+
+
+def run_steps(commands: list[str], cwd=None, echo=print) -> tuple[str, int] | None:
+    """Runs shell steps in order; the first that exits non-zero is returned and none after it runs."""
+    import subprocess
+
+    for command in commands:
+        echo(f"== {command}")
+        rc = subprocess.run(command, shell=True, cwd=cwd).returncode
+        if rc != 0:
+            return command, rc
+    return None
+
+
+# ---- the 1 dB limit ----
+
+SPECTRUM_TITLE = "Spectrum of the chords in octave bands"
+_ROW = re.compile(r"^(\S+)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?(?:\s+-?\d+(?:\.\d+)?)+)\s*$")
+
+
+def parse_spectrum(report: str) -> tuple[list[str], dict[str, dict[str, list[float]]]]:
+    """From an `amp_report` text: the band edges (Hz) and, per amp, the bands of each Gain row."""
+    lines = report.splitlines()
+    try:
+        start = next(i for i, line in enumerate(lines) if SPECTRUM_TITLE in line)
+    except StopIteration:
+        raise BlendError(f"no '{SPECTRUM_TITLE}' section in the report") from None
+    edges: list[str] = []
+    amps: dict[str, dict[str, list[float]]] = {}
+    for line in lines[start + 1 :]:
+        if not line.strip():
+            if amps:
+                break
+            continue
+        if line.startswith("Hz from"):
+            edges = line.split()[2:]
+            continue
+        if line.startswith("dry "):
+            continue
+        m = _ROW.match(line)
+        if m:
+            name, gain, bands = m.group(1), m.group(2), m.group(3).split()
+            amps.setdefault(name, {})[gain] = [float(v) for v in bands]
+    if not amps:
+        raise BlendError("the spectrum section holds no amp rows")
+    return edges, amps
+
+
+def _mean_rows(rows: dict[str, list[float]]) -> list[float]:
+    cols = list(zip(*rows.values()))
+    return [sum(c) / len(c) for c in cols]
+
+
+def check_limit(before: str, after: str, limit: float = LIMIT_DB) -> list[str]:
+    """Every pair of amps and band where the average difference between the two amps shrank by `limit` dB or more."""
+    edges, b_amps = parse_spectrum(before)
+    _, a_amps = parse_spectrum(after)
+    if set(b_amps) != set(a_amps):
+        raise BlendError("the reports hold different amps")
+    mean_b = {n: _mean_rows(r) for n, r in b_amps.items()}
+    mean_a = {n: _mean_rows(r) for n, r in a_amps.items()}
+    broken: list[str] = []
+    names = sorted(mean_b)
+    for i, x in enumerate(names):
+        for y in names[i + 1 :]:
+            for band, (bx, by, ax, ay) in enumerate(zip(mean_b[x], mean_b[y], mean_a[x], mean_a[y])):
+                lost = abs(bx - by) - abs(ax - ay)
+                if lost >= limit:
+                    at = f"from {edges[band]} Hz" if band < len(edges) else f"band {band}"
+                    broken.append(f"{x} and {y}, band {at}: difference {abs(bx - by):.1f} to {abs(ax - ay):.1f} dB (lost {lost:.1f})")
+    return broken

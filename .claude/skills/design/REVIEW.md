@@ -18,7 +18,7 @@ they are where a look becomes generic.
 | ×2 | **Design quality**: one coherent whole, not a collection of parts; a clear first thing to look at | Parts fight; nothing leads | One idea, every part serves it |
 | ×2 | **Originality**: our own decisions, not template layouts, library defaults or the usual AI look (gradients, glow, cards in cards, near-black with one acid accent) | Could be any product's | Could only be Højte |
 | ×1 | **Craft**: alignment, spacing on the scale, type hierarchy, contrast, crisp edges, phone width | Visible slips | Nothing to fix |
-| ×1 | **Function**: the player finds what the change is for, controls look like what they do, nothing hides | Confusing | Obvious |
+| ×1 | **Function**: the player finds what the change is for, controls look like what they do, nothing hides; a lit and an unlit state of a control differ by more than a tint | Confusing | Obvious |
 
 ## Then
 
