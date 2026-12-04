@@ -2091,7 +2091,7 @@ fn test_the_cabinets_are_210_wide_and_the_stack_is_790() {
         assert!(LANE_HEIGHT > PEDAL_HEIGHT);
     }
     assert_eq!(LANE_CAB_WIDTH, 294.0);
-    assert_eq!(MIX_BAR_WIDTH, 1180.0);
+    assert_eq!(MIX_BAR_WIDTH, 1320.0);
     assert_eq!(WINDOW_WIDTH, 2760);
 }
 
@@ -2126,20 +2126,20 @@ fn test_the_plate_holds_the_fader_and_what_the_cabinets_share_in_order() {
     const {
         assert!(MIX_BAR_HEIGHT >= 120.0);
     }
-    // Horizontal Mix Bar sections in Dual mode:
-    // Amps (28..148) | Blend (200..522) | Mic+Res (556..762) | MicType (790..936) | Cabs+Out (994..1132)
+    // Split-Island Modular Pod Console in Dual mode (1320 x 138):
+    // Amps (16..180) | Blend (196..586) | Mic+Res (602..854) | MicType (870..1070) | Cabs+Out (1086..1304)
     in_a_row(&[
-        ("amps", 28.0, 148.0),
-        ("blend", 200.0, 522.0),
-        ("mic+res", 556.0, 762.0),
-        ("mic_type", 790.0, 936.0),
-        ("cabs+out", 994.0, MIX_BAR_WIDTH - 20.0),
+        ("amps", 16.0, 180.0),
+        ("blend", 196.0, 586.0),
+        ("mic+res", 602.0, 854.0),
+        ("mic_type", 870.0, 1070.0),
+        ("cabs+out", 1086.0, MIX_BAR_WIDTH - 16.0),
     ]);
-    // Vertical clearance for Mic/Res knobs at cy - 12.0 inside MIX_BAR_HEIGHT = 124.0
+    // Vertical clearance for console_knob at cy - 2.0 inside MIX_BAR_HEIGHT = 138.0
     let cy = MIX_BAR_HEIGHT / 2.0;
-    let knob_y = cy - 12.0;
+    let knob_y = cy - 2.0;
     assert!(knob_y - 15.0 - TICKS >= 8.0);
-    assert!(knob_y + 15.0 + 36.0 <= MIX_BAR_HEIGHT - 8.0);
+    assert!(knob_y + 15.0 + 25.0 <= MIX_BAR_HEIGHT - 8.0);
 }
 
 #[test]
@@ -3211,7 +3211,7 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        let out = Pos2::new(mix_bar.right() - 48.0, mix_bar.center().y + 10.0);
+        let out = Pos2::new(mix_bar.right() - 68.0, mix_bar.center().y + 10.0);
         assert!(nut(out), "two {two}: the output jack");
     }
 }

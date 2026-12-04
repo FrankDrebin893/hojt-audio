@@ -265,6 +265,11 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
             );
         }
     }
+    let model_ink = if style.art == Some(super::artwork::AMP) {
+        Color32::from_rgb(228, 236, 244)
+    } else {
+        SILK
+    };
     badge(painter, print.logo.right_bottom(), SLIM_LOGO_SIZE);
     spaced_text(
         painter,
@@ -272,7 +277,7 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
         Align2::RIGHT_CENTER,
         "MODEL",
         display(13.0),
-        SILK,
+        model_ink,
         0.16,
     );
     spaced_text(
@@ -281,7 +286,7 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
         Align2::RIGHT_CENTER,
         style.model,
         display(17.0),
-        SILK,
+        model_ink,
         0.16,
     );
     top
