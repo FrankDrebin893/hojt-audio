@@ -2091,7 +2091,7 @@ fn test_the_cabinets_are_210_wide_and_the_stack_is_790() {
         assert!(LANE_HEIGHT > PEDAL_HEIGHT);
     }
     assert_eq!(LANE_CAB_WIDTH, 294.0);
-    assert_eq!(MIX_BAR_WIDTH, 1320.0);
+    assert_eq!(MIX_BAR_WIDTH, 1340.0);
     assert_eq!(WINDOW_WIDTH, 2760);
 }
 
@@ -2121,25 +2121,28 @@ fn test_each_cabinet_nameplate_lies_on_its_cabinet_clear_of_the_head_the_plate_a
 #[test]
 fn test_the_plate_holds_the_fader_and_what_the_cabinets_share_in_order() {
     const {
-        assert!(MIX_BAR_WIDTH >= 1180.0);
+        assert!(MIX_BAR_WIDTH >= 1340.0);
     }
     const {
-        assert!(MIX_BAR_HEIGHT >= 120.0);
+        assert!(MIX_BAR_HEIGHT >= 142.0);
     }
-    // Split-Island Modular Pod Console in Dual mode (1320 x 138):
-    // Amps (16..180) | Blend (196..586) | Mic+Res (602..854) | MicType (870..1070) | Cabs+Out (1086..1304)
+    // Split-Island Modular Pod Console in Dual mode (1340 x 142):
+    // Pods: [154, 344, 240, 226, 272] with 20pt outer margin & 16pt gaps
     in_a_row(&[
-        ("amps", 16.0, 180.0),
-        ("blend", 196.0, 586.0),
-        ("mic+res", 602.0, 854.0),
-        ("mic_type", 870.0, 1070.0),
-        ("cabs+out", 1086.0, MIX_BAR_WIDTH - 16.0),
+        ("amps", 20.0, 174.0),
+        ("blend", 190.0, 534.0),
+        ("mic+res", 550.0, 790.0),
+        ("mic_type", 806.0, 1032.0),
+        ("cabs+out", 1048.0, MIX_BAR_WIDTH - 20.0),
     ]);
-    // Vertical clearance for console_knob at cy - 2.0 inside MIX_BAR_HEIGHT = 138.0
+    // Vertical clearance for compact Mic/Res knobs (reach = 24pt) inside 126pt pod
     let cy = MIX_BAR_HEIGHT / 2.0;
-    let knob_y = cy - 2.0;
-    assert!(knob_y - 15.0 - TICKS >= 8.0);
-    assert!(knob_y + 15.0 + 25.0 <= MIX_BAR_HEIGHT - 8.0);
+    let header_bot = cy - 32.5;
+    let knob_top = cy - 24.0;
+    let knob_bot = cy + 17.0;
+    let pill_top = cy + 26.5;
+    assert!(header_bot + 6.0 <= knob_top);
+    assert!(knob_bot + 6.0 <= pill_top);
 }
 
 #[test]
@@ -3206,12 +3209,12 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
         }
         // The plate's output jack, in both
         let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        let out = Pos2::new(mix_bar.right() - 68.0, mix_bar.center().y + 10.0);
+        let out = mix::output_jack_pos(mix_bar, two);
         assert!(nut(out), "two {two}: the output jack");
     }
 }
@@ -3228,12 +3231,12 @@ fn test_the_blend_fader_is_there_with_two_amps_and_gone_with_one() {
         let setter = ParamSetter::new(&host);
         let (mut harness, _) = bank_harness(&params, &setter);
         let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        let slot = Pos2::new(mix_bar.left() + 318.0, mix_bar.center().y);
+        let slot = Pos2::new(mix_bar.left() + 340.0, mix_bar.center().y + 6.0);
         drag(&mut harness, slot, slot + vec2(20.0, 0.0));
         let sets = host.sets.lock().unwrap().clone();
         let blend = sets.iter().any(|(param, _)| *param == params.amp_blend.as_ptr());
