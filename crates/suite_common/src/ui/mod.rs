@@ -46,7 +46,7 @@ pub mod widgets;
 
 pub use amp::{
     amp_head, amp_head_live, cab_faces, cabinet, cabinet_live, head_faces, AmpActivity,
-    BakedLayout, CabFaces, CabStyle, Corners, HeadFaces, HeadStyle, Speakers,
+    BakedLayout, CabFaces, CabStyle, Corners, HeadFaces, HeadStyle, Speakers, TubeGlow,
 };
 pub use art::Motif;
 pub use audio_lamp::{
