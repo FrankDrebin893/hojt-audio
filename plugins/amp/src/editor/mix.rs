@@ -33,6 +33,21 @@ pub(crate) fn output_jack_pos(mix_bar: Rect, two: bool) -> Pos2 {
     Pos2::new(out_x, mix_bar.center().y + 6.0)
 }
 
+/// Exact click target of the `AMPS` head-glyph pill in single and dual modes.
+pub(crate) fn amps_icon_rect(plate: Rect, two: bool) -> Rect {
+    let amps_pod = pod_rects(plate, two)[0];
+    let ctrl_y = plate.center().y + 6.0;
+    let pill = vec2(112.0, 42.0);
+    let pair_gap = 16.0;
+    if two {
+        Rect::from_center_size(Pos2::new(amps_pod.center().x, ctrl_y), pill)
+    } else {
+        let group_w = pill.x * 2.0 + pair_gap;
+        let gx = amps_pod.center().x - group_w * 0.5 + pill.x * 0.5;
+        Rect::from_center_size(Pos2::new(gx, ctrl_y), pill)
+    }
+}
+
 /// Top-edge machined steel XLR/TRS entry port positions on the `MIC & RES` pod.
 /// Aligned directly above `MIC` & `RES` knobs in dual mode (leaving center `x = 1380` clear
 /// for Amp 2's vertical riser) and centered on the pod in single mode.
@@ -212,16 +227,9 @@ impl Pedals<'_> {
         // Pod 0: AMPS selector
         let amps_pod = pods[0];
         pod_header(ui.painter(), amps_pod.center().x, header_y, "Amps");
-        let glyph_pill_size = vec2(112.0, 42.0);
         let action_pill_size = vec2(112.0, 42.0);
         let pair_gap = 16.0;
-        let glyph_rect = if two {
-            Rect::from_center_size(Pos2::new(amps_pod.center().x, ctrl_y), glyph_pill_size)
-        } else {
-            let group_w = glyph_pill_size.x + pair_gap + action_pill_size.x;
-            let gx = amps_pod.center().x - group_w * 0.5 + glyph_pill_size.x * 0.5;
-            Rect::from_center_size(Pos2::new(gx, ctrl_y), glyph_pill_size)
-        };
+        let glyph_rect = amps_icon_rect(plate, two);
 
         let mut clicked = false;
         let mut hovered = false;
