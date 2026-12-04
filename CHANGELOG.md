@@ -23,6 +23,13 @@ GitHub release.
 
 ### Guitar Amp
 
+- The Gate has a More side (the dots left of its footswitch) with three dials for single-coil hum. All three start Off, so no
+  saved sound changes. Hum puts narrow notches on the mains and its next three harmonics in the signal: its dial reads in Hz and
+  snaps to 50 Hz and 60 Hz, so set it to the mains where you live. Listen takes the low end out of what the gate listens to
+  (100 Hz to 1 kHz, 12 dB an octave), so hum no longer holds the gate open after a note while a pick attack still opens it.
+  Floor stops the gate closing all the way: Full by default, then -60 dB up to -6 dB. They work on a second Gate block too, and
+  are saved with presets and projects (`gate_hum`, `gate_listen`, `gate_floor` for a host to automate). The 100 Hz notch dips an
+  open G string (98 Hz) by about 4 dB; the other open strings are untouched.
 - Four more amps, sixteen in all, at the end of the amps' drawer (each head and its own cabinet have a picture like the
   other twelve: Flat a light grey steel case with a slotted silver grille and a green lamp, Velvet deep teal with a dark
   chocolate cloth, a brass nameplate and a rosewood panel, Pocket sage green with ivory corners and an oatmeal cloth,
